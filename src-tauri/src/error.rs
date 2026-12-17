@@ -37,6 +37,10 @@ pub enum AppError {
     Thread(String),
     #[error("Failed to update post: {0}")]
     PostAction(String),
+    #[error("Failed to publish post: {0}")]
+    Compose(String),
+    #[error("Failed to load follow list: {0}")]
+    Follows(String),
     #[error("Failed to update follow: {0}")]
     Follow(String),
     #[error("Failed to update Standard.site reaction: {0}")]
@@ -65,6 +69,8 @@ impl AppError {
             Self::Search(_) => "search",
             Self::Thread(_) => "thread",
             Self::PostAction(_) => "postAction",
+            Self::Compose(_) => "compose",
+            Self::Follows(_) => "follows",
             Self::Follow(_) => "follow",
             Self::StandardSite(_) => "standardSite",
             Self::Poll(_) => "poll",
@@ -85,6 +91,8 @@ impl AppError {
             | Self::Search(detail)
             | Self::Thread(detail)
             | Self::PostAction(detail)
+            | Self::Compose(detail)
+            | Self::Follows(detail)
             | Self::Follow(detail)
             | Self::StandardSite(detail)
             | Self::Poll(detail)

@@ -14,6 +14,7 @@
   import TimelineState from "$lib/components/TimelineState.svelte";
   import * as Tabs from "$lib/components/ui/tabs";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
+  import { openComposer } from "$lib/compose.svelte";
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import { layout } from "$lib/layout.svelte";
@@ -26,7 +27,6 @@
   } from "$lib/timeline.svelte";
 
   let activeTab = $state<FeedKind>("following");
-  let composerOpen = $state(false);
 
   const preview = !isTauriRuntime();
   const demoPosts = $derived(preview ? getDemoPosts() : []);
@@ -58,7 +58,7 @@
 </script>
 
 <div class="flex h-screen overflow-hidden">
-  <Sidebar onCompose={() => (composerOpen = true)} />
+  <Sidebar onCompose={openComposer} />
 
   {#if nav.view.kind === "notifications"}
     <NotificationsView />
@@ -146,4 +146,4 @@
   {/if}
 </div>
 
-<ComposerDialog bind:open={composerOpen} />
+<ComposerDialog />

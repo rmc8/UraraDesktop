@@ -2,6 +2,7 @@ use atrium_api::app::bsky::actor::defs::{ProfileView, ProfileViewDetailed};
 use atrium_api::app::bsky::actor::{get_profile, search_actors};
 use atrium_api::app::bsky::feed::defs::{ThreadViewPostParentRefs, ThreadViewPostRepliesItem};
 use atrium_api::app::bsky::feed::{get_author_feed, get_post_thread, post, search_posts};
+use atrium_api::app::bsky::graph::{get_followers, get_follows};
 use atrium_api::app::bsky::notification::list_notifications;
 use atrium_api::types::string::{AtIdentifier, Datetime};
 use atrium_api::types::{LimitedU16, Object, TryFromUnknown, Union};
@@ -85,6 +86,15 @@ pub struct ActorSearchPage {
     pub cursor: Option<String>,
 }
 
+/// One page of an actor's follows or followers.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActorListPage {
+    pub actors: Vec<ActorSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
 /// A reply and its nested replies in a thread.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -141,6 +151,13 @@ fn map_actor_summary(profile: ProfileView) -> ActorSummary {
         display_name: profile.display_name,
         avatar: profile.avatar.filter(|url| is_http_url(url)),
         description: profile.description,
+    }
+}
+
+fn map_actor_list(profiles: Vec<ProfileView>, cursor: Option<String>) -> ActorListPage {
+    ActorListPage {
+        actors: profiles.into_iter().map(map_actor_summary).collect(),
+        cursor,
     }
 }
 
@@ -355,6 +372,54 @@ pub async fn search_actors(
     })
 }
 
+/// Fetch actors followed by an actor.
+///
+/// # Errors
+///
+/// Returns [`AppError::Follows`] when the actor is invalid or the request fails.
+pub async fn fetch_follows(
+    agent: &ViewerAgent,
+    actor: &str,
+    cursor: Option<String>,
+) -> Result<ActorListPage, AppError> {
+    let actor = parse_actor(actor).map_err(AppError::Follows)?;
+    let params = get_follows::ParametersData {
+        actor,
+        cursor,
+        limit: None,
+        sort: None,
+    };
+    let output = agent
+        .get_follows(params.into())
+        .await
+        .map_err(AppError::Follows)?;
+    Ok(map_actor_list(output.follows, output.cursor))
+}
+
+/// Fetch actors following an actor.
+///
+/// # Errors
+///
+/// Returns [`AppError::Follows`] when the actor is invalid or the request fails.
+pub async fn fetch_followers(
+    agent: &ViewerAgent,
+    actor: &str,
+    cursor: Option<String>,
+) -> Result<ActorListPage, AppError> {
+    let actor = parse_actor(actor).map_err(AppError::Follows)?;
+    let params = get_followers::ParametersData {
+        actor,
+        cursor,
+        limit: None,
+        sort: None,
+    };
+    let output = agent
+        .get_followers(params.into())
+        .await
+        .map_err(AppError::Follows)?;
+    Ok(map_actor_list(output.followers, output.cursor))
+}
+
 fn map_replies(
     replies: Option<Vec<Union<ThreadViewPostRepliesItem>>>,
     depth: u8,
@@ -533,6 +598,23 @@ mod tests {
         );
         assert_eq!(actor.handle, "alice.test");
         assert_eq!(actor.description.as_deref(), Some("Hello"));
+    }
+
+    #[test]
+    fn maps_follow_list_actors_and_filters_media() {
+        let actor: ProfileView = serde_json::from_value(serde_json::json!({
+            "did": "did:plc:bob",
+            "handle": "bob.test",
+            "displayName": "Bob",
+            "avatar": "javascript:alert(1)",
+            "description": "Hi"
+        }))
+        .unwrap();
+        let page = map_actor_list(vec![actor], Some("next".into()));
+        assert_eq!(page.actors.len(), 1);
+        assert_eq!(page.actors[0].handle, "bob.test");
+        assert_eq!(page.actors[0].avatar, None);
+        assert_eq!(page.cursor.as_deref(), Some("next"));
     }
 
     fn post_view_json(uri: &str, text: &str) -> serde_json::Value {

@@ -11,7 +11,7 @@ use atrium_api::app::bsky::feed::{
     get_author_feed, get_feed, get_feed_generators, get_post_thread, get_posts, get_timeline,
     search_posts,
 };
-use atrium_api::app::bsky::graph::get_follows;
+use atrium_api::app::bsky::graph::{get_followers, get_follows};
 use atrium_api::app::bsky::notification::{
     get_unread_count as notification_get_unread_count, list_notifications,
     update_seen as notification_update_seen,
@@ -21,9 +21,10 @@ use atrium_api::chat::bsky::convo::{
     get_convo_for_members, get_messages, get_unread_counts as get_convo_unread_counts, list_convos,
     send_message, update_read,
 };
+use atrium_api::com::atproto::identity::resolve_handle;
 use atrium_api::com::atproto::repo::{create_record, delete_record};
 use atrium_api::com::atproto::server::get_session;
-use atrium_api::types::string::Did;
+use atrium_api::types::string::{Did, Handle};
 use atrium_identity::did::CommonDidResolver;
 use atrium_identity::handle::AtprotoHandleResolver;
 use atrium_oauth::store::state::MemoryStateStore;
@@ -248,6 +249,47 @@ impl ViewerAgent {
         params: get_follows::Parameters,
     ) -> Result<get_follows::OutputData, String> {
         viewer_call!(self, params, graph, get_follows)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_followers(
+        &self,
+        params: get_followers::Parameters,
+    ) -> Result<get_followers::OutputData, String> {
+        viewer_call!(self, params, graph, get_followers)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn resolve_handle(&self, handle: &str) -> Result<Did, String> {
+        let handle = handle.parse::<Handle>().map_err(ToString::to_string)?;
+        let params = resolve_handle::ParametersData { handle };
+        let result = match self {
+            Self::OAuth(agent) => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .identity
+                    .resolve_handle(params.into())
+                    .await
+            }
+            Self::Password { agent, .. } => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .identity
+                    .resolve_handle(params.into())
+                    .await
+            }
+        };
+        result
+            .map(|output| output.data.did)
+            .map_err(|error| error.to_string())
     }
 
     /// # Errors

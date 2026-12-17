@@ -1,7 +1,9 @@
 import { untrack } from "svelte";
 import { auth, isAuthInProgress, refreshSession } from "$lib/auth.svelte";
 import { clearChat, refreshChatUnread } from "$lib/chat.svelte";
+import { clearCompose } from "$lib/compose.svelte";
 import { deck } from "$lib/deck.svelte";
+import { clearFollowList } from "$lib/followList.svelte";
 import {
   clearNotifications,
   refreshUnreadCount,
@@ -56,8 +58,10 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearNotifications();
           clearChat();
           clearProfile();
+          clearFollowList();
           clearSearch();
           clearThread();
+          clearCompose();
           clearPostActions();
           clearStandardSiteActions();
           clearTimeline();
@@ -73,8 +77,10 @@ export function initTimelineLifecycle(preview: boolean): void {
         clearNotifications();
         clearChat();
         clearProfile();
+        clearFollowList();
         clearSearch();
         clearThread();
+        clearCompose();
         clearPostActions();
         clearStandardSiteActions();
         clearTimeline();

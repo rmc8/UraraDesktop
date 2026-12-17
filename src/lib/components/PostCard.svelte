@@ -9,7 +9,9 @@
   import Heart from "@lucide/svelte/icons/heart";
   import Link from "@lucide/svelte/icons/link";
   import MessageSquare from "@lucide/svelte/icons/message-square";
+  import Quote from "@lucide/svelte/icons/quote";
   import Repeat2 from "@lucide/svelte/icons/repeat-2";
+  import Reply from "@lucide/svelte/icons/reply";
   import Share from "@lucide/svelte/icons/share";
   import PostAvatar from "./PostAvatar.svelte";
   import PostEmbed from "./PostEmbed.svelte";
@@ -18,6 +20,7 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { isTauriRuntime } from "$lib/auth.svelte";
   import { copyToClipboard } from "$lib/clipboard";
+  import { openQuote, openReply } from "$lib/compose.svelte";
   import { t } from "$lib/i18n.svelte";
   import { navigate } from "$lib/navigation.svelte";
   import { postWebUrl, type TimelinePost } from "$lib/post";
@@ -148,6 +151,21 @@
             {/snippet}
           </DropdownMenu.Trigger>
           <DropdownMenu.Content align="end" class="w-48">
+            <DropdownMenu.Item
+              disabled={!post.cid}
+              onSelect={() => openReply(post)}
+            >
+              <Reply data-icon="inline-start" />
+              {t("post.reply")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              disabled={!post.cid}
+              onSelect={() => openQuote(post)}
+            >
+              <Quote data-icon="inline-start" />
+              {t("post.quote")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
             <DropdownMenu.Item onSelect={() => void openInBrowser()}>
               <ExternalLink data-icon="inline-start" />
               {t("post.openInBrowser")}

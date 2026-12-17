@@ -16,7 +16,7 @@ use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
 use chat::{ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage};
 use error::AppError;
 use poll::TokimekiPoll;
-use social::{ActorSearchPage, NotificationPage, ProfileSummary, ThreadView};
+use social::{ActorListPage, ActorSearchPage, NotificationPage, ProfileSummary, ThreadView};
 use standard_site::StandardSiteArticle;
 use stream::StreamControl;
 use tauri::State;
@@ -253,6 +253,28 @@ async fn search_actors(
 }
 
 #[tauri::command]
+async fn get_follows(
+    actor: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ActorListPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_follows(&agent, &actor, cursor).await
+}
+
+#[tauri::command]
+async fn get_followers(
+    actor: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ActorListPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_followers(&agent, &actor, cursor).await
+}
+
+#[tauri::command]
 async fn get_unread_count(state: State<'_, AppState>) -> Result<i64, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -403,6 +425,26 @@ async fn toggle_standard_site_reaction(
 }
 
 #[tauri::command]
+async fn create_post(
+    text: String,
+    reply_root: Option<actions::PostReference>,
+    reply_parent: Option<actions::PostReference>,
+    quote: Option<actions::PostReference>,
+    state: State<'_, AppState>,
+) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::create_post(
+        &agent,
+        &text,
+        reply_root.as_ref(),
+        reply_parent.as_ref(),
+        quote.as_ref(),
+    )
+    .await
+}
+
+#[tauri::command]
 async fn follow_actor(did: String, state: State<'_, AppState>) -> Result<String, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -459,6 +501,8 @@ pub fn run() {
             get_author_feed,
             search_posts,
             search_actors,
+            get_follows,
+            get_followers,
             get_unread_count,
             update_notifications_seen,
             list_convos,
@@ -475,6 +519,7 @@ pub fn run() {
             bookmark_post,
             unbookmark_post,
             toggle_standard_site_reaction,
+            create_post,
             follow_actor,
             unfollow_actor,
             start_following_stream,

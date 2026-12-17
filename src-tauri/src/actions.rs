@@ -2,6 +2,7 @@ use atrium_api::app::bsky::bookmark::{create_bookmark, delete_bookmark};
 use atrium_api::com::atproto::repo::{create_record, delete_record};
 use atrium_api::types::string::{AtIdentifier, Cid, Datetime, Did, Nsid, RecordKey};
 use atrium_api::types::{TryIntoUnknown, Unknown};
+use serde::Deserialize;
 
 use crate::error::AppError;
 use crate::viewer::ViewerAgent;
@@ -12,6 +13,32 @@ const STANDARD_DOCUMENT_COLLECTION: &str = "site.standard.document";
 const STANDARD_PUBLICATION_COLLECTION: &str = "site.standard.publication";
 const STANDARD_RECOMMEND_COLLECTION: &str = "site.standard.graph.recommend";
 const STANDARD_SUBSCRIPTION_COLLECTION: &str = "site.standard.graph.subscription";
+
+/// Strong reference to a post supplied by the frontend.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostReference {
+    pub uri: String,
+    pub cid: String,
+}
+
+enum FacetCandidate {
+    Link {
+        start: usize,
+        end: usize,
+        uri: String,
+    },
+    Mention {
+        start: usize,
+        end: usize,
+        handle: String,
+    },
+    Tag {
+        start: usize,
+        end: usize,
+        tag: String,
+    },
+}
 
 pub(crate) fn parse_at_uri(uri: &str) -> Result<(AtIdentifier, Nsid, RecordKey), String> {
     let rest = uri.strip_prefix("at://").ok_or("invalid AT URI")?;
@@ -361,6 +388,255 @@ pub async fn unfollow_actor(agent: &ViewerAgent, follow_uri: &str) -> Result<(),
         })
 }
 
+fn scan_url(rest: &str, start: usize) -> Option<(usize, String)> {
+    let mut end = start;
+    for (offset, ch) in rest.char_indices() {
+        if ch.is_whitespace() || matches!(ch, '<' | '>' | '"' | '`') {
+            break;
+        }
+        end = start + offset + ch.len_utf8();
+    }
+    while end > start {
+        let Some(ch) = rest[..end - start].chars().next_back() else {
+            break;
+        };
+        if matches!(ch, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}') {
+            end -= ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    let uri = rest[..end - start].to_owned();
+    (uri.len() > 7).then_some((end, uri))
+}
+
+fn scan_mention(rest: &str, start: usize) -> Option<(usize, String)> {
+    let mut end = start + 1;
+    for (offset, ch) in rest[1..].char_indices() {
+        if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') {
+            end = start + 1 + offset + ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+    let handle = rest[1..end - start].trim_end_matches('.');
+    let end = start + 1 + handle.len();
+    let valid = handle.len() >= 3
+        && handle.contains('.')
+        && !handle.starts_with('.')
+        && !handle.contains("..");
+    valid.then(|| (end, handle.to_owned()))
+}
+
+fn can_start_tag(text: &str, index: usize) -> bool {
+    match text[..index].chars().next_back() {
+        None => true,
+        Some(ch) => !(ch.is_alphanumeric() || matches!(ch, '_' | '#' | '@')),
+    }
+}
+
+fn scan_tag(rest: &str, start: usize) -> Option<(usize, String)> {
+    let mut end = start + 1;
+    for (offset, ch) in rest[1..].char_indices() {
+        if ch.is_whitespace()
+            || matches!(
+                ch,
+                '.' | ','
+                    | '!'
+                    | '?'
+                    | ';'
+                    | ':'
+                    | '/'
+                    | '\\'
+                    | '('
+                    | ')'
+                    | '['
+                    | ']'
+                    | '{'
+                    | '}'
+                    | '<'
+                    | '>'
+                    | '"'
+                    | '\''
+                    | '#'
+                    | '@'
+            )
+        {
+            break;
+        }
+        end = start + 1 + offset + ch.len_utf8();
+    }
+    let tag = &rest[1..end - start];
+    (!tag.is_empty()).then(|| (end, tag.to_owned()))
+}
+
+fn find_facets(text: &str) -> Vec<FacetCandidate> {
+    let mut facets = Vec::new();
+    let mut index = 0;
+    while index < text.len() {
+        let rest = &text[index..];
+        let Some(ch) = rest.chars().next() else {
+            break;
+        };
+        if (rest.starts_with("https://") || rest.starts_with("http://"))
+            && let Some((end, uri)) = scan_url(rest, index)
+        {
+            facets.push(FacetCandidate::Link {
+                start: index,
+                end,
+                uri,
+            });
+            index = end;
+            continue;
+        }
+        if ch == '@'
+            && let Some((end, handle)) = scan_mention(rest, index)
+        {
+            facets.push(FacetCandidate::Mention {
+                start: index,
+                end,
+                handle,
+            });
+            index = end;
+            continue;
+        }
+        if ch == '#'
+            && can_start_tag(text, index)
+            && let Some((end, tag)) = scan_tag(rest, index)
+        {
+            facets.push(FacetCandidate::Tag {
+                start: index,
+                end,
+                tag,
+            });
+            index = end;
+            continue;
+        }
+        index += ch.len_utf8();
+    }
+    facets
+}
+
+async fn build_facets(agent: &ViewerAgent, text: &str) -> Vec<serde_json::Value> {
+    let mut facets = Vec::new();
+    for candidate in find_facets(text) {
+        let value = match candidate {
+            FacetCandidate::Link { start, end, uri } => serde_json::json!({
+                "index": { "byteStart": start, "byteEnd": end },
+                "features": [{ "$type": "app.bsky.richtext.facet#link", "uri": uri }],
+            }),
+            FacetCandidate::Tag { start, end, tag } => serde_json::json!({
+                "index": { "byteStart": start, "byteEnd": end },
+                "features": [{ "$type": "app.bsky.richtext.facet#tag", "tag": tag }],
+            }),
+            FacetCandidate::Mention { start, end, handle } => {
+                let Ok(did) = agent.resolve_handle(&handle).await else {
+                    continue;
+                };
+                serde_json::json!({
+                    "index": { "byteStart": start, "byteEnd": end },
+                    "features": [{ "$type": "app.bsky.richtext.facet#mention", "did": did.as_str() }],
+                })
+            }
+        };
+        facets.push(value);
+    }
+    facets
+}
+
+fn validate_post_ref(reference: &PostReference) -> Result<serde_json::Value, String> {
+    validate_post_uri(&reference.uri)?;
+    reference
+        .cid
+        .parse::<Cid>()
+        .map_err(|_| "invalid post CID".to_string())?;
+    Ok(serde_json::json!({
+        "uri": reference.uri,
+        "cid": reference.cid,
+    }))
+}
+
+fn build_post_record(
+    text: &str,
+    reply_root: Option<&PostReference>,
+    reply_parent: Option<&PostReference>,
+    quote: Option<&PostReference>,
+    facets: Vec<serde_json::Value>,
+) -> Result<Unknown, String> {
+    if text.is_empty() && quote.is_none() {
+        return Err("post text is empty".into());
+    }
+    if text.chars().count() > 3000 {
+        return Err("post text is too long".into());
+    }
+    let mut record = serde_json::json!({
+        "$type": POST_COLLECTION,
+        "text": text,
+        "createdAt": Datetime::now().as_str(),
+        "via": "Urara",
+    });
+    if !facets.is_empty() {
+        record["facets"] = serde_json::Value::Array(facets);
+    }
+    match (reply_root, reply_parent) {
+        (Some(root), Some(parent)) => {
+            record["reply"] = serde_json::json!({
+                "root": validate_post_ref(root)?,
+                "parent": validate_post_ref(parent)?,
+            });
+        }
+        (None, None) => {}
+        _ => return Err("reply requires both root and parent".into()),
+    }
+    if let Some(quote) = quote {
+        record["embed"] = serde_json::json!({
+            "$type": "app.bsky.embed.record",
+            "record": validate_post_ref(quote)?,
+        });
+    }
+    record.try_into_unknown().map_err(|error| error.to_string())
+}
+
+/// Create a new post, reply, or quote for the active account.
+///
+/// # Errors
+///
+/// Returns [`AppError::Compose`] when validation or record creation fails.
+pub async fn create_post(
+    agent: &ViewerAgent,
+    text: &str,
+    reply_root: Option<&PostReference>,
+    reply_parent: Option<&PostReference>,
+    quote: Option<&PostReference>,
+) -> Result<String, AppError> {
+    let text = text.trim();
+    if text.is_empty() && quote.is_none() {
+        return Err(AppError::Compose("post text is empty".into()));
+    }
+    if text.chars().count() > 3000 {
+        return Err(AppError::Compose("post text is too long".into()));
+    }
+    let facets = build_facets(agent, text).await;
+    let record = build_post_record(text, reply_root, reply_parent, quote, facets)
+        .map_err(AppError::Compose)?;
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let collection =
+        Nsid::new(POST_COLLECTION.into()).map_err(|error| AppError::Compose(error.into()))?;
+    let input = create_record::InputData {
+        collection,
+        record,
+        repo: did.into(),
+        rkey: None,
+        swap_commit: None,
+        validate: None,
+    };
+    let output = agent
+        .create_record(input.into())
+        .await
+        .map_err(AppError::Compose)?;
+    Ok(output.uri)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -438,6 +714,66 @@ mod tests {
         assert_eq!(json["subject"], "did:plc:bob");
         assert!(json["createdAt"].is_string());
         assert!(build_follow_record("bob.test").is_err());
+    }
+
+    #[test]
+    fn finds_link_tag_and_mention_facets() {
+        let text = "見て https://example.com/a. @alice.test #青空";
+        let facets = find_facets(text);
+        assert_eq!(facets.len(), 3);
+        match &facets[0] {
+            FacetCandidate::Link { start, end, uri } => {
+                assert_eq!(&text[*start..*end], "https://example.com/a");
+                assert_eq!(uri, "https://example.com/a");
+            }
+            _ => panic!("expected link"),
+        }
+        match &facets[1] {
+            FacetCandidate::Mention { start, end, handle } => {
+                assert_eq!(&text[*start..*end], "@alice.test");
+                assert_eq!(handle, "alice.test");
+            }
+            _ => panic!("expected mention"),
+        }
+        match &facets[2] {
+            FacetCandidate::Tag { start, end, tag } => {
+                assert_eq!(&text[*start..*end], "#青空");
+                assert_eq!(tag, "青空");
+            }
+            _ => panic!("expected tag"),
+        }
+    }
+
+    #[test]
+    fn builds_post_records_for_replies_and_quotes() {
+        let root = PostReference {
+            uri: POST_URI.into(),
+            cid: POST_CID.into(),
+        };
+        let parent = PostReference {
+            uri: "at://did:plc:alice/app.bsky.feed.post/parent".into(),
+            cid: POST_CID.into(),
+        };
+        let record =
+            build_post_record("Hello", Some(&root), Some(&parent), Some(&root), vec![]).unwrap();
+        let json = serde_json::to_value(record).unwrap();
+        assert_eq!(json["$type"], "app.bsky.feed.post");
+        assert_eq!(json["text"], "Hello");
+        assert_eq!(json["via"], "Urara");
+        assert_eq!(json["reply"]["root"]["uri"], POST_URI);
+        assert_eq!(json["reply"]["parent"]["cid"], POST_CID);
+        assert_eq!(json["embed"]["$type"], "app.bsky.embed.record");
+        assert_eq!(json["embed"]["record"]["uri"], POST_URI);
+
+        assert!(build_post_record("", None, None, None, vec![]).is_err());
+        assert!(build_post_record("Hi", Some(&root), None, None, vec![]).is_err());
+        assert!(build_post_record("", None, None, Some(&root), vec![]).is_ok());
+
+        let bad = PostReference {
+            uri: POST_URI.into(),
+            cid: "not-a-cid".into(),
+        };
+        assert!(build_post_record("Hi", None, None, Some(&bad), vec![]).is_err());
     }
 
     #[test]

@@ -9,6 +9,7 @@
   import Tag from "@lucide/svelte/icons/tag";
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
+  import FollowListDialog from "./FollowListDialog.svelte";
   import PostCard from "./PostCard.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import TimelineState from "./TimelineState.svelte";
@@ -18,6 +19,7 @@
   import { openConvoWithMember } from "$lib/chat.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
   import { goBack, navigate } from "$lib/navigation.svelte";
+  import { openFollowList } from "$lib/followList.svelte";
   import { hostOf } from "$lib/post";
   import {
     loadMoreProfile,
@@ -344,20 +346,28 @@
                     </span>
                     <span class="text-ink-muted">{t("profile.posts")}</span>
                   </p>
-                  <p class="flex items-baseline gap-1.5">
+                  <button
+                    type="button"
+                    onclick={() => void openFollowList(profile.did, "follows")}
+                    class="flex cursor-pointer items-baseline gap-1.5 hover:underline"
+                  >
                     <span class="font-medium tabular-nums text-ink">
                       {count(profile.follows)}
                     </span>
                     <span class="text-ink-muted">{t("profile.follows")}</span>
-                  </p>
-                  <p class="flex items-baseline gap-1.5">
+                  </button>
+                  <button
+                    type="button"
+                    onclick={() => void openFollowList(profile.did, "followers")}
+                    class="flex cursor-pointer items-baseline gap-1.5 hover:underline"
+                  >
                     <span class="font-medium tabular-nums text-ink">
                       {count(profile.followers)}
                     </span>
                     <span class="text-ink-muted">
                       {t("profile.followers")}
                     </span>
-                  </p>
+                  </button>
                 </div>
               </div>
             </div>
@@ -469,3 +479,5 @@
     </div>
   </section>
 </main>
+
+<FollowListDialog />
