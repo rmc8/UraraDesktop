@@ -321,6 +321,12 @@ function persist(key: string, value: string): void {
   }
 }
 
+export const themeUi = $state<{ open: boolean }>({ open: false });
+
+export function openThemeSettings(): void {
+  themeUi.open = true;
+}
+
 export function initTheme(): void {
   try {
     const savedTheme = localStorage.getItem(THEME_KEY);

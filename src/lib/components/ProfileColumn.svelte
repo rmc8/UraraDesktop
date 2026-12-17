@@ -8,6 +8,7 @@
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import DeckColumnHeader from "./DeckColumnHeader.svelte";
+  import ProfileTabs from "./ProfileTabs.svelte";
   import PostCard from "./PostCard.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import TimelineState from "./TimelineState.svelte";
@@ -22,6 +23,8 @@
     loadMoreProfileColumn,
     loadProfileColumn,
     profileColumnState,
+    retryProfileColumnTab,
+    setProfileColumnTab,
     toggleFollowColumn,
   } from "$lib/profile.svelte";
   import { cn } from "$lib/utils";
@@ -342,15 +345,49 @@
         </div>
       {/if}
 
-      {#if profileSlot.posts.length === 0}
-        <p class="px-4 py-8 text-sm text-ink-faint">{t("profile.empty")}</p>
+      <ProfileTabs
+        compact
+        tab={profileSlot.tab}
+        onSelect={(tab) => void setProfileColumnTab(column.id, tab)}
+      />
+
+      {#if profileSlot.tabStatus === "loading"}
+        <div
+          class="flex items-center justify-center gap-2 px-4 py-8 text-xs text-ink-faint"
+        >
+          <LoaderCircle class="size-4 animate-spin" />
+          {t("timeline.loading")}
+        </div>
+      {:else if profileSlot.tabStatus === "error"}
+        <div class="flex flex-col items-center gap-2 px-4 py-8">
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("profile.error", {
+              detail: profileSlot.tabError?.detail ?? "",
+            })}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
+            onclick={() => void retryProfileColumnTab(column.id)}
+          >
+            {t("timeline.retry")}
+          </Button>
+        </div>
+      {:else if profileSlot.posts.length === 0}
+        <p class="px-4 py-8 text-sm text-ink-faint">
+          {t(`profile.emptyTab.${profileSlot.tab}`)}
+        </p>
       {:else}
         <div>
           {#each profileSlot.posts as post (post.id)}
             <PostCard {post} compact />
           {/each}
         </div>
-        {#if profileSlot.loadingMore || profileSlot.loadMoreError || profileSlot.cursor}
+        {#if profileSlot.tabStatus === "ready" &&
+          (profileSlot.loadingMore ||
+            profileSlot.loadMoreError ||
+            profileSlot.cursor)}
           <div class="flex flex-col items-center gap-2 px-4 py-4">
             <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
             {#if profileSlot.loadingMore}

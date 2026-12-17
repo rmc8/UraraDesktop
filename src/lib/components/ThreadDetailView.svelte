@@ -3,10 +3,12 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Reply from "@lucide/svelte/icons/reply";
   import PostCard from "./PostCard.svelte";
   import TimelineState from "./TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
+  import { openReply } from "$lib/compose.svelte";
   import { t } from "$lib/i18n.svelte";
   import { goBack } from "$lib/navigation.svelte";
   import {
@@ -54,13 +56,26 @@
       <Button
         variant="ghost"
         size="icon-sm"
+        aria-label={t("post.reply")}
+        title={t("post.reply")}
+        disabled={!threadState.focus?.cid || auth.status !== "ready"}
+        onclick={() => {
+          if (threadState.focus) openReply(threadState.focus);
+        }}
+        class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+      >
+        <Reply />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
         aria-label={t("common.refresh")}
         title={t("common.refresh")}
         disabled={threadState.status === "loading" ||
           !isTauriRuntime() ||
           auth.status !== "ready"}
         onclick={() => void loadThread(uri, true)}
-        class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
       >
         {#if threadState.status === "loading"}
           <LoaderCircle class="animate-spin" />

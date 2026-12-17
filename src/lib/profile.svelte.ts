@@ -3,6 +3,17 @@ import { auth, isTauriRuntime } from "$lib/auth.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import { mapWirePost, type WireTimelinePage } from "$lib/feedWire";
 import type { TimelinePost } from "$lib/post";
+import type { TimelineFeed } from "$lib/timeline.svelte";
+
+export type ProfileTab = "posts" | "media" | "replies" | "reposts" | "likes";
+
+export const profileTabs: ProfileTab[] = [
+  "posts",
+  "media",
+  "replies",
+  "reposts",
+  "likes",
+];
 
 export interface ProfileSummary {
   did: string;
@@ -37,6 +48,9 @@ export interface ProfileState {
   profile: ProfileSummary | null;
   standardSite: StandardSiteArticle[];
   posts: TimelinePost[];
+  tab: ProfileTab;
+  tabStatus: "idle" | "loading" | "ready" | "error";
+  tabError: AppError | null;
   cursor: string | null;
   loadingMore: boolean;
   error: AppError | null;
@@ -52,6 +66,9 @@ function emptyProfileState(): ProfileState {
     profile: null,
     standardSite: [],
     posts: [],
+    tab: "posts",
+    tabStatus: "idle",
+    tabError: null,
     cursor: null,
     loadingMore: false,
     error: null,
@@ -67,6 +84,9 @@ function resetProfileState(state: ProfileState): void {
   state.profile = null;
   state.standardSite = [];
   state.posts = [];
+  state.tab = "posts";
+  state.tabStatus = "idle";
+  state.tabError = null;
   state.cursor = null;
   state.loadingMore = false;
   state.error = null;
@@ -113,6 +133,9 @@ async function fetchProfileInto(
   state.profile = null;
   state.standardSite = [];
   state.posts = [];
+  state.tab = "posts";
+  state.tabStatus = "loading";
+  state.tabError = null;
   state.cursor = null;
   state.loadingMore = false;
   state.error = null;
@@ -139,6 +162,7 @@ async function fetchProfileInto(
     state.profile = profile;
     state.posts = page.posts.map(mapWirePost);
     state.cursor = page.cursor ?? null;
+    state.tabStatus = "ready";
     state.status = "ready";
 
     const articles = await articlesPromise;
@@ -159,7 +183,73 @@ async function fetchProfileInto(
       return;
     }
     state.error = toAppError(error, "profile");
+    state.tabError = state.error;
+    state.tabStatus = "error";
     state.status = "error";
+  }
+}
+
+function profileTabFeed(actor: string, tab: Exclude<ProfileTab, "posts">): TimelineFeed {
+  return { kind: tab, actor };
+}
+
+function invokeProfilePage(
+  actor: string,
+  tab: ProfileTab,
+  cursor: string | null,
+): Promise<WireTimelinePage> {
+  if (tab === "posts") {
+    return invoke<WireTimelinePage>("get_author_feed", { actor, cursor });
+  }
+  return invoke<WireTimelinePage>("get_timeline", {
+    feed: profileTabFeed(actor, tab),
+    cursor,
+  });
+}
+
+async function loadProfileTabInto(
+  state: ProfileState,
+  tab: ProfileTab,
+  force = false,
+): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const actor = state.actor;
+  if (!actor || state.status !== "ready") return;
+  if (!force && state.tab === tab && state.tabStatus !== "error") return;
+  if (state.tab === tab && state.tabStatus === "loading") return;
+
+  const selection = auth.selection;
+  state.tab = tab;
+  state.tabStatus = "loading";
+  state.tabError = null;
+  state.posts = [];
+  state.cursor = null;
+  state.loadingMore = false;
+  state.loadMoreError = null;
+
+  try {
+    const page = await invokeProfilePage(actor, tab, null);
+    if (
+      auth.status !== "ready" ||
+      auth.selection !== selection ||
+      state.actor !== actor ||
+      state.tab !== tab
+    ) {
+      return;
+    }
+    state.posts = page.posts.map(mapWirePost);
+    state.cursor = page.cursor ?? null;
+    state.tabStatus = "ready";
+  } catch (error) {
+    if (
+      auth.status === "ready" &&
+      auth.selection === selection &&
+      state.actor === actor &&
+      state.tab === tab
+    ) {
+      state.tabError = toAppError(error, "profile");
+      state.tabStatus = "error";
+    }
   }
 }
 
@@ -169,6 +259,7 @@ async function fetchMoreProfileInto(state: ProfileState): Promise<void> {
   if (
     !actor ||
     state.status !== "ready" ||
+    state.tabStatus !== "ready" ||
     state.loadingMore ||
     !state.cursor
   ) {
@@ -176,18 +267,17 @@ async function fetchMoreProfileInto(state: ProfileState): Promise<void> {
   }
 
   const selection = auth.selection;
+  const tab = state.tab;
   state.loadingMore = true;
   state.loadMoreError = null;
 
   try {
-    const page = await invoke<WireTimelinePage>("get_author_feed", {
-      actor,
-      cursor: state.cursor,
-    });
+    const page = await invokeProfilePage(actor, tab, state.cursor);
     if (
       auth.status !== "ready" ||
       auth.selection !== selection ||
-      state.actor !== actor
+      state.actor !== actor ||
+      state.tab !== tab
     ) {
       return;
     }
@@ -198,11 +288,15 @@ async function fetchMoreProfileInto(state: ProfileState): Promise<void> {
     state.posts = [...state.posts, ...next];
     state.cursor = page.cursor ?? null;
   } catch (error) {
-    if (auth.status === "ready" && auth.selection === selection) {
+    if (
+      auth.status === "ready" &&
+      auth.selection === selection &&
+      state.tab === tab
+    ) {
       state.loadMoreError = toAppError(error, "profile");
     }
   } finally {
-    state.loadingMore = false;
+    if (state.tab === tab) state.loadingMore = false;
   }
 }
 
@@ -278,6 +372,26 @@ export function loadProfileColumn(
 
 export function loadMoreProfile(): Promise<void> {
   return fetchMoreProfileInto(profileState);
+}
+
+export function setProfileTab(tab: ProfileTab): Promise<void> {
+  return loadProfileTabInto(profileState, tab);
+}
+
+export function retryProfileTab(): Promise<void> {
+  return loadProfileTabInto(profileState, profileState.tab, true);
+}
+
+export function setProfileColumnTab(
+  columnId: string,
+  tab: ProfileTab,
+): Promise<void> {
+  return loadProfileTabInto(profileColumnState(columnId), tab);
+}
+
+export function retryProfileColumnTab(columnId: string): Promise<void> {
+  const state = profileColumnState(columnId);
+  return loadProfileTabInto(state, state.tab, true);
 }
 
 export function loadMoreProfileColumn(columnId: string): Promise<void> {

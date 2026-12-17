@@ -16,6 +16,7 @@
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import UserRound from "@lucide/svelte/icons/user-round";
+  import ProfileTabs from "./ProfileTabs.svelte";
   import PostCard from "./PostCard.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import TimelineState from "./TimelineState.svelte";
@@ -43,6 +44,8 @@
     loadMoreProfile,
     loadProfile,
     profileState,
+    retryProfileTab,
+    setProfileTab,
     toggleFollow,
   } from "$lib/profile.svelte";
   import { chatState } from "$lib/chat.svelte";
@@ -477,6 +480,11 @@
             </div>
           </div>
 
+          <ProfileTabs
+            tab={profileState.tab}
+            onSelect={(tab) => void setProfileTab(tab)}
+          />
+
           {#if profileState.standardSite.length > 0}
             <section class="border-b border-line px-6 py-5">
               <div
@@ -538,9 +546,32 @@
             </section>
           {/if}
 
-          {#if profileState.posts.length === 0}
+          {#if profileState.tabStatus === "loading"}
+            <div
+              class="flex items-center justify-center gap-2 px-6 py-8 text-xs text-ink-faint"
+            >
+              <LoaderCircle class="size-4 animate-spin" />
+              {t("timeline.loading")}
+            </div>
+          {:else if profileState.tabStatus === "error"}
+            <div class="flex flex-col items-center gap-2 px-6 py-8">
+              <p class="text-xs leading-relaxed text-ink-faint">
+                {t("profile.error", {
+                  detail: profileState.tabError?.detail ?? "",
+                })}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
+                onclick={() => void retryProfileTab()}
+              >
+                {t("timeline.retry")}
+              </Button>
+            </div>
+          {:else if profileState.posts.length === 0}
             <p class="px-6 py-8 text-sm text-ink-faint">
-              {t("profile.empty")}
+              {t(`profile.emptyTab.${profileState.tab}`)}
             </p>
           {:else}
             <div>
@@ -548,9 +579,10 @@
                 <PostCard {post} />
               {/each}
             </div>
-            {#if profileState.loadingMore ||
-              profileState.loadMoreError ||
-              profileState.cursor}
+            {#if profileState.tabStatus === "ready" &&
+              (profileState.loadingMore ||
+                profileState.loadMoreError ||
+                profileState.cursor)}
               <div class="flex flex-col items-center gap-2 px-6 py-4">
                 <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
                 {#if profileState.loadingMore}

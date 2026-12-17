@@ -1,6 +1,7 @@
 mod actions;
 mod auth;
 mod chat;
+mod desktop;
 mod dev_login;
 mod error;
 mod poll;
@@ -489,6 +490,11 @@ pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
+        .setup(|app| {
+            desktop::init(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| desktop::handle_window_event(window, event))
         .invoke_handler(tauri::generate_handler![
             oauth_start,
             password_login,
@@ -535,10 +541,21 @@ pub fn run() {
             start_following_stream,
             stop_following_stream
         ])
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!());
 
-    if let Err(error) = result {
-        eprintln!("Urara Desktop failed to start: {error}");
-        std::process::exit(1);
+    match result {
+        Ok(app) => app.run(|app, event| match event {
+            tauri::RunEvent::Exit => desktop::save_window_state(app),
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } => desktop::show_main_window(app),
+            _ => {}
+        }),
+        Err(error) => {
+            eprintln!("Urara Desktop failed to start: {error}");
+            std::process::exit(1);
+        }
     }
 }

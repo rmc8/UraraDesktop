@@ -11,6 +11,7 @@ import {
   loadProfileColumn,
   profileColumnState,
   profileState,
+  setProfileTab,
   toggleFollow,
   toggleFollowColumn,
 } from "$lib/profile.svelte";
@@ -124,6 +125,74 @@ describe("profile state", () => {
 
     expect(profileState.posts.map((post) => post.id)).toEqual(["p1", "p2"]);
     expect(profileState.cursor).toBeNull();
+  });
+
+  it("loads and paginates profile tabs through get_timeline", async () => {
+    invokeMock.mockImplementation((command: string, args: unknown) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      if (command === "get_author_feed") {
+        return Promise.resolve({ posts: [wirePost("p1")], cursor: "a" });
+      }
+      if (command === "get_timeline") {
+        const { cursor } = args as { cursor: string | null };
+        return Promise.resolve({
+          posts: [wirePost(cursor ? "media-2" : "media-1")],
+          cursor: cursor ? null : "media-next",
+        });
+      }
+      return Promise.resolve({ posts: [], cursor: null });
+    });
+
+    await loadProfile("did:plc:alice");
+    await setProfileTab("media");
+
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "media", actor: "did:plc:alice" },
+      cursor: null,
+    });
+    expect(profileState.tab).toBe("media");
+    expect(profileState.tabStatus).toBe("ready");
+    expect(profileState.posts.map((post) => post.id)).toEqual(["media-1"]);
+    expect(profileState.cursor).toBe("media-next");
+
+    await loadMoreProfile();
+
+    expect(invokeMock).toHaveBeenLastCalledWith("get_timeline", {
+      feed: { kind: "media", actor: "did:plc:alice" },
+      cursor: "media-next",
+    });
+    expect(profileState.posts.map((post) => post.id)).toEqual([
+      "media-1",
+      "media-2",
+    ]);
+  });
+
+  it("keeps the profile header when a tab fails and retries it", async () => {
+    let failOnce = true;
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      if (command === "get_author_feed") {
+        return Promise.resolve({ posts: [wirePost("p1")], cursor: null });
+      }
+      if (command === "get_timeline" && failOnce) {
+        failOnce = false;
+        return Promise.reject(new Error("boom"));
+      }
+      if (command === "get_timeline") {
+        return Promise.resolve({ posts: [wirePost("liked-1")], cursor: null });
+      }
+      return Promise.resolve({ posts: [], cursor: null });
+    });
+
+    await loadProfile("did:plc:alice");
+    await setProfileTab("likes");
+    expect(profileState.status).toBe("ready");
+    expect(profileState.tabStatus).toBe("error");
+    expect(profileState.profile?.handle).toBe("alice.test");
+
+    await setProfileTab("likes");
+    expect(profileState.tabStatus).toBe("ready");
+    expect(profileState.posts[0].id).toBe("liked-1");
   });
 
   it("toggles follow and keeps the follower count in step", async () => {

@@ -42,7 +42,7 @@
   import { notificationUnread } from "$lib/notifications.svelte";
   import { sidebar, toggleSidebar } from "$lib/sidebar.svelte";
   import { singleView } from "$lib/singleView.svelte";
-  import { theme } from "$lib/theme.svelte";
+  import { theme, themeUi } from "$lib/theme.svelte";
   import {
     i18n,
     localeNames,
@@ -96,7 +96,6 @@
   }
 
   let accountOpen = $state(false);
-  let themeOpen = $state(false);
   let { onCompose }: { onCompose?: () => void } = $props();
 
   // Close the account dialog after a successful sign-in or account switch so
@@ -360,7 +359,9 @@
       variant="ghost"
       aria-label={t("sidebar.appearance")}
       title={collapsed ? t("sidebar.appearance") : undefined}
-      onclick={() => (themeOpen = true)}
+      onclick={() => {
+        themeUi.open = true;
+      }}
       class={cn(
         "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
         collapsed ? "w-full justify-center px-0" : "w-full justify-between px-3",
@@ -404,4 +405,4 @@
   </div>
 </aside>
 
-<ThemeSettingsDialog bind:open={themeOpen} />
+<ThemeSettingsDialog bind:open={themeUi.open} />
