@@ -8,8 +8,9 @@ import {
   initDeck,
   moveColumn,
   openProfileColumn,
+  openThreadColumn,
   removeColumn,
-  removeProfileColumns,
+  removeEphemeralColumns,
 } from "$lib/deck.svelte";
 
 const STORAGE_KEY = "urara-desktop.deck";
@@ -184,10 +185,37 @@ describe("deck columns", () => {
 
     openProfileColumn("did:plc:alice");
     openProfileColumn("did:plc:bob");
-    removeProfileColumns();
+    removeEphemeralColumns();
     expect(deck.columns.some((column) => column.kind === "profile")).toBe(
       false,
     );
+  });
+
+  it("opens ephemeral thread columns without persisting them", () => {
+    const threadUri = "at://did:plc:alice/app.bsky.feed.post/1";
+    const threadId = openThreadColumn(threadUri);
+    expect(threadId).toEqual(expect.any(String));
+    expect(deck.columns.at(-1)).toMatchObject({
+      id: threadId,
+      kind: "thread",
+      target: threadUri,
+    });
+    expect(openThreadColumn(threadUri)).toBe(threadId);
+    expect(openThreadColumn("  ")).toBeNull();
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    expect(
+      stored.some((column: { kind: string }) => column.kind === "thread"),
+    ).toBe(false);
+
+    initDeck();
+    expect(deck.columns.some((column) => column.kind === "thread")).toBe(
+      false,
+    );
+
+    openThreadColumn(threadUri);
+    removeEphemeralColumns();
+    expect(deck.columns.some((column) => column.kind === "thread")).toBe(false);
   });
 
   it("ignores moves beyond the ends", () => {

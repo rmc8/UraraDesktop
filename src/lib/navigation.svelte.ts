@@ -1,4 +1,8 @@
-import { ensureColumn, openProfileColumn } from "$lib/deck.svelte";
+import {
+  ensureColumn,
+  openProfileColumn,
+  openThreadColumn,
+} from "$lib/deck.svelte";
 import { layout } from "$lib/layout.svelte";
 
 export type AppView =
@@ -76,6 +80,15 @@ export function openProfileView(actor: string): void {
     return;
   }
   navigate({ kind: "profile", actor });
+}
+
+/** Open a thread in a deck column when viewing the deck, else as a page. */
+export function openThreadView(uri: string): void {
+  if (layout.mode === "deck" && nav.view.kind === "home") {
+    openThreadColumn(uri);
+    return;
+  }
+  navigate({ kind: "thread", uri });
 }
 
 export function goBack(): void {

@@ -4,7 +4,13 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/auth.svelte";
-import { clearThread, loadThread, threadState } from "$lib/thread.svelte";
+import {
+  clearThread,
+  loadThread,
+  loadThreadColumn,
+  threadColumnState,
+  threadState,
+} from "$lib/thread.svelte";
 
 const POST_URI = "at://did:plc:alice/app.bsky.feed.post/focus";
 
@@ -64,6 +70,29 @@ describe("thread state", () => {
     expect(threadState.focus?.text).toBe("focus");
     expect(threadState.parents[0].text).toBe("parent");
     expect(threadState.replies[0].replies[0].post.text).toBe("nested");
+  });
+
+  it("keeps thread columns isolated from the main thread view", async () => {
+    const otherUri = "at://did:plc:alice/app.bsky.feed.post/other";
+    invokeMock.mockImplementation(
+      (_command: string, args?: { uri?: string }) =>
+        Promise.resolve({
+          focus: wirePost(
+            args?.uri ?? POST_URI,
+            args?.uri === otherUri ? "other" : "focus",
+          ),
+          parents: [],
+          replies: [],
+        }),
+    );
+
+    await loadThread(POST_URI);
+    await loadThreadColumn("thread-1", otherUri);
+
+    expect(threadState.focus?.text).toBe("focus");
+    expect(threadState.uri).toBe(POST_URI);
+    expect(threadColumnState("thread-1").focus?.text).toBe("other");
+    expect(threadColumnState("thread-1").uri).toBe(otherUri);
   });
 
   it("stores errors and retries when forced", async () => {

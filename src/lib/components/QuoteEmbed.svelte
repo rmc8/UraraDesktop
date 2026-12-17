@@ -3,7 +3,7 @@
   import PostAvatar from "./PostAvatar.svelte";
   import RichText from "./RichText.svelte";
   import { t } from "$lib/i18n.svelte";
-  import { navigate } from "$lib/navigation.svelte";
+  import { openThreadView } from "$lib/navigation.svelte";
   import { formatRelativeTime } from "$lib/time";
   import type { QuotedPost, QuoteUnavailable } from "$lib/post";
 
@@ -18,7 +18,7 @@
   const reason = $derived(unavailable ?? (record ? null : "unsupported"));
 
   function openQuoted() {
-    if (record?.uri) navigate({ kind: "thread", uri: record.uri });
+    if (record?.uri) openThreadView(record.uri);
   }
 </script>
 

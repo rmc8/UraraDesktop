@@ -22,21 +22,55 @@ export interface ThreadReply {
 
 export type ThreadStatus = "idle" | "loading" | "ready" | "error";
 
-export const threadState = $state<{
+export interface ThreadState {
   uri: string | null;
   status: ThreadStatus;
   focus: TimelinePost | null;
   parents: TimelinePost[];
   replies: ThreadReply[];
   error: AppError | null;
-}>({
-  uri: null,
-  status: "idle",
-  focus: null,
-  parents: [],
-  replies: [],
-  error: null,
-});
+}
+
+function emptyThreadState(): ThreadState {
+  return {
+    uri: null,
+    status: "idle",
+    focus: null,
+    parents: [],
+    replies: [],
+    error: null,
+  };
+}
+
+function resetThreadState(state: ThreadState): void {
+  state.uri = null;
+  state.status = "idle";
+  state.focus = null;
+  state.parents = [];
+  state.replies = [];
+  state.error = null;
+}
+
+/** Thread shown by the full-screen thread view. */
+export const threadState = $state<ThreadState>(emptyThreadState());
+
+const columnStates = $state<Record<string, ThreadState>>({});
+
+export function createThreadColumnState(columnId: string): void {
+  columnStates[columnId] = emptyThreadState();
+}
+
+export function threadColumnState(columnId: string): ThreadState {
+  const existing = columnStates[columnId];
+  if (existing) return existing;
+  const created = emptyThreadState();
+  columnStates[columnId] = created;
+  return created;
+}
+
+export function removeThreadColumnState(columnId: string): void {
+  delete columnStates[columnId];
+}
 
 function mapReply(reply: WireThreadReply): ThreadReply {
   return {
@@ -45,52 +79,64 @@ function mapReply(reply: WireThreadReply): ThreadReply {
   };
 }
 
-export async function loadThread(uri: string, force = false): Promise<void> {
+async function fetchThreadInto(
+  state: ThreadState,
+  uri: string,
+  force: boolean,
+): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
-  if (!force && threadState.uri === uri && threadState.status === "ready") {
+  if (!force && state.uri === uri && state.status === "ready") {
     return;
   }
-  if (threadState.uri === uri && threadState.status === "loading") return;
+  if (state.uri === uri && state.status === "loading") return;
 
   const selection = auth.selection;
-  threadState.uri = uri;
-  threadState.status = "loading";
-  threadState.focus = null;
-  threadState.parents = [];
-  threadState.replies = [];
-  threadState.error = null;
+  state.uri = uri;
+  state.status = "loading";
+  state.focus = null;
+  state.parents = [];
+  state.replies = [];
+  state.error = null;
 
   try {
     const page = await invoke<WireThreadView>("get_post_thread", { uri });
     if (
       auth.status !== "ready" ||
       auth.selection !== selection ||
-      threadState.uri !== uri
+      state.uri !== uri
     ) {
       return;
     }
-    threadState.focus = mapWirePost(page.focus);
-    threadState.parents = page.parents.map(mapWirePost);
-    threadState.replies = page.replies.map(mapReply);
-    threadState.status = "ready";
+    state.focus = mapWirePost(page.focus);
+    state.parents = page.parents.map(mapWirePost);
+    state.replies = page.replies.map(mapReply);
+    state.status = "ready";
   } catch (error) {
     if (
       auth.status !== "ready" ||
       auth.selection !== selection ||
-      threadState.uri !== uri
+      state.uri !== uri
     ) {
       return;
     }
-    threadState.error = toAppError(error, "thread");
-    threadState.status = "error";
+    state.error = toAppError(error, "thread");
+    state.status = "error";
   }
 }
 
+export function loadThread(uri: string, force = false): Promise<void> {
+  return fetchThreadInto(threadState, uri, force);
+}
+
+export function loadThreadColumn(
+  columnId: string,
+  uri: string,
+  force = false,
+): Promise<void> {
+  return fetchThreadInto(threadColumnState(columnId), uri, force);
+}
+
 export function clearThread(): void {
-  threadState.uri = null;
-  threadState.status = "idle";
-  threadState.focus = null;
-  threadState.parents = [];
-  threadState.replies = [];
-  threadState.error = null;
+  resetThreadState(threadState);
+  for (const key of Object.keys(columnStates)) delete columnStates[key];
 }

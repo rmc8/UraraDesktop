@@ -22,7 +22,11 @@
   import { copyToClipboard } from "$lib/clipboard";
   import { openQuote, openReply } from "$lib/compose.svelte";
   import { t } from "$lib/i18n.svelte";
-  import { navigate, openProfileView } from "$lib/navigation.svelte";
+  import {
+    navigate,
+    openProfileView,
+    openThreadView,
+  } from "$lib/navigation.svelte";
   import { postWebUrl, type TimelinePost } from "$lib/post";
   import {
     actionFor,
@@ -85,7 +89,7 @@
   );
 
   function openThread() {
-    navigate({ kind: "thread", uri: post.id });
+    openThreadView(post.id);
   }
 
   function openProfile() {

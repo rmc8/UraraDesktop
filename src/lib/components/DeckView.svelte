@@ -7,6 +7,7 @@
   import NotificationsColumn from "./NotificationsColumn.svelte";
   import ProfileColumn from "./ProfileColumn.svelte";
   import SearchColumn from "./SearchColumn.svelte";
+  import ThreadColumn from "./ThreadColumn.svelte";
   import { Button } from "$lib/components/ui/button";
   import { deck, deckUi, isDeckFeedColumn } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
@@ -38,6 +39,8 @@
   {#each deck.columns as column, index (column.id)}
     {#if column.kind === "profile"}
       <ProfileColumn {column} {index} {preview} />
+    {:else if column.kind === "thread"}
+      <ThreadColumn {column} {index} {preview} />
     {:else if column.kind === "notifications"}
       <NotificationsColumn {column} {index} {preview} />
     {:else if column.kind === "messages"}

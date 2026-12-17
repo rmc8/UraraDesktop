@@ -7,7 +7,7 @@
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
   import type { DeckUtilityColumn } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
-  import { navigate, openProfileView } from "$lib/navigation.svelte";
+  import { openProfileView, openThreadView } from "$lib/navigation.svelte";
   import {
     loadMoreNotifications,
     loadNotifications,
@@ -34,7 +34,7 @@
   function openNotification(item: NotificationItem) {
     if (item.reason === "like" || item.reason === "repost") {
       if (item.reasonSubject) {
-        navigate({ kind: "thread", uri: item.reasonSubject });
+        openThreadView(item.reasonSubject);
         return;
       }
     } else if (
@@ -42,7 +42,7 @@
       item.reason === "reply" ||
       item.reason === "quote"
     ) {
-      navigate({ kind: "thread", uri: item.id });
+      openThreadView(item.id);
       return;
     }
     if (item.author.did) {

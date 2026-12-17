@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { deck, initDeck, removeProfileColumns } from "$lib/deck.svelte";
+import { deck, initDeck, removeEphemeralColumns } from "$lib/deck.svelte";
 import { setLayout } from "$lib/layout.svelte";
 import {
   goBack,
@@ -9,6 +9,7 @@ import {
   openPrimaryView,
   openProfileView,
   openSearchView,
+  openThreadView,
   selectView,
 } from "$lib/navigation.svelte";
 
@@ -21,7 +22,7 @@ describe("navigation", () => {
   });
 
   afterEach(() => {
-    removeProfileColumns();
+    removeEphemeralColumns();
     setLayout("single");
     localStorage.clear();
   });
@@ -66,6 +67,21 @@ describe("navigation", () => {
     selectView({ kind: "home" });
     openProfileView("did:plc:bob");
     expect(nav.view).toEqual({ kind: "profile", actor: "did:plc:bob" });
+  });
+
+  it("opens threads as deck columns in deck layout", () => {
+    const threadUri = "at://did:plc:alice/app.bsky.feed.post/1";
+    setLayout("deck");
+    openThreadView(threadUri);
+    expect(nav.view).toEqual({ kind: "home" });
+    expect(deck.columns.at(-1)).toMatchObject({
+      kind: "thread",
+      target: threadUri,
+    });
+
+    setLayout("single");
+    openThreadView(threadUri);
+    expect(nav.view).toEqual({ kind: "thread", uri: threadUri });
   });
 
   it("opens utility destinations as deck columns in deck layout", () => {

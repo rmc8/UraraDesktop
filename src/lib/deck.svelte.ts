@@ -2,12 +2,20 @@ import {
   createProfileColumnState,
   removeProfileColumnState,
 } from "$lib/profile.svelte";
+import {
+  createThreadColumnState,
+  removeThreadColumnState,
+} from "$lib/thread.svelte";
 
 export type DeckFeedBuiltInKind = "following" | "discover" | "bookmarks";
 export type DeckUtilityKind = "notifications" | "messages" | "search";
 export type DeckBuiltInKind = DeckFeedBuiltInKind | DeckUtilityKind;
 export type DeckFeedKind = DeckFeedBuiltInKind | "feed";
-export type DeckColumnKind = DeckFeedKind | DeckUtilityKind | "profile";
+export type DeckColumnKind =
+  | DeckFeedKind
+  | DeckUtilityKind
+  | "profile"
+  | "thread";
 
 interface DeckColumnBase {
   id: string;
@@ -18,11 +26,13 @@ export type DeckColumn =
   | (DeckColumnBase & { kind: DeckFeedBuiltInKind })
   | (DeckColumnBase & { kind: "feed"; target: string })
   | (DeckColumnBase & { kind: DeckUtilityKind })
-  | (DeckColumnBase & { kind: "profile"; target: string });
+  | (DeckColumnBase & { kind: "profile"; target: string })
+  | (DeckColumnBase & { kind: "thread"; target: string });
 
 export type DeckFeedColumn = Extract<DeckColumn, { kind: DeckFeedKind }>;
 export type DeckUtilityColumn = Extract<DeckColumn, { kind: DeckUtilityKind }>;
 export type DeckProfileColumn = Extract<DeckColumn, { kind: "profile" }>;
+export type DeckThreadColumn = Extract<DeckColumn, { kind: "thread" }>;
 
 export function isDeckFeedColumn(column: DeckColumn): column is DeckFeedColumn {
   return (
@@ -50,7 +60,7 @@ function defaultColumns(): DeckColumn[] {
 
 function isPersistedKind(
   value: string,
-): value is Exclude<DeckColumnKind, "profile"> {
+): value is Exclude<DeckColumnKind, "profile" | "thread"> {
   return (
     value === "following" ||
     value === "discover" ||
@@ -91,7 +101,7 @@ export const deck = $state<{ columns: DeckColumn[] }>({
 function persist() {
   try {
     const persisted = deck.columns.filter(
-      (column) => column.kind !== "profile",
+      (column) => column.kind !== "profile" && column.kind !== "thread",
     );
     localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
   } catch {
@@ -200,13 +210,35 @@ export function openProfileColumn(actor: string): string | null {
   return id;
 }
 
-export function removeProfileColumns(): void {
-  const profileIds = deck.columns
-    .filter((column) => column.kind === "profile")
+export function openThreadColumn(uri: string): string | null {
+  const target = uri.trim();
+  if (!target) return null;
+  const existing = deck.columns.find(
+    (column) => column.kind === "thread" && column.target === target,
+  );
+  if (existing) {
+    deckUi.focusColumnId = existing.id;
+    return existing.id;
+  }
+  const id = nextId("thread");
+  createThreadColumnState(id);
+  deck.columns = [...deck.columns, { id, kind: "thread", target }];
+  deckUi.focusColumnId = id;
+  return id;
+}
+
+export function removeEphemeralColumns(): void {
+  const ephemeralIds = deck.columns
+    .filter((column) => column.kind === "profile" || column.kind === "thread")
     .map((column) => column.id);
-  if (profileIds.length === 0) return;
-  deck.columns = deck.columns.filter((column) => column.kind !== "profile");
-  for (const id of profileIds) removeProfileColumnState(id);
+  if (ephemeralIds.length === 0) return;
+  deck.columns = deck.columns.filter(
+    (column) => column.kind !== "profile" && column.kind !== "thread",
+  );
+  for (const id of ephemeralIds) {
+    removeProfileColumnState(id);
+    removeThreadColumnState(id);
+  }
 }
 
 export function removeColumn(id: string) {
@@ -214,6 +246,7 @@ export function removeColumn(id: string) {
   if (!removed) return;
   deck.columns = deck.columns.filter((column) => column.id !== id);
   if (removed.kind === "profile") removeProfileColumnState(id);
+  if (removed.kind === "thread") removeThreadColumnState(id);
   persist();
 }
 

@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 import { auth, isAuthInProgress, refreshSession } from "$lib/auth.svelte";
 import { clearChat, refreshChatUnread } from "$lib/chat.svelte";
 import { clearCompose } from "$lib/compose.svelte";
-import { deck, removeProfileColumns } from "$lib/deck.svelte";
+import { deck, removeEphemeralColumns } from "$lib/deck.svelte";
 import { clearFollowList } from "$lib/followList.svelte";
 import {
   clearNotifications,
@@ -57,7 +57,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearSavedFeeds();
           clearNotifications();
           clearChat();
-          removeProfileColumns();
+          removeEphemeralColumns();
           clearProfile();
           clearFollowList();
           clearSearch();
@@ -77,7 +77,7 @@ export function initTimelineLifecycle(preview: boolean): void {
         clearSavedFeeds();
         clearNotifications();
         clearChat();
-        removeProfileColumns();
+        removeEphemeralColumns();
         clearProfile();
         clearFollowList();
         clearSearch();
