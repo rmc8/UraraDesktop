@@ -1,7 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
 import { toAppError, type AppError } from "$lib/errors";
-import { mapWirePost, type WireTimelinePage } from "$lib/feedWire";
+import {
+  mapWirePost,
+  type WirePost,
+  type WireTimelinePage,
+} from "$lib/feedWire";
 import type { TimelinePost } from "$lib/post";
 import type { TimelineFeed } from "$lib/timeline.svelte";
 
@@ -160,7 +164,7 @@ async function fetchProfileInto(
       return;
     }
     state.profile = profile;
-    state.posts = page.posts.map(mapWirePost);
+    state.posts = uniquePosts(page.posts);
     state.cursor = page.cursor ?? null;
     state.tabStatus = "ready";
     state.status = "ready";
@@ -187,6 +191,18 @@ async function fetchProfileInto(
     state.tabStatus = "error";
     state.status = "error";
   }
+}
+
+function uniquePosts(posts: WirePost[]): TimelinePost[] {
+  const seen = new Set<string>();
+  const result: TimelinePost[] = [];
+  for (const post of posts) {
+    const mapped = mapWirePost(post);
+    if (seen.has(mapped.id)) continue;
+    seen.add(mapped.id);
+    result.push(mapped);
+  }
+  return result;
 }
 
 function profileTabFeed(actor: string, tab: Exclude<ProfileTab, "posts">): TimelineFeed {
@@ -237,7 +253,7 @@ async function loadProfileTabInto(
     ) {
       return;
     }
-    state.posts = page.posts.map(mapWirePost);
+    state.posts = uniquePosts(page.posts);
     state.cursor = page.cursor ?? null;
     state.tabStatus = "ready";
   } catch (error) {
@@ -282,9 +298,9 @@ async function fetchMoreProfileInto(state: ProfileState): Promise<void> {
       return;
     }
     const existing = new Set(state.posts.map((post) => post.id));
-    const next = page.posts
-      .map(mapWirePost)
-      .filter((post) => !existing.has(post.id));
+    const next = uniquePosts(page.posts).filter(
+      (post) => !existing.has(post.id),
+    );
     state.posts = [...state.posts, ...next];
     state.cursor = page.cursor ?? null;
   } catch (error) {

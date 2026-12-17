@@ -70,7 +70,7 @@
   onfocusin={selectColumnFromEvent}
   class="relative flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
 >
-  {#each deck.columns as column, index (column.id)}
+  {#each deck.columns as column, index (`${auth.selection}:${column.id}`)}
     {#if column.kind === "profile"}
       <ProfileColumn {column} {index} {preview} />
     {:else if column.kind === "thread"}

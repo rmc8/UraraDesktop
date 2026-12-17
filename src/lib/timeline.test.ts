@@ -80,6 +80,38 @@ describe("timeline loading", () => {
     expect(timelineFor("following").posts[0].text).toBe("second");
   });
 
+  it("clears timelines in place so column state references stay reactive", async () => {
+    invokeMock.mockResolvedValue(wirePage("first"));
+    await loadColumnTimeline("following");
+    const state = timelineForColumn("following");
+    expect(state.status).toBe("ready");
+    expect(state.posts).toHaveLength(1);
+
+    clearTimeline();
+
+    expect(timelineForColumn("following")).toBe(state);
+    expect(state.status).toBe("idle");
+    expect(state.posts).toEqual([]);
+  });
+
+  it("drops duplicate posts from a page before rendering keyed lists", async () => {
+    invokeMock.mockResolvedValue({
+      posts: [
+        wirePage("dup").posts[0],
+        wirePage("dup").posts[0],
+        wirePage("other").posts[0],
+      ],
+      cursor: null,
+    });
+
+    await loadColumnTimeline("following");
+
+    expect(timelineForColumn("following").posts.map((post) => post.text)).toEqual([
+      "dup",
+      "other",
+    ]);
+  });
+
   it("creates the slot lazily when loading a deck column", async () => {
     invokeMock.mockResolvedValue(wirePage("bookmarked"));
 

@@ -64,6 +64,16 @@ function emptyFeedState(): FeedState {
   };
 }
 
+function resetFeedState(state: FeedState): void {
+  state.status = "idle";
+  state.posts = [];
+  state.pending = [];
+  state.cursor = null;
+  state.loadingMore = false;
+  state.error = null;
+  state.loadMoreError = null;
+}
+
 const IDLE_STATE: FeedState = emptyFeedState();
 
 function feedIdentity(feed: TimelineFeed): string {
@@ -118,7 +128,7 @@ function slotFor(key: string, feed: TimelineFeed): FeedSlot {
       existing.feed = feed;
       existing.request += 1;
       existing.loadingSelection = null;
-      existing.state = emptyFeedState();
+      resetFeedState(existing.state);
     }
     return existing;
   }
@@ -201,6 +211,18 @@ function mapPost(post: WirePost): TimelinePost {
   return mapWirePost(post);
 }
 
+function mapPosts(posts: WirePost[]): TimelinePost[] {
+  const seen = new Set<string>();
+  const result: TimelinePost[] = [];
+  for (const post of posts) {
+    const mapped = mapWirePost(post);
+    if (seen.has(mapped.id)) continue;
+    seen.add(mapped.id);
+    result.push(mapped);
+  }
+  return result;
+}
+
 async function loadSlot(key: string): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
   const slot = slots[key];
@@ -231,7 +253,7 @@ async function loadSlot(key: string): Promise<void> {
     ) {
       return;
     }
-    state.posts = page.posts.map(mapPost);
+    state.posts = mapPosts(page.posts);
     state.pending = [];
     state.cursor = page.cursor ?? null;
     state.status = "ready";
@@ -268,9 +290,9 @@ async function loadMoreSlot(key: string): Promise<void> {
     });
     if (auth.status !== "ready" || auth.selection !== selection) return;
     const existing = new Set(state.posts.map((post) => post.id));
-    const next = page.posts
-      .map(mapPost)
-      .filter((post) => !existing.has(post.id));
+    const next = mapPosts(page.posts).filter(
+      (post) => !existing.has(post.id),
+    );
     state.posts = [...state.posts, ...next];
     state.cursor = page.cursor ?? null;
   } catch (error) {
@@ -458,6 +480,6 @@ export function clearTimeline(): void {
   for (const slot of Object.values(slots)) {
     slot.request += 1;
     slot.loadingSelection = null;
-    slot.state = emptyFeedState();
+    resetFeedState(slot.state);
   }
 }

@@ -41,10 +41,11 @@
 
   const preview = !isTauriRuntime();
   const demoPosts = $derived(preview ? getDemoPosts() : []);
-  const activeTimeline = $derived(timelineFor(activeTab));
-  const posts = $derived(preview ? demoPosts : activeTimeline.posts);
+  const posts = $derived(
+    preview ? demoPosts : timelineFor(activeTab).posts,
+  );
   const pendingCount = $derived(
-    preview ? 0 : activeTimeline.pending.length,
+    preview ? 0 : timelineFor(activeTab).pending.length,
   );
   const timelineScrollKey = $derived(
     accountScrollKey(auth.account?.did, `feed:${activeTab}`),
@@ -52,7 +53,7 @@
   let feedScroller = $state<HTMLDivElement | null>(null);
 
   $effect(() => {
-    const pending = preview ? 0 : activeTimeline.pending.length;
+    const pending = preview ? 0 : timelineFor(activeTab).pending.length;
     const target = feedScroller;
     const tab = activeTab;
     if (pending === 0 || !target || target.scrollTop > 8) return;
@@ -75,7 +76,7 @@
     const status = auth.status;
     const tab = activeTab;
     if (status !== "ready" || !auth.account) return;
-    if (activeTimeline.status === "idle") {
+    if (timelineFor(tab).status === "idle") {
       untrack(() => void loadTimeline(tab));
     }
   });
@@ -92,14 +93,15 @@
     if (preview) return "preview";
     if (isAuthInProgress()) return "loading";
     if (auth.status !== "ready") return "signed-out";
-    if (activeTimeline.status === "error") return "error";
-    if (activeTimeline.status === "ready") {
-      return activeTimeline.posts.length === 0 ? "empty" : "ready";
+    const status = timelineFor(activeTab).status;
+    if (status === "error") return "error";
+    if (status === "ready") {
+      return timelineFor(activeTab).posts.length === 0 ? "empty" : "ready";
     }
     return "loading";
   });
 
-  const errorDetail = $derived(activeTimeline.error?.detail ?? "");
+  const errorDetail = $derived(timelineFor(activeTab).error?.detail ?? "");
 </script>
 
 <div class="flex h-screen overflow-hidden">

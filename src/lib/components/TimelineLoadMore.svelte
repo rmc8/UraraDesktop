@@ -16,8 +16,30 @@
     compact = false,
   }: { feed?: FeedKind; columnId?: string; compact?: boolean } = $props();
 
-  const feedState = $derived(
-    columnId !== undefined ? timelineForColumn(columnId) : timelineFor(feed!),
+  const status = $derived(
+    columnId !== undefined
+      ? (timelineForColumn(columnId)?.status ?? "idle")
+      : timelineFor(feed!)?.status,
+  );
+  const cursor = $derived(
+    columnId !== undefined
+      ? (timelineForColumn(columnId)?.cursor ?? null)
+      : (timelineFor(feed!)?.cursor ?? null),
+  );
+  const loadingMore = $derived(
+    columnId !== undefined
+      ? Boolean(timelineForColumn(columnId)?.loadingMore)
+      : Boolean(timelineFor(feed!)?.loadingMore),
+  );
+  const loadMoreErrorDetail = $derived(
+    columnId !== undefined
+      ? (timelineForColumn(columnId)?.loadMoreError?.detail ?? "")
+      : (timelineFor(feed!)?.loadMoreError?.detail ?? ""),
+  );
+  const showLoadMoreError = $derived(
+    columnId !== undefined
+      ? Boolean(timelineForColumn(columnId)?.loadMoreError)
+      : Boolean(timelineFor(feed!)?.loadMoreError),
   );
   let sentinel = $state<HTMLDivElement | null>(null);
 
@@ -33,10 +55,10 @@
     const target = sentinel;
     if (
       !target ||
-      feedState.status !== "ready" ||
-      !feedState.cursor ||
-      feedState.loadingMore ||
-      feedState.loadMoreError
+      status !== "ready" ||
+      !cursor ||
+      loadingMore ||
+      showLoadMoreError
     ) {
       return;
     }
@@ -54,21 +76,21 @@
   });
 </script>
 
-{#if feedState.loadingMore || feedState.loadMoreError || feedState.cursor}
+{#if loadingMore || showLoadMoreError || cursor}
   <div
     class={compact
       ? "flex flex-col items-center gap-2 px-4 py-4"
       : "flex flex-col items-center gap-2 px-6 py-4"}
   >
     <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
-    {#if feedState.loadingMore}
+    {#if loadingMore}
       <span class="flex items-center gap-2 text-xs text-ink-faint">
         <LoaderCircle class="animate-spin" />
         {t("timeline.loadingMore")}
       </span>
-    {:else if feedState.loadMoreError}
+    {:else if showLoadMoreError}
       <p class="text-xs text-ink-faint">
-        {t("timeline.error", { detail: feedState.loadMoreError.detail ?? "" })}
+        {t("timeline.error", { detail: loadMoreErrorDetail })}
       </p>
       <Button
         variant="outline"

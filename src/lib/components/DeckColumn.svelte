@@ -28,12 +28,17 @@
     preview = false,
   }: { column: DeckFeedColumn; index: number; preview?: boolean } = $props();
 
-  const columnState = $derived(preview ? null : timelineForColumn(column.id));
+  const columnStatus = $derived(
+    preview ? "idle" : (timelineForColumn(column.id)?.status ?? "idle"),
+  );
+  const columnErrorDetail = $derived(
+    preview ? "" : (timelineForColumn(column.id)?.error?.detail ?? ""),
+  );
 
   $effect(() => {
     const status = auth.status;
-    if (preview || !columnState || status !== "ready") return;
-    if (columnState.status === "idle") {
+    if (preview || status !== "ready") return;
+    if (timelineForColumn(column.id)?.status === "idle") {
       untrack(() => void loadColumnTimeline(column.id));
     }
   });
@@ -114,7 +119,7 @@
 
   const posts = $derived(postsFor(column));
   const pendingCount = $derived(
-    preview ? 0 : (columnState?.pending.length ?? 0),
+    preview ? 0 : (timelineForColumn(column.id)?.pending.length ?? 0),
   );
   const width = $derived(columnWidth(column));
   const scrollKey = $derived(
@@ -123,7 +128,9 @@
   let scroller = $state<HTMLDivElement | null>(null);
 
   $effect(() => {
-    const pending = columnState?.pending.length ?? 0;
+    const pending = preview
+      ? 0
+      : (timelineForColumn(column.id)?.pending.length ?? 0);
     const target = scroller;
     if (preview || pending === 0 || !target || target.scrollTop > 8) return;
     untrack(() => {
@@ -133,7 +140,7 @@
   });
 
   function revealPending() {
-    if (!columnState || preview) return;
+    if (preview) return;
     applyPendingColumn(column.id);
     scroller?.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -160,7 +167,7 @@
     count={posts.length}
     {preview}
     refresh={refresh}
-    refreshing={!preview && columnState?.status === "loading"}
+    refreshing={!preview && columnStatus === "loading"}
   />
 
   <div
@@ -180,12 +187,14 @@
         </button>
       </div>
     {/if}
-    {#if !preview && columnState && (columnState.status === "idle" || columnState.status === "loading")}
+    {#if !preview && columnStatus === "idle"}
       <TimelineState loading message={t("timeline.loading")} />
-    {:else if !preview && columnState && columnState.status === "error"}
+    {:else if !preview && columnStatus === "loading"}
+      <TimelineState loading message={t("timeline.loading")} />
+    {:else if !preview && columnStatus === "error"}
       <TimelineState
         message={t("timeline.error", {
-          detail: columnState.error?.detail ?? "",
+          detail: columnErrorDetail,
         })}
         onRetry={() => void loadColumnTimeline(column.id)}
       />
