@@ -1,11 +1,29 @@
-export type DeckColumnKind = "following" | "discover" | "bookmarks" | "feed";
+import {
+  createProfileColumnState,
+  removeProfileColumnState,
+} from "$lib/profile.svelte";
 
-export interface DeckColumn {
+export type DeckBuiltInKind = "following" | "discover" | "bookmarks";
+export type DeckFeedKind = DeckBuiltInKind | "feed";
+export type DeckColumnKind = DeckFeedKind | "profile";
+
+interface DeckColumnBase {
   id: string;
-  kind: DeckColumnKind;
-  target?: string;
   title?: string;
 }
+
+export type DeckColumn =
+  | (DeckColumnBase & { kind: DeckBuiltInKind })
+  | (DeckColumnBase & { kind: "feed"; target: string })
+  | (DeckColumnBase & { kind: "profile"; target: string });
+
+export type DeckFeedColumn = Exclude<DeckColumn, { kind: "profile" }>;
+export type DeckProfileColumn = Extract<DeckColumn, { kind: "profile" }>;
+
+/** One-shot request for DeckView to reveal a column after it is added. */
+export const deckUi = $state<{ focusColumnId: string | null }>({
+  focusColumnId: null,
+});
 
 const STORAGE_KEY = "urara-desktop.deck";
 
@@ -17,7 +35,7 @@ function defaultColumns(): DeckColumn[] {
   ];
 }
 
-function isColumnKind(value: string): value is DeckColumnKind {
+function isPersistedKind(value: string): value is DeckFeedKind {
   return (
     value === "following" ||
     value === "discover" ||
@@ -34,17 +52,16 @@ function sanitizeColumns(value: unknown): DeckColumn[] | null {
     if (!item || typeof item !== "object") continue;
     const { id, kind, target, title } = item as Record<string, unknown>;
     if (typeof id !== "string" || !id || seen.has(id)) continue;
-    if (typeof kind !== "string" || !isColumnKind(kind)) continue;
-    if (kind === "feed" && (typeof target !== "string" || !target.trim())) {
-      continue;
+    if (typeof kind !== "string" || !isPersistedKind(kind)) continue;
+    const columnTitle = typeof title === "string" ? { title } : {};
+    if (kind === "feed") {
+      if (typeof target !== "string" || !target.trim()) continue;
+      seen.add(id);
+      columns.push({ id, kind, target, ...columnTitle });
+    } else {
+      seen.add(id);
+      columns.push({ id, kind, ...columnTitle });
     }
-    seen.add(id);
-    columns.push({
-      id,
-      kind,
-      ...(typeof target === "string" ? { target } : {}),
-      ...(typeof title === "string" ? { title } : {}),
-    });
   }
   return columns.length > 0 ? columns : null;
 }
@@ -55,7 +72,10 @@ export const deck = $state<{ columns: DeckColumn[] }>({
 
 function persist() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(deck.columns));
+    const persisted = deck.columns.filter(
+      (column) => column.kind !== "profile",
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
   } catch {
     // storage may be unavailable in private contexts
   }
@@ -80,14 +100,11 @@ export function initDeck() {
 let idCounter = 0;
 
 function nextId(kind: DeckColumnKind): string {
-  const base = kind === "feed" ? "feed" : kind;
   idCounter += 1;
-  return `${base}-${Date.now().toString(36)}-${idCounter}`;
+  return `${kind}-${Date.now().toString(36)}-${idCounter}`;
 }
 
-export function hasColumnKind(
-  kind: Exclude<DeckColumnKind, "feed">,
-): boolean {
+export function hasColumnKind(kind: DeckBuiltInKind): boolean {
   return deck.columns.some((column) => column.kind === kind);
 }
 
@@ -97,16 +114,14 @@ export function hasFeedColumn(uri: string): boolean {
   );
 }
 
-export function addColumn(
-  kind: Exclude<DeckColumnKind, "feed">,
-): string | null;
+export function addColumn(kind: DeckBuiltInKind): string | null;
 export function addColumn(
   kind: "feed",
   target: string,
   title?: string,
 ): string | null;
 export function addColumn(
-  kind: DeckColumnKind,
+  kind: DeckFeedKind,
   target?: string,
   title?: string,
 ): string | null {
@@ -114,9 +129,15 @@ export function addColumn(
     const uri = target?.trim();
     if (!uri || hasFeedColumn(uri)) return null;
     const id = nextId(kind);
+    const trimmedTitle = title?.trim();
     deck.columns = [
       ...deck.columns,
-      { id, kind, target: uri, title: title?.trim() || undefined },
+      {
+        id,
+        kind,
+        target: uri,
+        ...(trimmedTitle ? { title: trimmedTitle } : {}),
+      },
     ];
     persist();
     return id;
@@ -128,8 +149,41 @@ export function addColumn(
   return id;
 }
 
+/**
+ * Open an ephemeral profile column. Profile columns are not persisted and
+ * disappear when the app restarts.
+ */
+export function openProfileColumn(actor: string): string | null {
+  const target = actor.trim();
+  if (!target) return null;
+  const existing = deck.columns.find(
+    (column) => column.kind === "profile" && column.target === target,
+  );
+  if (existing) {
+    deckUi.focusColumnId = existing.id;
+    return existing.id;
+  }
+  const id = nextId("profile");
+  createProfileColumnState(id);
+  deck.columns = [...deck.columns, { id, kind: "profile", target }];
+  deckUi.focusColumnId = id;
+  return id;
+}
+
+export function removeProfileColumns(): void {
+  const profileIds = deck.columns
+    .filter((column) => column.kind === "profile")
+    .map((column) => column.id);
+  if (profileIds.length === 0) return;
+  deck.columns = deck.columns.filter((column) => column.kind !== "profile");
+  for (const id of profileIds) removeProfileColumnState(id);
+}
+
 export function removeColumn(id: string) {
+  const removed = deck.columns.find((column) => column.id === id);
+  if (!removed) return;
   deck.columns = deck.columns.filter((column) => column.id !== id);
+  if (removed.kind === "profile") removeProfileColumnState(id);
   persist();
 }
 

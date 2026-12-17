@@ -13,7 +13,7 @@
     deck,
     moveColumn,
     removeColumn,
-    type DeckColumn,
+    type DeckFeedColumn,
   } from "$lib/deck.svelte";
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
@@ -30,7 +30,7 @@
     column,
     index,
     preview = false,
-  }: { column: DeckColumn; index: number; preview?: boolean } = $props();
+  }: { column: DeckFeedColumn; index: number; preview?: boolean } = $props();
 
   const state = $derived(preview ? null : timelineForColumn(column.id));
 
@@ -53,7 +53,7 @@
     }
   });
 
-  function postsFor(column: DeckColumn): TimelinePost[] {
+  function postsFor(column: DeckFeedColumn): TimelinePost[] {
     if (!preview) {
       const posts = timelineForColumn(column.id).posts;
       return column.kind === "bookmarks"
@@ -80,6 +80,7 @@
 </script>
 
 <div
+  data-column-id={column.id}
   class="flex w-[340px] min-w-[340px] shrink-0 flex-col border-r border-line last:border-r-0"
 >
   <header

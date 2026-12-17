@@ -6,7 +6,9 @@ import {
   hasFeedColumn,
   initDeck,
   moveColumn,
+  openProfileColumn,
   removeColumn,
+  removeProfileColumns,
 } from "$lib/deck.svelte";
 
 const STORAGE_KEY = "urara-desktop.deck";
@@ -119,6 +121,42 @@ describe("deck columns", () => {
       "discover",
       "bookmarks",
     ]);
+  });
+
+  it("opens ephemeral profile columns without persisting them", () => {
+    expect(openProfileColumn("   ")).toBeNull();
+    addColumn("feed", FEED_URI, "Custom");
+
+    const alice = openProfileColumn("did:plc:alice");
+    expect(alice).toEqual(expect.any(String));
+    expect(deck.columns.at(-1)).toMatchObject({
+      id: alice,
+      kind: "profile",
+      target: "did:plc:alice",
+    });
+    expect(openProfileColumn("did:plc:alice")).toBe(alice);
+
+    const bob = openProfileColumn("did:plc:bob");
+    expect(bob).not.toBe(alice);
+    expect(deck.columns.filter((column) => column.kind === "profile")).toHaveLength(2);
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    expect(stored).toHaveLength(4);
+    expect(
+      stored.some((column: { kind: string }) => column.kind === "profile"),
+    ).toBe(false);
+
+    initDeck();
+    expect(deck.columns.some((column) => column.kind === "profile")).toBe(
+      false,
+    );
+
+    openProfileColumn("did:plc:alice");
+    openProfileColumn("did:plc:bob");
+    removeProfileColumns();
+    expect(deck.columns.some((column) => column.kind === "profile")).toBe(
+      false,
+    );
   });
 
   it("ignores moves beyond the ends", () => {

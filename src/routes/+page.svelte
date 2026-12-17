@@ -2,6 +2,7 @@
   import Composer from "$lib/components/Composer.svelte";
   import ComposerDialog from "$lib/components/ComposerDialog.svelte";
   import DeckView from "$lib/components/DeckView.svelte";
+  import FollowListDialog from "$lib/components/FollowListDialog.svelte";
   import MessagesView from "$lib/components/MessagesView.svelte";
   import NotificationsView from "$lib/components/NotificationsView.svelte";
   import PostCard from "$lib/components/PostCard.svelte";
@@ -147,3 +148,5 @@
 </div>
 
 <ComposerDialog />
+
+<FollowListDialog />

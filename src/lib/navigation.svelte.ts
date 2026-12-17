@@ -1,3 +1,6 @@
+import { openProfileColumn } from "$lib/deck.svelte";
+import { layout } from "$lib/layout.svelte";
+
 export type AppView =
   | { kind: "home" }
   | { kind: "notifications" }
@@ -29,6 +32,15 @@ export function navigate(view: AppView): void {
 export function selectView(view: AppView): void {
   nav.stack = [];
   nav.view = view;
+}
+
+/** Open a profile in a deck column when viewing the deck, else as a page. */
+export function openProfileView(actor: string): void {
+  if (layout.mode === "deck" && nav.view.kind === "home") {
+    openProfileColumn(actor);
+    return;
+  }
+  navigate({ kind: "profile", actor });
 }
 
 export function goBack(): void {

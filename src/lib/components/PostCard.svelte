@@ -22,7 +22,7 @@
   import { copyToClipboard } from "$lib/clipboard";
   import { openQuote, openReply } from "$lib/compose.svelte";
   import { t } from "$lib/i18n.svelte";
-  import { navigate } from "$lib/navigation.svelte";
+  import { navigate, openProfileView } from "$lib/navigation.svelte";
   import { postWebUrl, type TimelinePost } from "$lib/post";
   import {
     actionFor,
@@ -90,7 +90,7 @@
 
   function openProfile() {
     const did = post.author.did;
-    if (did) navigate({ kind: "profile", actor: did });
+    if (did) openProfileView(did);
   }
 </script>
 

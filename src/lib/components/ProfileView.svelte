@@ -9,7 +9,6 @@
   import Tag from "@lucide/svelte/icons/tag";
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
-  import FollowListDialog from "./FollowListDialog.svelte";
   import PostCard from "./PostCard.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import TimelineState from "./TimelineState.svelte";
@@ -479,5 +478,3 @@
     </div>
   </section>
 </main>
-
-<FollowListDialog />

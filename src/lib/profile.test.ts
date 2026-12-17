@@ -8,8 +8,11 @@ import {
   clearProfile,
   loadMoreProfile,
   loadProfile,
+  loadProfileColumn,
+  profileColumnState,
   profileState,
   toggleFollow,
+  toggleFollowColumn,
 } from "$lib/profile.svelte";
 
 const standardSiteArticle = {
@@ -163,6 +166,40 @@ describe("profile state", () => {
     expect(profileState.profile?.following).toBeUndefined();
     expect(profileState.profile?.followers).toBe(10);
     expect(profileState.followError?.code).toBe("follow");
+  });
+
+  it("keeps profile columns isolated from the full profile view", async () => {
+    invokeMock.mockImplementation(
+      (command: string, args?: { actor?: string }) => {
+        if (command === "get_profile") {
+          const bob = args?.actor === "did:plc:bob";
+          return Promise.resolve({
+            ...profile,
+            did: args?.actor,
+            handle: bob ? "bob.test" : "alice.test",
+          });
+        }
+        if (command === "follow_actor") {
+          return Promise.resolve("at://did:plc:me/app.bsky.graph.follow/1");
+        }
+        const post = wirePost(args?.actor === "did:plc:bob" ? "bob-p" : "alice-p");
+        return Promise.resolve({ posts: [post], cursor: null });
+      },
+    );
+
+    await loadProfile("did:plc:alice");
+    await loadProfileColumn("profile-1", "did:plc:bob");
+
+    expect(profileState.profile?.handle).toBe("alice.test");
+    expect(profileColumnState("profile-1").profile?.handle).toBe("bob.test");
+    expect(profileColumnState("profile-1").posts[0].id).toBe("bob-p");
+
+    await toggleFollowColumn("profile-1");
+    expect(profileState.profile?.followers).toBe(10);
+    expect(profileColumnState("profile-1").profile?.followers).toBe(11);
+    expect(profileColumnState("profile-1").profile?.following).toBe(
+      "at://did:plc:me/app.bsky.graph.follow/1",
+    );
   });
 
   it("ignores a stale profile when the actor changes", async () => {

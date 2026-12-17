@@ -1,9 +1,26 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { goBack, nav, navigate, selectView } from "$lib/navigation.svelte";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { deck, initDeck, removeProfileColumns } from "$lib/deck.svelte";
+import { setLayout } from "$lib/layout.svelte";
+import {
+  goBack,
+  nav,
+  navigate,
+  openProfileView,
+  selectView,
+} from "$lib/navigation.svelte";
 
 describe("navigation", () => {
   beforeEach(() => {
+    localStorage.clear();
+    initDeck();
+    setLayout("single");
     selectView({ kind: "home" });
+  });
+
+  afterEach(() => {
+    removeProfileColumns();
+    setLayout("single");
+    localStorage.clear();
   });
 
   it("pushes a view and returns on goBack", () => {
@@ -27,6 +44,25 @@ describe("navigation", () => {
     navigate({ kind: "notifications" });
 
     expect(nav.stack).toEqual([{ kind: "home" }]);
+  });
+
+  it("opens profiles as deck columns only in deck layout on home", () => {
+    setLayout("deck");
+    openProfileView("did:plc:alice");
+    expect(nav.view).toEqual({ kind: "home" });
+    expect(deck.columns.at(-1)).toMatchObject({
+      kind: "profile",
+      target: "did:plc:alice",
+    });
+
+    selectView({ kind: "search" });
+    openProfileView("did:plc:bob");
+    expect(nav.view).toEqual({ kind: "profile", actor: "did:plc:bob" });
+
+    setLayout("single");
+    selectView({ kind: "home" });
+    openProfileView("did:plc:bob");
+    expect(nav.view).toEqual({ kind: "profile", actor: "did:plc:bob" });
   });
 
   it("clears history for top-level navigation", () => {

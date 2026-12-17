@@ -1,19 +1,44 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import DeckAddColumnDialog from "./DeckAddColumnDialog.svelte";
   import DeckColumn from "./DeckColumn.svelte";
+  import ProfileColumn from "./ProfileColumn.svelte";
   import { Button } from "$lib/components/ui/button";
-  import { deck } from "$lib/deck.svelte";
+  import { deck, deckUi } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
 
   let { preview = false }: { preview?: boolean } = $props();
 
   let pickerOpen = $state(false);
+  let scroller = $state<HTMLElement | null>(null);
+
+  $effect(() => {
+    const id = deckUi.focusColumnId;
+    const el = scroller;
+    if (!id || !el) return;
+    const target = [...el.querySelectorAll<HTMLElement>("[data-column-id]")].find(
+      (node) => node.dataset.columnId === id,
+    );
+    if (!target) return;
+    target.scrollIntoView({
+      behavior: "smooth",
+      inline: "nearest",
+      block: "nearest",
+    });
+    untrack(() => {
+      deckUi.focusColumnId = null;
+    });
+  });
 </script>
 
-<section class="flex min-w-0 flex-1 overflow-x-auto">
+<section bind:this={scroller} class="flex min-w-0 flex-1 overflow-x-auto">
   {#each deck.columns as column, index (column.id)}
-    <DeckColumn {column} {index} {preview} />
+    {#if column.kind === "profile"}
+      <ProfileColumn {column} {index} {preview} />
+    {:else}
+      <DeckColumn {column} {index} {preview} />
+    {/if}
   {/each}
 
   <div

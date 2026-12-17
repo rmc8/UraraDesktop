@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
-import type { DeckColumn } from "$lib/deck.svelte";
+import type { DeckColumn, DeckFeedColumn } from "$lib/deck.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import {
   mapWirePost,
@@ -90,7 +90,7 @@ function slotFor(key: string, feed: TimelineFeed): FeedSlot {
   return slot;
 }
 
-export function columnTimelineFeed(column: DeckColumn): TimelineFeed {
+export function columnTimelineFeed(column: DeckFeedColumn): TimelineFeed {
   switch (column.kind) {
     case "following":
       return { kind: "following" };
@@ -106,6 +106,7 @@ export function columnTimelineFeed(column: DeckColumn): TimelineFeed {
 export function syncDeckColumns(columns: readonly DeckColumn[]): void {
   const active = new Set<string>();
   for (const column of columns) {
+    if (column.kind === "profile") continue;
     const key = columnKey(column.id);
     active.add(key);
     slotFor(key, columnTimelineFeed(column));

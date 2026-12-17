@@ -31,7 +31,7 @@ export interface StandardSiteArticle {
 
 export type ProfileStatus = "idle" | "loading" | "ready" | "error";
 
-export const profileState = $state<{
+export interface ProfileState {
   actor: string | null;
   status: ProfileStatus;
   profile: ProfileSummary | null;
@@ -43,39 +43,82 @@ export const profileState = $state<{
   loadMoreError: AppError | null;
   pendingFollow: boolean;
   followError: AppError | null;
-}>({
-  actor: null,
-  status: "idle",
-  profile: null,
-  standardSite: [],
-  posts: [],
-  cursor: null,
-  loadingMore: false,
-  error: null,
-  loadMoreError: null,
-  pendingFollow: false,
-  followError: null,
-});
+}
 
-export async function loadProfile(actor: string, force = false): Promise<void> {
+function emptyProfileState(): ProfileState {
+  return {
+    actor: null,
+    status: "idle",
+    profile: null,
+    standardSite: [],
+    posts: [],
+    cursor: null,
+    loadingMore: false,
+    error: null,
+    loadMoreError: null,
+    pendingFollow: false,
+    followError: null,
+  };
+}
+
+function resetProfileState(state: ProfileState): void {
+  state.actor = null;
+  state.status = "idle";
+  state.profile = null;
+  state.standardSite = [];
+  state.posts = [];
+  state.cursor = null;
+  state.loadingMore = false;
+  state.error = null;
+  state.loadMoreError = null;
+  state.pendingFollow = false;
+  state.followError = null;
+}
+
+/** Profile shown by the full-screen profile view. */
+export const profileState = $state<ProfileState>(emptyProfileState());
+
+const columnStates = $state<Record<string, ProfileState>>({});
+
+export function createProfileColumnState(columnId: string): void {
+  columnStates[columnId] = emptyProfileState();
+}
+
+export function profileColumnState(columnId: string): ProfileState {
+  const existing = columnStates[columnId];
+  if (existing) return existing;
+  const created = emptyProfileState();
+  columnStates[columnId] = created;
+  return created;
+}
+
+export function removeProfileColumnState(columnId: string): void {
+  delete columnStates[columnId];
+}
+
+async function fetchProfileInto(
+  state: ProfileState,
+  actor: string,
+  force: boolean,
+): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
-  if (!force && profileState.actor === actor && profileState.status === "ready") {
+  if (!force && state.actor === actor && state.status === "ready") {
     return;
   }
-  if (profileState.actor === actor && profileState.status === "loading") return;
+  if (state.actor === actor && state.status === "loading") return;
 
   const selection = auth.selection;
-  profileState.actor = actor;
-  profileState.status = "loading";
-  profileState.profile = null;
-  profileState.standardSite = [];
-  profileState.posts = [];
-  profileState.cursor = null;
-  profileState.loadingMore = false;
-  profileState.error = null;
-  profileState.loadMoreError = null;
-  profileState.pendingFollow = false;
-  profileState.followError = null;
+  state.actor = actor;
+  state.status = "loading";
+  state.profile = null;
+  state.standardSite = [];
+  state.posts = [];
+  state.cursor = null;
+  state.loadingMore = false;
+  state.error = null;
+  state.loadMoreError = null;
+  state.pendingFollow = false;
+  state.followError = null;
 
   try {
     const articlesPromise = invoke<StandardSiteArticle[]>(
@@ -90,76 +133,76 @@ export async function loadProfile(actor: string, force = false): Promise<void> {
     if (
       auth.status !== "ready" ||
       auth.selection !== selection ||
-      profileState.actor !== actor
+      state.actor !== actor
     ) {
       return;
     }
-    profileState.profile = profile;
-    profileState.standardSite = Array.isArray(articles) ? articles : [];
-    profileState.posts = page.posts.map(mapWirePost);
-    profileState.cursor = page.cursor ?? null;
-    profileState.status = "ready";
+    state.profile = profile;
+    state.standardSite = Array.isArray(articles) ? articles : [];
+    state.posts = page.posts.map(mapWirePost);
+    state.cursor = page.cursor ?? null;
+    state.status = "ready";
   } catch (error) {
     if (
       auth.status !== "ready" ||
       auth.selection !== selection ||
-      profileState.actor !== actor
+      state.actor !== actor
     ) {
       return;
     }
-    profileState.error = toAppError(error, "profile");
-    profileState.status = "error";
+    state.error = toAppError(error, "profile");
+    state.status = "error";
   }
 }
 
-export async function loadMoreProfile(): Promise<void> {
+async function fetchMoreProfileInto(state: ProfileState): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
-  const actor = profileState.actor;
+  const actor = state.actor;
   if (
     !actor ||
-    profileState.status !== "ready" ||
-    profileState.loadingMore ||
-    !profileState.cursor
+    state.status !== "ready" ||
+    state.loadingMore ||
+    !state.cursor
   ) {
     return;
   }
 
   const selection = auth.selection;
-  profileState.loadingMore = true;
-  profileState.loadMoreError = null;
+  state.loadingMore = true;
+  state.loadMoreError = null;
 
   try {
     const page = await invoke<WireTimelinePage>("get_author_feed", {
       actor,
-      cursor: profileState.cursor,
+      cursor: state.cursor,
     });
     if (
       auth.status !== "ready" ||
       auth.selection !== selection ||
-      profileState.actor !== actor
+      state.actor !== actor
     ) {
       return;
     }
-    const existing = new Set(profileState.posts.map((post) => post.id));
+    const existing = new Set(state.posts.map((post) => post.id));
     const next = page.posts
       .map(mapWirePost)
       .filter((post) => !existing.has(post.id));
-    profileState.posts = [...profileState.posts, ...next];
-    profileState.cursor = page.cursor ?? null;
+    state.posts = [...state.posts, ...next];
+    state.cursor = page.cursor ?? null;
   } catch (error) {
     if (auth.status === "ready" && auth.selection === selection) {
-      profileState.loadMoreError = toAppError(error, "profile");
+      state.loadMoreError = toAppError(error, "profile");
     }
   } finally {
-    profileState.loadingMore = false;
+    state.loadingMore = false;
   }
 }
 
-export async function toggleFollow(): Promise<void> {
-  const profile = profileState.profile;
+async function toggleProfileFollow(state: ProfileState): Promise<void> {
+  const profile = state.profile;
   if (
     !profile ||
-    profileState.pendingFollow ||
+    state.pendingFollow ||
     !isTauriRuntime() ||
     auth.status !== "ready"
   ) {
@@ -168,19 +211,19 @@ export async function toggleFollow(): Promise<void> {
 
   const selection = auth.selection;
   const wasFollowing = Boolean(profile.following);
-  profileState.pendingFollow = true;
-  profileState.followError = null;
+  state.pendingFollow = true;
+  state.followError = null;
   try {
     if (wasFollowing && profile.following) {
       await invoke("unfollow_actor", { uri: profile.following });
       if (
         auth.status !== "ready" ||
         auth.selection !== selection ||
-        profileState.profile?.did !== profile.did
+        state.profile?.did !== profile.did
       ) {
         return;
       }
-      profileState.profile = {
+      state.profile = {
         ...profile,
         following: null,
         followers: Math.max(0, profile.followers - 1),
@@ -190,11 +233,11 @@ export async function toggleFollow(): Promise<void> {
       if (
         auth.status !== "ready" ||
         auth.selection !== selection ||
-        profileState.profile?.did !== profile.did
+        state.profile?.did !== profile.did
       ) {
         return;
       }
-      profileState.profile = {
+      state.profile = {
         ...profile,
         following: uri,
         followers: profile.followers + 1,
@@ -204,25 +247,44 @@ export async function toggleFollow(): Promise<void> {
     if (
       auth.status === "ready" &&
       auth.selection === selection &&
-      profileState.profile?.did === profile.did
+      state.profile?.did === profile.did
     ) {
-      profileState.followError = toAppError(error, "follow");
+      state.followError = toAppError(error, "follow");
     }
   } finally {
-    if (auth.selection === selection) profileState.pendingFollow = false;
+    if (auth.selection === selection) state.pendingFollow = false;
   }
 }
 
+export function loadProfile(actor: string, force = false): Promise<void> {
+  return fetchProfileInto(profileState, actor, force);
+}
+
+export function loadProfileColumn(
+  columnId: string,
+  actor: string,
+  force = false,
+): Promise<void> {
+  return fetchProfileInto(profileColumnState(columnId), actor, force);
+}
+
+export function loadMoreProfile(): Promise<void> {
+  return fetchMoreProfileInto(profileState);
+}
+
+export function loadMoreProfileColumn(columnId: string): Promise<void> {
+  return fetchMoreProfileInto(profileColumnState(columnId));
+}
+
+export function toggleFollow(): Promise<void> {
+  return toggleProfileFollow(profileState);
+}
+
+export function toggleFollowColumn(columnId: string): Promise<void> {
+  return toggleProfileFollow(profileColumnState(columnId));
+}
+
 export function clearProfile(): void {
-  profileState.actor = null;
-  profileState.status = "idle";
-  profileState.profile = null;
-  profileState.standardSite = [];
-  profileState.posts = [];
-  profileState.cursor = null;
-  profileState.loadingMore = false;
-  profileState.error = null;
-  profileState.loadMoreError = null;
-  profileState.pendingFollow = false;
-  profileState.followError = null;
+  resetProfileState(profileState);
+  for (const key of Object.keys(columnStates)) delete columnStates[key];
 }

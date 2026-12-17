@@ -11,7 +11,7 @@
     addColumn,
     hasColumnKind,
     hasFeedColumn,
-    type DeckColumnKind,
+    type DeckBuiltInKind,
   } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
   import {
@@ -26,7 +26,7 @@
   }: { open?: boolean; preview?: boolean } = $props();
 
   const builtInKinds: {
-    kind: Exclude<DeckColumnKind, "feed">;
+    kind: DeckBuiltInKind;
     labelKey: string;
     icon: Component;
   }[] = [
@@ -46,7 +46,7 @@
     if (open && !preview) void loadSavedFeeds();
   });
 
-  function addBuiltIn(kind: Exclude<DeckColumnKind, "feed">) {
+  function addBuiltIn(kind: DeckBuiltInKind) {
     addColumn(kind);
     open = false;
   }
