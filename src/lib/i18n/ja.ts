@@ -175,6 +175,8 @@ export const ja = {
   "deck.reposts": "リポスト",
   "deck.posts": "投稿",
   "deck.actorPlaceholder": "ハンドルまたは DID",
+  "deck.addProfileColumn": "プロフィール列",
+  "deck.addPostsColumn": "投稿列",
   "deck.loadingLists": "リストを読み込んでいます…",
   "deck.listsError": "リストを読み込めませんでした",
   "deck.noLists": "まだリストはありません",

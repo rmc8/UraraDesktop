@@ -175,6 +175,8 @@ export const en = {
   "deck.reposts": "Reposts",
   "deck.posts": "Posts",
   "deck.actorPlaceholder": "Handle or DID",
+  "deck.addProfileColumn": "Profile column",
+  "deck.addPostsColumn": "Posts column",
   "deck.loadingLists": "Loading lists…",
   "deck.listsError": "Couldn't load lists",
   "deck.noLists": "No lists yet",

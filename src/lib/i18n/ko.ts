@@ -175,6 +175,8 @@ export const ko = {
   "deck.reposts": "리포스트",
   "deck.posts": "게시물",
   "deck.actorPlaceholder": "핸들 또는 DID",
+  "deck.addProfileColumn": "프로필 열",
+  "deck.addPostsColumn": "게시물 열",
   "deck.loadingLists": "리스트를 불러오는 중…",
   "deck.listsError": "리스트를 불러오지 못했습니다",
   "deck.noLists": "아직 리스트가 없습니다",

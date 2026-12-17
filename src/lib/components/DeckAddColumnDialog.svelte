@@ -80,6 +80,8 @@
   let query = $state("");
   let category = $state<CatalogCategory>("all");
   let actorInput = $state("");
+  let actorMode = $state<"profile" | "posts" | null>(null);
+  let actorField = $state<HTMLInputElement | null>(null);
 
   const normalizedQuery = $derived(query.trim().toLocaleLowerCase());
   const searching = $derived(normalizedQuery.length > 0);
@@ -103,8 +105,14 @@
     query = "";
     category = "all";
     actorInput = "";
+    actorMode = null;
     void loadSavedFeeds();
     void loadSavedLists();
+  });
+
+  $effect(() => {
+    if (!actorMode || !actorField) return;
+    actorField.focus();
   });
 
   function finish(id: string | null) {
@@ -134,14 +142,17 @@
     finish(openProfileColumn(did));
   }
 
-  function addActorProfile() {
-    if (!actor) return;
-    finish(openProfileColumn(actor));
+  function chooseActorMode(mode: "profile" | "posts") {
+    actorMode = actorMode === mode ? null : mode;
   }
 
-  function addActorPosts() {
-    if (!actor) return;
-    finish(addColumn("author", actor, actor));
+  function confirmActor() {
+    if (!actor || !actorMode) return;
+    if (actorMode === "profile") {
+      finish(openProfileColumn(actor));
+    } else {
+      finish(addColumn("author", actor, actor));
+    }
   }
 
   const basicEntries = $derived.by(() => {
@@ -305,48 +316,64 @@
           </section>
         {/if}
 
-        {#if showPeople}
+        {#if showPeople && (!searching || category === "people")}
           <section class="flex min-w-0 flex-col gap-1.5">
             <h3 class="px-1 text-xs text-ink-faint">
               {t("deck.categoryPeople")}
             </h3>
-            <div class="flex min-w-0 flex-col gap-1.5 px-1">
-              <input
-                type="text"
-                bind:value={actorInput}
-                placeholder={t("deck.actorPlaceholder")}
-                aria-label={t("deck.actorPlaceholder")}
-                onkeydown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addActorProfile();
-                  }
-                }}
-                class="h-10 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-              />
-              <div class="flex min-w-0 gap-1.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!actor}
-                  onclick={addActorProfile}
-                  class="h-8 min-w-0 flex-1 rounded-lg px-2 text-xs"
-                >
-                  <UserRound data-icon="inline-start" />
-                  {t("profile.title")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!actor}
-                  onclick={addActorPosts}
-                  class="h-8 min-w-0 flex-1 rounded-lg px-2 text-xs"
-                >
-                  <User data-icon="inline-start" />
-                  {t("deck.posts")}
-                </Button>
-              </div>
+            <div class="flex min-w-0 flex-col gap-1">
+              {@render catalogRow(
+                t("deck.addProfileColumn"),
+                UserRound,
+                () => chooseActorMode("profile"),
+              )}
+              {@render catalogRow(
+                t("deck.addPostsColumn"),
+                User,
+                () => chooseActorMode("posts"),
+              )}
             </div>
+            {#if actorMode}
+              <div
+                class="flex min-w-0 flex-col gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-2"
+              >
+                <label
+                  for="deck-actor-input"
+                  class="text-xs text-ink-muted"
+                >
+                  {actorMode === "profile"
+                    ? t("deck.addProfileColumn")
+                    : t("deck.addPostsColumn")}
+                </label>
+                <div class="flex min-w-0 gap-1.5">
+                  <input
+                    id="deck-actor-input"
+                    type="text"
+                    bind:this={actorField}
+                    bind:value={actorInput}
+                    placeholder={t("deck.actorPlaceholder")}
+                    onkeydown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        confirmActor();
+                      } else if (event.key === "Escape") {
+                        actorMode = null;
+                      }
+                    }}
+                    class="h-9 min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!actor}
+                    onclick={confirmActor}
+                    class="h-9 shrink-0 rounded-lg px-3 text-xs"
+                  >
+                    {t("deck.addColumn")}
+                  </Button>
+                </div>
+              </div>
+            {/if}
           </section>
         {/if}
 

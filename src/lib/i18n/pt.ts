@@ -175,6 +175,8 @@ export const pt = {
   "deck.reposts": "Reposts",
   "deck.posts": "Publicações",
   "deck.actorPlaceholder": "Handle ou DID",
+  "deck.addProfileColumn": "Coluna de perfil",
+  "deck.addPostsColumn": "Coluna de publicações",
   "deck.loadingLists": "Carregando listas…",
   "deck.listsError": "Não foi possível carregar as listas",
   "deck.noLists": "Nenhuma lista ainda",
