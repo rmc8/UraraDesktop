@@ -256,6 +256,7 @@
           variant="ghost"
           size="sm"
           disabled={action.pendingLike}
+          aria-pressed={liked}
           onclick={() => void toggleLike(post)}
           class={cn(
             "h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums transition-colors",
@@ -264,7 +265,10 @@
               : "text-ink-faint hover:bg-panel-2 hover:text-ink",
           )}
         >
-          <Heart data-icon="inline-start" />
+          <Heart
+            data-icon="inline-start"
+            fill={liked ? "currentColor" : "none"}
+          />
           {likes}
         </Button>
         <Button
@@ -279,6 +283,7 @@
           variant="ghost"
           size="icon-sm"
           disabled={action.pendingBookmark}
+          aria-pressed={bookmarked}
           onclick={() => void toggleBookmark(post)}
           class={cn(
             "ml-auto size-8 rounded-lg transition-colors",
@@ -288,7 +293,7 @@
           )}
           aria-label={t("post.bookmark")}
         >
-          <Bookmark />
+          <Bookmark fill={bookmarked ? "currentColor" : "none"} />
         </Button>
       </div>
       {#if action.error}
