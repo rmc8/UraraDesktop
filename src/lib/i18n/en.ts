@@ -154,6 +154,7 @@ export const en = {
   "thread.replies": "Replies",
   "thread.error": "Couldn't load the thread: {detail}",
   "profile.message": "Message",
+  "profile.standardSite": "Articles on Standard.site",
   "messages.empty": "No conversations yet",
   "messages.select": "Select a conversation",
   "messages.loading": "Loading conversations…",

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Mail from "@lucide/svelte/icons/mail";
@@ -9,12 +10,15 @@
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import PostCard from "./PostCard.svelte";
+  import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import TimelineState from "./TimelineState.svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
   import { openConvoWithMember } from "$lib/chat.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
   import { goBack, navigate } from "$lib/navigation.svelte";
+  import { hostOf } from "$lib/post";
   import {
     loadMoreProfile,
     loadProfile,
@@ -67,6 +71,28 @@
 
   function count(value: number): string {
     return value.toLocaleString(i18n.locale);
+  }
+
+  function formatPublished(value: string): string {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat(i18n.locale, {
+      year: "numeric",
+      month: "short",
+    }).format(date);
+  }
+
+  async function openExternalLink(event: MouseEvent, uri: string) {
+    event.preventDefault();
+    if (isTauriRuntime()) {
+      try {
+        await openUrl(uri);
+        return;
+      } catch {
+        // Fall through to window.open for preview/web contexts.
+      }
+    }
+    window.open(uri, "_blank", "noopener,noreferrer");
   }
 
   $effect(() => {
@@ -336,6 +362,67 @@
               </div>
             </div>
           </div>
+
+          {#if profileState.standardSite.length > 0}
+            <section class="border-b border-line px-6 py-5">
+              <div
+                class="mb-3 flex items-center gap-2 text-xs text-ink-muted"
+              >
+                <StandardSiteLogo class="size-4 text-brand" />
+                <h2 class="font-medium text-ink">
+                  {t("profile.standardSite")}
+                </h2>
+              </div>
+              <div class="flex flex-col gap-2">
+                {#each profileState.standardSite as article, index (article.uri)}
+                  <a
+                    href={article.url}
+                    onclick={(event) =>
+                      void openExternalLink(event, article.url)}
+                    class={cn(
+                      "group block rounded-xl border border-line bg-panel transition-colors hover:border-line-strong hover:bg-panel-2",
+                      index === 0 ? "p-4" : "px-4 py-3",
+                    )}
+                  >
+                    <div
+                      class="flex items-baseline justify-between gap-3 text-xs text-ink-faint"
+                    >
+                      <span class="truncate">
+                        {article.siteName?.trim() || hostOf(article.url)}
+                      </span>
+                      {#if article.publishedAt}
+                        <span class="shrink-0 tabular-nums">
+                          {formatPublished(article.publishedAt)}
+                        </span>
+                      {/if}
+                    </div>
+                    <div
+                      class="mt-1.5 flex items-start justify-between gap-3"
+                    >
+                      <h3
+                        class={cn(
+                          "font-medium leading-snug text-ink group-hover:underline",
+                          index === 0 ? "text-base" : "text-sm",
+                        )}
+                      >
+                        {article.title}
+                      </h3>
+                      <ArrowUpRight
+                        class="mt-0.5 shrink-0 text-ink-faint transition-colors group-hover:text-ink"
+                      />
+                    </div>
+                    {#if index === 0 && article.description}
+                      <p
+                        class="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-muted"
+                      >
+                        {article.description}
+                      </p>
+                    {/if}
+                  </a>
+                {/each}
+              </div>
+            </section>
+          {/if}
 
           {#if profileState.posts.length === 0}
             <p class="px-6 py-8 text-sm text-ink-faint">

@@ -4,6 +4,7 @@ mod chat;
 mod error;
 mod session_store;
 mod social;
+mod standard_site;
 mod stream;
 mod timeline;
 mod viewer;
@@ -14,6 +15,7 @@ use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
 use chat::{ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage};
 use error::AppError;
 use social::{ActorSearchPage, NotificationPage, ProfileSummary, ThreadView};
+use standard_site::StandardSiteArticle;
 use stream::StreamControl;
 use tauri::State;
 use timeline::{SavedFeedSummary, TimelineFeed, TimelinePage};
@@ -165,6 +167,15 @@ async fn get_profile(
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     social::fetch_profile(&agent, &actor).await
+}
+
+#[tauri::command]
+async fn list_standard_site_articles(
+    actor: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<StandardSiteArticle>, AppError> {
+    state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    standard_site::fetch_profile_articles(&actor).await
 }
 
 #[tauri::command]
@@ -400,6 +411,7 @@ pub fn run() {
             list_saved_feeds,
             get_notifications,
             get_profile,
+            list_standard_site_articles,
             get_author_feed,
             search_posts,
             search_actors,

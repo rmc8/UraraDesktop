@@ -154,6 +154,7 @@ export const de = {
   "thread.replies": "Antworten",
   "thread.error": "Thread konnte nicht geladen werden: {detail}",
   "profile.message": "Nachricht",
+  "profile.standardSite": "Artikel auf Standard.site",
   "messages.empty": "Noch keine Unterhaltungen",
   "messages.select": "Unterhaltung auswählen",
   "messages.loading": "Unterhaltungen werden geladen…",

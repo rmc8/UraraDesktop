@@ -154,6 +154,7 @@ export const ja = {
   "thread.replies": "返信",
   "thread.error": "スレッドを読み込めませんでした: {detail}",
   "profile.message": "メッセージ",
+  "profile.standardSite": "Standard.site の記事",
   "messages.empty": "まだ会話はありません",
   "messages.select": "会話を選んでください",
   "messages.loading": "会話を読み込んでいます…",

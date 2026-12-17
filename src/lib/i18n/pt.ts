@@ -154,6 +154,7 @@ export const pt = {
   "thread.replies": "Respostas",
   "thread.error": "Não foi possível carregar a conversa: {detail}",
   "profile.message": "Mensagem",
+  "profile.standardSite": "Artigos no Standard.site",
   "messages.empty": "Nenhuma conversa ainda",
   "messages.select": "Selecione uma conversa",
   "messages.loading": "Carregando conversas…",

@@ -154,6 +154,7 @@ export const es = {
   "thread.replies": "Respuestas",
   "thread.error": "No se pudo cargar el hilo: {detail}",
   "profile.message": "Mensaje",
+  "profile.standardSite": "Artículos en Standard.site",
   "messages.empty": "Aún no hay conversaciones",
   "messages.select": "Selecciona una conversación",
   "messages.loading": "Cargando conversaciones…",

@@ -19,12 +19,23 @@ export interface ProfileSummary {
   posts: number;
 }
 
+export interface StandardSiteArticle {
+  uri: string;
+  title: string;
+  url: string;
+  siteUri: string;
+  siteName?: string | null;
+  description?: string | null;
+  publishedAt?: string | null;
+}
+
 export type ProfileStatus = "idle" | "loading" | "ready" | "error";
 
 export const profileState = $state<{
   actor: string | null;
   status: ProfileStatus;
   profile: ProfileSummary | null;
+  standardSite: StandardSiteArticle[];
   posts: TimelinePost[];
   cursor: string | null;
   loadingMore: boolean;
@@ -36,6 +47,7 @@ export const profileState = $state<{
   actor: null,
   status: "idle",
   profile: null,
+  standardSite: [],
   posts: [],
   cursor: null,
   loadingMore: false,
@@ -56,6 +68,7 @@ export async function loadProfile(actor: string, force = false): Promise<void> {
   profileState.actor = actor;
   profileState.status = "loading";
   profileState.profile = null;
+  profileState.standardSite = [];
   profileState.posts = [];
   profileState.cursor = null;
   profileState.loadingMore = false;
@@ -65,9 +78,14 @@ export async function loadProfile(actor: string, force = false): Promise<void> {
   profileState.followError = null;
 
   try {
-    const [profile, page] = await Promise.all([
+    const articlesPromise = invoke<StandardSiteArticle[]>(
+      "list_standard_site_articles",
+      { actor },
+    ).catch(() => []);
+    const [profile, page, articles] = await Promise.all([
       invoke<ProfileSummary>("get_profile", { actor }),
       invoke<WireTimelinePage>("get_author_feed", { actor, cursor: null }),
+      articlesPromise,
     ]);
     if (
       auth.status !== "ready" ||
@@ -77,6 +95,7 @@ export async function loadProfile(actor: string, force = false): Promise<void> {
       return;
     }
     profileState.profile = profile;
+    profileState.standardSite = Array.isArray(articles) ? articles : [];
     profileState.posts = page.posts.map(mapWirePost);
     profileState.cursor = page.cursor ?? null;
     profileState.status = "ready";
@@ -198,6 +217,7 @@ export function clearProfile(): void {
   profileState.actor = null;
   profileState.status = "idle";
   profileState.profile = null;
+  profileState.standardSite = [];
   profileState.posts = [];
   profileState.cursor = null;
   profileState.loadingMore = false;

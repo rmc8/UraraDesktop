@@ -154,6 +154,7 @@ export const ko = {
   "thread.replies": "답글",
   "thread.error": "스레드를 불러오지 못했습니다: {detail}",
   "profile.message": "메시지",
+  "profile.standardSite": "Standard.site 글",
   "messages.empty": "아직 대화가 없습니다",
   "messages.select": "대화를 선택하세요",
   "messages.loading": "대화를 불러오는 중…",

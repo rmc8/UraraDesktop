@@ -154,6 +154,7 @@ export const fr = {
   "thread.replies": "Réponses",
   "thread.error": "Impossible de charger le fil : {detail}",
   "profile.message": "Message",
+  "profile.standardSite": "Articles sur Standard.site",
   "messages.empty": "Aucune conversation pour le moment",
   "messages.select": "Sélectionnez une conversation",
   "messages.loading": "Chargement des conversations…",

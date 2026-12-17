@@ -12,6 +12,16 @@ import {
   toggleFollow,
 } from "$lib/profile.svelte";
 
+const standardSiteArticle = {
+  uri: "at://did:plc:alice/site.standard.document/entry1",
+  title: "A longform article",
+  url: "https://blog.example.com/posts/one",
+  siteUri: "at://did:plc:alice/site.standard.publication/main",
+  siteName: "Alice's Blog",
+  description: "Summary",
+  publishedAt: "2026-02-03T00:00:00.000Z",
+};
+
 const profile = {
   did: "did:plc:alice",
   handle: "alice.test",
@@ -65,6 +75,35 @@ describe("profile state", () => {
     expect(profileState.profile?.handle).toBe("alice.test");
     expect(profileState.posts).toHaveLength(1);
     expect(profileState.cursor).toBe("next");
+  });
+
+  it("loads Standard.site articles with the profile", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      if (command === "list_standard_site_articles") {
+        return Promise.resolve([standardSiteArticle]);
+      }
+      return Promise.resolve({ posts: [wirePost("p1")], cursor: null });
+    });
+
+    await loadProfile("did:plc:alice");
+
+    expect(profileState.standardSite).toEqual([standardSiteArticle]);
+  });
+
+  it("keeps loading the profile when the Standard.site lookup fails", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      if (command === "list_standard_site_articles") {
+        return Promise.reject(new Error("unavailable"));
+      }
+      return Promise.resolve({ posts: [wirePost("p1")], cursor: null });
+    });
+
+    await loadProfile("did:plc:alice");
+
+    expect(profileState.status).toBe("ready");
+    expect(profileState.standardSite).toEqual([]);
   });
 
   it("appends paginated posts without duplicates", async () => {
