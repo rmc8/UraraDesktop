@@ -1,11 +1,35 @@
 # AGENTS.md
 
+## Commands
+| Task | Command |
+|------|---------|
+| Type check | `pnpm check` |
+| Build frontend | `pnpm build` |
+| Desktop dev (UI port 1420) | `pnpm tauri dev` |
+| Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` |
+
+## External References
+| Need | File |
+|------|------|
+| Setup, stack, auth flow | `README.md` |
+| Design tokens | `src/app.css` |
+| Translations | `src/lib/i18n/*.ts` |
+
+## Key Conventions
 - Frontend (pnpm) is UI only; put network, AT Protocol, OAuth, and DPoP logic in Rust (cargo) behind Tauri commands.
 - ATrium (`atrium-oauth`, `atrium-api`, `atrium-identity`) owns OAuth 2.1 / PAR / PKCE / DPoP and `Agent` calls; see `src-tauri/src/auth.rs`; register new commands in `src-tauri/src/lib.rs`.
 - The OAuth loopback listener binds `127.0.0.1:<random>/callback` once per app run against a single `OAuthClient`.
+- OAuth requires the Tauri runtime (`isTauriRuntime()`); the browser preview shows a disabled login with a `pnpm tauri dev` notice.
 - Sessions and DPoP keys are memory-only; move them to the OS keychain (Keychain / Credential Manager / Secret Service) before release.
-- No hardcoded user-facing text: target 7 locales (`en`, `ja`, `de`, `es`, `fr`, `ko`, `pt`); return structured error codes from Rust and localize in the frontend.
-- Urara palette tokens use `--u-*` in `src/app.css` to avoid collisions with shadcn-svelte tokens. Add shadcn components via CLI; do not edit `src/lib/components/ui/` by hand.
+- No hardcoded user-facing text: use `t(key, params)` from `src/lib/i18n.svelte.ts` and add every key to all 7 catalogs (`en`, `ja`, `de`, `es`, `fr`, `ko`, `pt`). Locale detection/persistence (`urara-desktop.locale`) and `<html lang>` live there; demo content/times in `src/lib/demo.ts` are localized too.
+- Rust `AuthError` serializes `{ code, detail }`; the frontend renders `t("auth.error.<code>", { detail })`. Add translation keys instead of localizing error text in Rust; keep `detail` technical. The loopback callback page localizes via `Accept-Language`.
+- Urara palette tokens use `--u-*` in `src/app.css`; keep `--u-ink-muted` / `--u-ink-faint` at 4.5:1 contrast on every surface. No hue gradients, glows, or colored shadows; 4px spacing grid; type sizes 12/14/16/18/20.
+- Fonts: `Geist Variable` for Latin plus `Noto Sans JP Variable` for Japanese via Fontsource (`src/app.css`); CJK copy needs `<html lang>` set.
 - Theme switching uses `data-theme="light|dark"` on `<html>` (`src/lib/theme.svelte.ts`).
+- Layout modes live in `src/lib/layout.svelte.ts` (`urara-desktop.layout`): `single` and `deck`. There is no top bar; the layout label/toggle live in `Sidebar.svelte` / `LayoutToggle.svelte`. Single has a fixed tabs column header; deck columns live in `DeckView.svelte`. Share `Composer.svelte` and pass `compact` to `PostCard.svelte` in deck.
+- Icons: import Lucide components directly (`@lucide/svelte/icons/<name>`); global `size: 16` / `strokeWidth: 1.5` are set in `src/routes/+layout.svelte`. Do not add a string-key icon wrapper. Use `data-icon="inline-start"` on icons inside `Button`.
+- In-app brand marks: `UraraLogo.svelte` (monochrome `currentColor`, traced from `../Urara/docs/images/urara_logo_traced_monochrome.svg`) and `StandardSiteLogo.svelte`. Do not use raster logos in the UI; they must follow theme color.
+- Raster app icons and favicons come from `../Urara`. Regenerate desktop icons with `pnpm tauri icon <square png>` (source `../Urara/docs/images/urara_logo.jpeg`); keep only the `tauri.conf.json`-listed desktop icons (`32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`, `icon.ico`, plus `icon.png`) and delete generated `android/`, `ios/`, Square/Store extras.
+- Add shadcn-svelte components via `pnpm dlx shadcn-svelte@latest add <name> --yes`; do not edit `src/lib/components/ui/` by hand. Use `cn()` for conditional classes and flex `gap-*` instead of `space-y-*`.
 - Keep `version` in `package.json` and `src-tauri/tauri.conf.json` in sync; identifier `com.rmc8.desktop.urara`; pnpm pinned to `12.29.0`.
 - `../Urara` is a separate Android codebase; do not bundle Bluesky trademarks or proprietary assets.

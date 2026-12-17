@@ -78,8 +78,8 @@
   --u-panel: #fbf9f5;
   --u-panel-2: #fffdf9;
   --u-ink: #24211c;
-  --u-ink-muted: #7c7468;
-  --u-ink-faint: #a69d8f;
+  --u-ink-muted: #625b50;
+  --u-ink-faint: #736b5f;
   --u-line: #e3dcd0;
   --u-line-strong: #d2c7b6;
   --u-brand: #2d7a73;
@@ -101,7 +101,7 @@
   --secondary: #efeae1;
   --secondary-foreground: #24211c;
   --muted: #efeae1;
-  --muted-foreground: #7c7468;
+  --muted-foreground: #736b5f;
   --accent: #ece7de;
   --accent-foreground: #24211c;
   --destructive: #c05a4b;
@@ -133,7 +133,7 @@
   --u-panel-2: #1e232a;
   --u-ink: #eef0f2;
   --u-ink-muted: #9aa3ad;
-  --u-ink-faint: #6f7984;
+  --u-ink-faint: #87919d;
   --u-line: #272d36;
   --u-line-strong: #36404c;
   --u-brand: #73d2c8;

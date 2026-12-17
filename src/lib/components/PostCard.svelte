@@ -95,7 +95,12 @@
             </span>
             <div class="min-w-0">
               <div class="text-xs text-ink-faint">{post.embed.site}</div>
-              <div class="mt-1 text-lg font-medium leading-snug text-ink">
+              <div
+                class={cn(
+                  "mt-1 font-medium leading-snug text-ink",
+                  compact ? "text-sm" : "text-lg",
+                )}
+              >
                 {post.embed.title}
               </div>
             </div>

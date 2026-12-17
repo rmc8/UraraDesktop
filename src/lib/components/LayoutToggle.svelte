@@ -26,7 +26,7 @@
         onclick={() => setLayout(mode.id)}
         aria-pressed={layout.mode === mode.id}
         class={cn(
-          "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-xs transition-colors",
+          "flex h-8 flex-1 items-center justify-center gap-1.5 rounded px-2 text-xs transition-colors",
           layout.mode === mode.id
             ? "bg-brand-soft font-medium text-brand"
             : "text-ink-muted hover:bg-canvas hover:text-ink",
