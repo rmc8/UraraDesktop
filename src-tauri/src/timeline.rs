@@ -426,7 +426,9 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
             Ok(output) => {
                 for view in output.feeds {
                     let Object { data: view, .. } = view;
-                    titles.insert(view.uri, view.display_name);
+                    if !view.display_name.trim().is_empty() {
+                        titles.insert(view.uri, view.display_name);
+                    }
                 }
             }
             Err(error) => eprintln!("failed to resolve saved feed names: {error}"),
@@ -436,7 +438,9 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
     Ok(uris
         .into_iter()
         .map(|uri| {
-            let title = titles.remove(&uri).unwrap_or_else(|| uri.clone());
+            // Leave unresolved names empty instead of leaking raw AT-URIs; the
+            // client falls back to a localized "Custom feed" label.
+            let title = titles.remove(&uri).unwrap_or_default();
             SavedFeedSummary { uri, title }
         })
         .collect())

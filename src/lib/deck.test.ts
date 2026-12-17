@@ -26,11 +26,25 @@ import {
   setActiveColumn,
   updateColumnSettings,
 } from "$lib/deck.svelte";
+import { displayColumnTitle } from "$lib/deckPresentation";
 
 import { searchColumnState } from "$lib/search.svelte";
 
 const STORAGE_KEY = "urara-desktop.deck";
 const FEED_URI = "at://did:plc:example/app.bsky.feed.generator/custom";
+
+describe("displayColumnTitle", () => {
+  it("hides raw AT-URI titles while keeping real titles", () => {
+    expect(displayColumnTitle("at://did:plc:x/app.bsky.feed.generator/y")).toBe(
+      "",
+    );
+    expect(displayColumnTitle("  at://did:plc:x/app.bsky.feed.generator/y ")).toBe(
+      "",
+    );
+    expect(displayColumnTitle("  Custom feed ")).toBe("Custom feed");
+    expect(displayColumnTitle(undefined)).toBe("");
+  });
+});
 
 describe("deck columns", () => {
   beforeEach(() => {

@@ -4,8 +4,9 @@
   import PostCard from "./PostCard.svelte";
   import TimelineLoadMore from "./TimelineLoadMore.svelte";
   import TimelineState from "./TimelineState.svelte";
-  import { columnWidth, type DeckColumnSettings, type DeckFeedColumn } from "$lib/deck.svelte";
   import { auth } from "$lib/auth.svelte";
+  import { columnWidth, type DeckColumnSettings, type DeckFeedColumn } from "$lib/deck.svelte";
+  import { displayColumnTitle } from "$lib/deckPresentation";
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import type { TimelinePost } from "$lib/post";
@@ -47,20 +48,20 @@
         return t("deck.likes");
       case "feed": {
         const savedTitle =
-          column.title?.trim() ||
-          savedFeeds.items
-            .find((feed) => feed.uri === column.target)
-            ?.title.trim();
+          displayColumnTitle(column.title) ||
+          displayColumnTitle(
+            savedFeeds.items.find((feed) => feed.uri === column.target)?.title,
+          );
         return savedTitle || t("deck.customFeed");
       }
       case "author":
-        return column.title?.trim() || t("deck.myPosts");
+        return displayColumnTitle(column.title) || t("deck.myPosts");
       case "list": {
         const savedTitle =
-          column.title?.trim() ||
-          savedLists.items
-            .find((list) => list.uri === column.target)
-            ?.name.trim();
+          displayColumnTitle(column.title) ||
+          displayColumnTitle(
+            savedLists.items.find((list) => list.uri === column.target)?.name,
+          );
         return savedTitle || t("nav.lists");
       }
     }

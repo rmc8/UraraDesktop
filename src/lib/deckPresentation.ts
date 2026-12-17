@@ -3,6 +3,17 @@ import { t } from "$lib/i18n.svelte";
 import { savedFeeds } from "$lib/savedFeeds.svelte";
 import { savedLists } from "$lib/savedLists.svelte";
 
+/**
+ * Column titles must not leak raw AT-URIs when a feed generator could not be
+ * resolved; callers fall back to a localized label instead.
+ */
+export function displayColumnTitle(
+  title: string | null | undefined,
+): string {
+  const trimmed = title?.trim() ?? "";
+  return trimmed.startsWith("at://") ? "" : trimmed;
+}
+
 /** User-facing title for a deck column, shared by sidebar and manage dialog. */
 export function deckColumnTitle(column: DeckColumn): string {
   switch (column.kind) {
@@ -15,18 +26,26 @@ export function deckColumnTitle(column: DeckColumn): string {
     case "likes":
       return t("deck.likes");
     case "feed": {
-      const saved = savedFeeds.items
-        .find((feed) => feed.uri === column.target)
-        ?.title.trim();
-      return column.title?.trim() || saved || t("deck.customFeed");
+      const saved = savedFeeds.items.find(
+        (feed) => feed.uri === column.target,
+      )?.title;
+      return (
+        displayColumnTitle(column.title) ||
+        displayColumnTitle(saved) ||
+        t("deck.customFeed")
+      );
     }
     case "author":
-      return column.title?.trim() || t("deck.myPosts");
+      return displayColumnTitle(column.title) || t("deck.myPosts");
     case "list": {
-      const saved = savedLists.items
-        .find((list) => list.uri === column.target)
-        ?.name.trim();
-      return column.title?.trim() || saved || t("nav.lists");
+      const saved = savedLists.items.find(
+        (list) => list.uri === column.target,
+      )?.name;
+      return (
+        displayColumnTitle(column.title) ||
+        displayColumnTitle(saved) ||
+        t("nav.lists")
+      );
     }
     case "notifications":
       return t("nav.notifications");
@@ -35,8 +54,8 @@ export function deckColumnTitle(column: DeckColumn): string {
     case "search":
       return t("nav.search");
     case "profile":
-      return column.title?.trim() || t("profile.title");
+      return displayColumnTitle(column.title) || t("profile.title");
     case "thread":
-      return column.title?.trim() || t("thread.title");
+      return displayColumnTitle(column.title) || t("thread.title");
   }
 }

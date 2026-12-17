@@ -24,6 +24,7 @@
     openProfileColumn,
     type DeckBuiltInKind,
   } from "$lib/deck.svelte";
+  import { displayColumnTitle } from "$lib/deckPresentation";
   import { t } from "$lib/i18n.svelte";
   import {
     loadSavedFeeds,
@@ -48,6 +49,15 @@
     run: () => void;
   }
 
+  type CatalogCategory = "all" | "decks" | "feeds" | "lists";
+
+  const categories: { id: CatalogCategory; labelKey: string }[] = [
+    { id: "all", labelKey: "deck.categoryAll" },
+    { id: "decks", labelKey: "deck.categoryDecks" },
+    { id: "feeds", labelKey: "deck.categoryFeeds" },
+    { id: "lists", labelKey: "deck.categoryLists" },
+  ];
+
   const builtInKinds: {
     kind: DeckBuiltInKind;
     labelKey: string;
@@ -63,18 +73,27 @@
   ];
 
   let query = $state("");
+  let category = $state<CatalogCategory>("all");
 
   const normalizedQuery = $derived(query.trim().toLocaleLowerCase());
   const searching = $derived(normalizedQuery.length > 0);
+  const showDecks = $derived(category === "all" || category === "decks");
+  const showFeeds = $derived(category === "all" || category === "feeds");
+  const showLists = $derived(category === "all" || category === "lists");
 
   function matchesQuery(label: string): boolean {
     if (!normalizedQuery) return true;
     return label.toLocaleLowerCase().includes(normalizedQuery);
   }
 
+  function feedLabel(feed: SavedFeedSummary): string {
+    return displayColumnTitle(feed.title) || t("deck.customFeed");
+  }
+
   $effect(() => {
     if (!open || preview) return;
     query = "";
+    category = "all";
     void loadSavedFeeds();
     void loadSavedLists();
   });
@@ -91,7 +110,7 @@
   }
 
   function addFeed(feed: SavedFeedSummary) {
-    finish(addColumn("feed", feed.uri, feed.title));
+    finish(addColumn("feed", feed.uri, displayColumnTitle(feed.title)));
   }
 
   function addList(list: SavedListSummary) {
@@ -122,10 +141,7 @@
     const account = auth.account;
     if (account) {
       const postsLabel = t("deck.myPosts");
-      if (
-        !hasTargetColumn("author", account.did) &&
-        matchesQuery(postsLabel)
-      ) {
+      if (!hasTargetColumn("author", account.did) && matchesQuery(postsLabel)) {
         entries.push({
           key: "author-self",
           label: postsLabel,
@@ -148,7 +164,7 @@
 
   const feedEntries = $derived(
     savedFeeds.items.filter(
-      (feed) => !hasFeedColumn(feed.uri) && matchesQuery(feed.title),
+      (feed) => !hasFeedColumn(feed.uri) && matchesQuery(feedLabel(feed)),
     ),
   );
 
@@ -158,11 +174,15 @@
     ),
   );
 
+  const visibleBasic = $derived(showDecks ? basicEntries : []);
+  const visibleFeeds = $derived(showFeeds ? feedEntries : []);
+  const visibleLists = $derived(showLists ? listEntries : []);
+
   const hasNoMatches = $derived(
     searching &&
-      basicEntries.length === 0 &&
-      feedEntries.length === 0 &&
-      listEntries.length === 0,
+      visibleBasic.length === 0 &&
+      visibleFeeds.length === 0 &&
+      visibleLists.length === 0,
   );
 </script>
 
@@ -172,8 +192,8 @@
       <Dialog.Title>{t("deck.pickTitle")}</Dialog.Title>
       <Dialog.Description>{t("deck.pickDescription")}</Dialog.Description>
     </Dialog.Header>
-    <div class="flex flex-col gap-4">
-      <div class="relative">
+    <div class="flex min-w-0 flex-col gap-4">
+      <div class="relative min-w-0">
         <SearchIcon
           class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
           aria-hidden="true"
@@ -183,18 +203,37 @@
           bind:value={query}
           placeholder={t("deck.searchPlaceholder")}
           aria-label={t("deck.searchPlaceholder")}
-          class="h-9 w-full rounded-lg border border-line bg-canvas pl-8 pr-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          class="h-9 w-full min-w-0 rounded-lg border border-line bg-canvas pl-8 pr-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
         />
       </div>
 
-      {#if basicEntries.length > 0}
-        <div class="flex flex-col gap-1">
-          {#each basicEntries as entry (entry.key)}
+      <div class="flex flex-wrap gap-1.5" role="group">
+        {#each categories as item (item.id)}
+          {@const active = category === item.id}
+          <button
+            type="button"
+            aria-pressed={active}
+            onclick={() => (category = item.id)}
+            class={[
+              "h-7 shrink-0 rounded-lg border px-2.5 text-xs transition-colors",
+              active
+                ? "border-line bg-panel-2 font-medium text-ink"
+                : "border-transparent text-ink-muted hover:bg-panel-2 hover:text-ink",
+            ]}
+          >
+            {t(item.labelKey)}
+          </button>
+        {/each}
+      </div>
+
+      {#if showDecks && visibleBasic.length > 0}
+        <div class="flex min-w-0 flex-col gap-1">
+          {#each visibleBasic as entry (entry.key)}
             {@const Icon = entry.icon}
             <Button
               variant="ghost"
               onclick={entry.run}
-              class="h-9 w-full min-w-0 justify-start gap-2.5 rounded-lg px-2.5 text-sm font-normal text-ink hover:bg-panel-2"
+              class="h-9 w-full min-w-0 justify-start gap-2.5 overflow-hidden rounded-lg px-2.5 text-sm font-normal text-ink hover:bg-panel-2"
             >
               <Icon data-icon="inline-start" />
               <span class="min-w-0 flex-1 truncate text-left">
@@ -205,8 +244,8 @@
         </div>
       {/if}
 
-      {#if !searching || feedEntries.length > 0}
-        <div class="flex flex-col gap-1">
+      {#if showFeeds && (!searching || visibleFeeds.length > 0)}
+        <div class="flex min-w-0 flex-col gap-1">
           <span class="px-2.5 text-xs text-ink-faint">
             {t("deck.customFeeds")}
           </span>
@@ -216,34 +255,34 @@
               {t("deck.loadingFeeds")}
             </span>
           {:else if savedFeeds.error}
-            <div class="flex items-center justify-between gap-2 px-2.5 py-1">
-              <span class="text-xs leading-relaxed text-ink-faint">
+            <div class="flex min-w-0 items-center justify-between gap-2 px-2.5 py-1">
+              <span class="min-w-0 text-xs leading-relaxed text-ink-faint">
                 {t("deck.feedsError")}
               </span>
               <Button
                 variant="ghost"
                 size="sm"
-                class="h-7 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
+                class="h-7 shrink-0 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
                 onclick={() => void loadSavedFeeds(true)}
               >
                 {t("timeline.retry")}
               </Button>
             </div>
-          {:else if feedEntries.length === 0}
+          {:else if visibleFeeds.length === 0}
             <p class="px-2.5 py-2 text-sm text-ink-faint">
               {t("deck.noSavedFeeds")}
             </p>
           {:else}
-            <div class="flex max-h-60 flex-col gap-1 overflow-y-auto">
-              {#each feedEntries as feed (feed.uri)}
+            <div class="flex max-h-60 min-w-0 flex-col gap-1 overflow-y-auto">
+              {#each visibleFeeds as feed (feed.uri)}
                 <Button
                   variant="ghost"
                   onclick={() => addFeed(feed)}
-                  class="h-9 w-full min-w-0 justify-start gap-2.5 rounded-lg px-2.5 text-sm font-normal text-ink hover:bg-panel-2"
+                  class="h-9 w-full min-w-0 justify-start gap-2.5 overflow-hidden rounded-lg px-2.5 text-sm font-normal text-ink hover:bg-panel-2"
                 >
                   <Layers data-icon="inline-start" />
                   <span class="min-w-0 flex-1 truncate text-left">
-                    {feed.title}
+                    {feedLabel(feed)}
                   </span>
                 </Button>
               {/each}
@@ -252,8 +291,8 @@
         </div>
       {/if}
 
-      {#if !searching || listEntries.length > 0}
-        <div class="flex flex-col gap-1">
+      {#if showLists && (!searching || visibleLists.length > 0)}
+        <div class="flex min-w-0 flex-col gap-1">
           <span class="px-2.5 text-xs text-ink-faint">
             {t("nav.lists")}
           </span>
@@ -263,30 +302,30 @@
               {t("deck.loadingLists")}
             </span>
           {:else if savedLists.error}
-            <div class="flex items-center justify-between gap-2 px-2.5 py-1">
-              <span class="text-xs leading-relaxed text-ink-faint">
+            <div class="flex min-w-0 items-center justify-between gap-2 px-2.5 py-1">
+              <span class="min-w-0 text-xs leading-relaxed text-ink-faint">
                 {t("deck.listsError")}
               </span>
               <Button
                 variant="ghost"
                 size="sm"
-                class="h-7 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
+                class="h-7 shrink-0 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
                 onclick={() => void loadSavedLists(true)}
               >
                 {t("timeline.retry")}
               </Button>
             </div>
-          {:else if listEntries.length === 0}
+          {:else if visibleLists.length === 0}
             <p class="px-2.5 py-2 text-sm text-ink-faint">
               {t("deck.noLists")}
             </p>
           {:else}
-            <div class="flex max-h-60 flex-col gap-1 overflow-y-auto">
-              {#each listEntries as list (list.uri)}
+            <div class="flex max-h-60 min-w-0 flex-col gap-1 overflow-y-auto">
+              {#each visibleLists as list (list.uri)}
                 <Button
                   variant="ghost"
                   onclick={() => addList(list)}
-                  class="h-9 w-full min-w-0 justify-start gap-2.5 rounded-lg px-2.5 text-sm font-normal text-ink hover:bg-panel-2"
+                  class="h-9 w-full min-w-0 justify-start gap-2.5 overflow-hidden rounded-lg px-2.5 text-sm font-normal text-ink hover:bg-panel-2"
                 >
                   <ListIcon data-icon="inline-start" />
                   <span class="min-w-0 flex-1 truncate text-left">
