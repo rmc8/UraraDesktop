@@ -9,6 +9,7 @@ import {
   loadMoreProfile,
   loadProfile,
   profileState,
+  toggleFollow,
 } from "$lib/profile.svelte";
 
 const profile = {
@@ -81,6 +82,48 @@ describe("profile state", () => {
 
     expect(profileState.posts.map((post) => post.id)).toEqual(["p1", "p2"]);
     expect(profileState.cursor).toBeNull();
+  });
+
+  it("toggles follow and keeps the follower count in step", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      return Promise.resolve({ posts: [], cursor: null });
+    });
+    await loadProfile("did:plc:alice");
+
+    invokeMock.mockResolvedValueOnce(
+      "at://did:plc:me/app.bsky.graph.follow/1",
+    );
+    await toggleFollow();
+    expect(invokeMock).toHaveBeenCalledWith("follow_actor", {
+      did: "did:plc:alice",
+    });
+    expect(profileState.profile?.following).toBe(
+      "at://did:plc:me/app.bsky.graph.follow/1",
+    );
+    expect(profileState.profile?.followers).toBe(11);
+
+    invokeMock.mockResolvedValueOnce(undefined);
+    await toggleFollow();
+    expect(invokeMock).toHaveBeenCalledWith("unfollow_actor", {
+      uri: "at://did:plc:me/app.bsky.graph.follow/1",
+    });
+    expect(profileState.profile?.following).toBeNull();
+    expect(profileState.profile?.followers).toBe(10);
+  });
+
+  it("keeps the previous follow state when the request fails", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      return Promise.resolve({ posts: [], cursor: null });
+    });
+    await loadProfile("did:plc:alice");
+
+    invokeMock.mockRejectedValueOnce({ code: "follow", detail: "boom" });
+    await toggleFollow();
+    expect(profileState.profile?.following).toBeUndefined();
+    expect(profileState.profile?.followers).toBe(10);
+    expect(profileState.followError?.code).toBe("follow");
   });
 
   it("ignores a stale profile when the actor changes", async () => {

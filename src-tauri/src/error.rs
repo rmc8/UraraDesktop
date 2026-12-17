@@ -37,6 +37,8 @@ pub enum AppError {
     Thread(String),
     #[error("Failed to update post: {0}")]
     PostAction(String),
+    #[error("Failed to update follow: {0}")]
+    Follow(String),
     #[error("Chat request failed: {0}")]
     Chat(String),
 }
@@ -59,6 +61,7 @@ impl AppError {
             Self::Search(_) => "search",
             Self::Thread(_) => "thread",
             Self::PostAction(_) => "postAction",
+            Self::Follow(_) => "follow",
             Self::Chat(_) => "chat",
         }
     }
@@ -76,6 +79,7 @@ impl AppError {
             | Self::Search(detail)
             | Self::Thread(detail)
             | Self::PostAction(detail)
+            | Self::Follow(detail)
             | Self::Chat(detail) => Some(detail),
             Self::IncompleteCallback
             | Self::NotAuthenticated

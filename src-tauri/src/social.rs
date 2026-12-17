@@ -1,4 +1,4 @@
-use atrium_api::app::bsky::actor::defs::ProfileView;
+use atrium_api::app::bsky::actor::defs::{ProfileView, ProfileViewDetailed};
 use atrium_api::app::bsky::actor::{get_profile, search_actors};
 use atrium_api::app::bsky::feed::defs::{ThreadViewPostParentRefs, ThreadViewPostRepliesItem};
 use atrium_api::app::bsky::feed::{get_author_feed, get_post_thread, post, search_posts};
@@ -50,6 +50,13 @@ pub struct ProfileSummary {
     pub banner: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// URI of the active account's follow record, when following.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub following: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pronouns: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
     pub followers: i64,
     pub follows: i64,
     pub posts: i64,
@@ -134,6 +141,28 @@ fn map_actor_summary(profile: ProfileView) -> ActorSummary {
         display_name: profile.display_name,
         avatar: profile.avatar.filter(|url| is_http_url(url)),
         description: profile.description,
+    }
+}
+
+fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
+    let Object { data: profile, .. } = profile;
+    let following = profile.viewer.and_then(|viewer| {
+        let Object { data: viewer, .. } = viewer;
+        viewer.following
+    });
+    ProfileSummary {
+        did: profile.did.as_ref().to_string(),
+        handle: profile.handle.as_ref().to_string(),
+        display_name: profile.display_name,
+        avatar: profile.avatar.filter(|url| is_http_url(url)),
+        banner: profile.banner.filter(|url| is_http_url(url)),
+        description: profile.description,
+        following,
+        pronouns: profile.pronouns,
+        created_at: profile.created_at.map(|date| date.as_str().to_string()),
+        followers: profile.followers_count.unwrap_or(0),
+        follows: profile.follows_count.unwrap_or(0),
+        posts: profile.posts_count.unwrap_or(0),
     }
 }
 
@@ -223,18 +252,7 @@ pub async fn fetch_profile(agent: &ViewerAgent, actor: &str) -> Result<ProfileSu
         .get_profile(params.into())
         .await
         .map_err(AppError::Profile)?;
-    let Object { data: profile, .. } = output;
-    Ok(ProfileSummary {
-        did: profile.did.as_ref().to_string(),
-        handle: profile.handle.as_ref().to_string(),
-        display_name: profile.display_name,
-        avatar: profile.avatar.filter(|url| is_http_url(url)),
-        banner: profile.banner.filter(|url| is_http_url(url)),
-        description: profile.description,
-        followers: profile.followers_count.unwrap_or(0),
-        follows: profile.follows_count.unwrap_or(0),
-        posts: profile.posts_count.unwrap_or(0),
-    })
+    Ok(map_profile_summary(output))
 }
 
 /// Fetch one page of an actor's posts.
@@ -416,7 +434,6 @@ pub async fn fetch_thread(agent: &ViewerAgent, uri: &str) -> Result<ThreadView, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use atrium_api::app::bsky::actor::defs::ProfileViewDetailed;
     use atrium_api::types::string::Did;
 
     #[test]
@@ -465,21 +482,13 @@ mod tests {
             "banner": "https://cdn.example/banner.png",
             "followersCount": 12,
             "followsCount": 34,
-            "postsCount": 56
+            "postsCount": 56,
+            "pronouns": "they/them",
+            "createdAt": "2024-03-01T00:00:00.000Z",
+            "viewer": { "following": "at://did:plc:bob/app.bsky.graph.follow/1" }
         }))
         .unwrap();
-        let Object { data: profile, .. } = profile;
-        let summary = ProfileSummary {
-            did: profile.did.as_ref().to_string(),
-            handle: profile.handle.as_ref().to_string(),
-            display_name: profile.display_name,
-            avatar: profile.avatar.filter(|url| is_http_url(url)),
-            banner: profile.banner.filter(|url| is_http_url(url)),
-            description: profile.description,
-            followers: profile.followers_count.unwrap_or(0),
-            follows: profile.follows_count.unwrap_or(0),
-            posts: profile.posts_count.unwrap_or(0),
-        };
+        let summary = map_profile_summary(profile);
         assert_eq!(summary.avatar, None);
         assert_eq!(
             summary.banner.as_deref(),
@@ -488,6 +497,15 @@ mod tests {
         assert_eq!(summary.followers, 12);
         assert_eq!(summary.follows, 34);
         assert_eq!(summary.posts, 56);
+        assert_eq!(summary.pronouns.as_deref(), Some("they/them"));
+        assert_eq!(
+            summary.created_at.as_deref(),
+            Some("2024-03-01T00:00:00.000Z")
+        );
+        assert_eq!(
+            summary.following.as_deref(),
+            Some("at://did:plc:bob/app.bsky.graph.follow/1")
+        );
     }
 
     #[test]

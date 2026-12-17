@@ -11,6 +11,9 @@ export interface ProfileSummary {
   avatar?: string | null;
   banner?: string | null;
   description?: string | null;
+  following?: string | null;
+  pronouns?: string | null;
+  createdAt?: string | null;
   followers: number;
   follows: number;
   posts: number;
@@ -27,6 +30,8 @@ export const profileState = $state<{
   loadingMore: boolean;
   error: AppError | null;
   loadMoreError: AppError | null;
+  pendingFollow: boolean;
+  followError: AppError | null;
 }>({
   actor: null,
   status: "idle",
@@ -36,6 +41,8 @@ export const profileState = $state<{
   loadingMore: false,
   error: null,
   loadMoreError: null,
+  pendingFollow: false,
+  followError: null,
 });
 
 export async function loadProfile(actor: string, force = false): Promise<void> {
@@ -54,6 +61,8 @@ export async function loadProfile(actor: string, force = false): Promise<void> {
   profileState.loadingMore = false;
   profileState.error = null;
   profileState.loadMoreError = null;
+  profileState.pendingFollow = false;
+  profileState.followError = null;
 
   try {
     const [profile, page] = await Promise.all([
@@ -127,6 +136,64 @@ export async function loadMoreProfile(): Promise<void> {
   }
 }
 
+export async function toggleFollow(): Promise<void> {
+  const profile = profileState.profile;
+  if (
+    !profile ||
+    profileState.pendingFollow ||
+    !isTauriRuntime() ||
+    auth.status !== "ready"
+  ) {
+    return;
+  }
+
+  const selection = auth.selection;
+  const wasFollowing = Boolean(profile.following);
+  profileState.pendingFollow = true;
+  profileState.followError = null;
+  try {
+    if (wasFollowing && profile.following) {
+      await invoke("unfollow_actor", { uri: profile.following });
+      if (
+        auth.status !== "ready" ||
+        auth.selection !== selection ||
+        profileState.profile?.did !== profile.did
+      ) {
+        return;
+      }
+      profileState.profile = {
+        ...profile,
+        following: null,
+        followers: Math.max(0, profile.followers - 1),
+      };
+    } else {
+      const uri = await invoke<string>("follow_actor", { did: profile.did });
+      if (
+        auth.status !== "ready" ||
+        auth.selection !== selection ||
+        profileState.profile?.did !== profile.did
+      ) {
+        return;
+      }
+      profileState.profile = {
+        ...profile,
+        following: uri,
+        followers: profile.followers + 1,
+      };
+    }
+  } catch (error) {
+    if (
+      auth.status === "ready" &&
+      auth.selection === selection &&
+      profileState.profile?.did === profile.did
+    ) {
+      profileState.followError = toAppError(error, "follow");
+    }
+  } finally {
+    if (auth.selection === selection) profileState.pendingFollow = false;
+  }
+}
+
 export function clearProfile(): void {
   profileState.actor = null;
   profileState.status = "idle";
@@ -136,4 +203,6 @@ export function clearProfile(): void {
   profileState.loadingMore = false;
   profileState.error = null;
   profileState.loadMoreError = null;
+  profileState.pendingFollow = false;
+  profileState.followError = null;
 }

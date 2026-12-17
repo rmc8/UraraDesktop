@@ -1,9 +1,13 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Mail from "@lucide/svelte/icons/mail";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Tag from "@lucide/svelte/icons/tag";
+  import UserCheck from "@lucide/svelte/icons/user-check";
+  import UserPlus from "@lucide/svelte/icons/user-plus";
   import PostCard from "./PostCard.svelte";
   import TimelineState from "./TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
@@ -15,8 +19,10 @@
     loadMoreProfile,
     loadProfile,
     profileState,
+    toggleFollow,
   } from "$lib/profile.svelte";
   import { chatState } from "$lib/chat.svelte";
+  import { cn } from "$lib/utils";
 
   let { actor }: { actor: string } = $props();
   let startingConvo = $state(false);
@@ -43,7 +49,21 @@
       profileState.profile?.handle ||
       "",
   );
+  const hasDisplayName = $derived(
+    Boolean(profileState.profile?.displayName?.trim()),
+  );
+  const isFollowing = $derived(Boolean(profileState.profile?.following));
   const initial = $derived([...displayName][0]?.toUpperCase() || "U");
+  const joinedDate = $derived.by(() => {
+    const value = profileState.profile?.createdAt;
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat(i18n.locale, {
+      year: "numeric",
+      month: "long",
+    }).format(date);
+  });
 
   function count(value: number): string {
     return value.toLocaleString(i18n.locale);
@@ -137,9 +157,11 @@
           />
         {:else if profileState.profile}
           {@const profile = profileState.profile}
-          <div class="border-b border-line">
+          <div class="border-b border-line px-6 pb-6 pt-5">
             {#if profile.banner}
-              <div class="h-40 w-full overflow-hidden bg-panel-2">
+              <div
+                class="aspect-[740/247] w-full overflow-hidden rounded-xl border border-line bg-panel-2"
+              >
                 <img
                   src={profile.banner}
                   alt=""
@@ -148,66 +170,118 @@
                 />
               </div>
             {/if}
-            <div class="px-6 pb-5">
+            <div
+              class={cn(
+                "grid grid-cols-1 gap-4 sm:grid-cols-[80px_minmax(0,1fr)] sm:gap-x-4",
+                profile.banner && "mt-4",
+              )}
+            >
               <div
-                class={profile.banner
-                  ? "flex items-end justify-between gap-4 -mt-12"
-                  : "flex items-end justify-between gap-4 pt-5"}
+                class="size-20 shrink-0 overflow-hidden rounded-full border border-line bg-brand-soft"
               >
-                <div
-                  class="size-20 shrink-0 overflow-hidden rounded-full border-4 border-canvas bg-brand-soft"
-                >
-                  {#if profile.avatar}
-                    <img
-                      src={profile.avatar}
-                      alt=""
-                      class="block size-full object-cover"
-                    />
-                  {:else}
-                    <span
-                      class="grid size-full place-items-center text-xl font-medium text-brand"
-                    >
-                      {initial}
-                    </span>
-                  {/if}
-                </div>
-                {#if auth.account?.did !== profile.did}
-                  <div class="flex min-w-0 flex-col items-end gap-1 pb-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={startingConvo ||
-                        !isTauriRuntime() ||
-                        auth.status !== "ready"}
-                      onclick={() => void openMessage()}
-                      class="h-9 gap-2 rounded-lg border-line px-4 text-sm font-medium text-ink hover:border-line-strong hover:bg-panel-2"
-                    >
-                      {#if startingConvo}
-                        <LoaderCircle
-                          data-icon="inline-start"
-                          class="animate-spin"
-                        />
-                      {:else}
-                        <Mail data-icon="inline-start" />
-                      {/if}
-                      {t("profile.message")}
-                    </Button>
-                    {#if messageError}
-                      <p class="max-w-[280px] text-right text-xs leading-relaxed text-danger">
-                        {messageError}
-                      </p>
-                    {/if}
-                  </div>
+                {#if profile.avatar}
+                  <img
+                    src={profile.avatar}
+                    alt=""
+                    class="block size-full object-cover"
+                  />
+                {:else}
+                  <span
+                    class="grid size-full place-items-center text-2xl font-medium text-brand"
+                  >
+                    {initial}
+                  </span>
                 {/if}
               </div>
 
-              <div class="mt-3">
-                <h2 class="truncate text-xl font-medium leading-tight text-ink">
-                  {displayName}
-                </h2>
-                <p class="mt-1 truncate text-sm text-ink-muted">
-                  @{profile.handle}
-                </p>
+              <div class="min-w-0">
+                <div
+                  class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3"
+                >
+                  <div class="min-w-0">
+                    <h2
+                      class="truncate text-xl font-medium leading-tight text-ink"
+                    >
+                      {displayName}
+                    </h2>
+                    {#if hasDisplayName}
+                      <p class="mt-1 truncate text-sm text-ink-muted">
+                        @{profile.handle}
+                      </p>
+                    {/if}
+                  </div>
+
+                  {#if auth.account?.did !== profile.did}
+                    <div class="flex shrink-0 flex-col items-end gap-1.5">
+                      <div class="flex flex-wrap items-center justify-end gap-2">
+                        <Button
+                          variant={isFollowing ? "outline" : "default"}
+                          size="sm"
+                          disabled={profileState.pendingFollow ||
+                            !isTauriRuntime() ||
+                            auth.status !== "ready"}
+                          aria-pressed={isFollowing}
+                          onclick={() => void toggleFollow()}
+                          class={cn(
+                            "h-9 gap-2 rounded-lg px-4 text-sm font-medium",
+                            isFollowing &&
+                              "border-line text-ink hover:border-line-strong hover:bg-panel-2",
+                          )}
+                        >
+                          {#if profileState.pendingFollow}
+                            <LoaderCircle
+                              data-icon="inline-start"
+                              class="animate-spin"
+                            />
+                          {:else if isFollowing}
+                            <UserCheck data-icon="inline-start" />
+                          {:else}
+                            <UserPlus data-icon="inline-start" />
+                          {/if}
+                          {isFollowing
+                            ? t("profile.following")
+                            : t("profile.follow")}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={startingConvo ||
+                            !isTauriRuntime() ||
+                            auth.status !== "ready"}
+                          onclick={() => void openMessage()}
+                          class="h-9 gap-2 rounded-lg border-line px-4 text-sm font-medium text-ink hover:border-line-strong hover:bg-panel-2"
+                        >
+                          {#if startingConvo}
+                            <LoaderCircle
+                              data-icon="inline-start"
+                              class="animate-spin"
+                            />
+                          {:else}
+                            <Mail data-icon="inline-start" />
+                          {/if}
+                          {t("profile.message")}
+                        </Button>
+                      </div>
+                      {#if profileState.followError}
+                        <p
+                          class="max-w-[280px] text-right text-xs leading-relaxed text-danger"
+                        >
+                          {t("profile.actionError", {
+                            detail: profileState.followError.detail ?? "",
+                          })}
+                        </p>
+                      {/if}
+                      {#if messageError}
+                        <p
+                          class="max-w-[280px] text-right text-xs leading-relaxed text-danger"
+                        >
+                          {messageError}
+                        </p>
+                      {/if}
+                    </div>
+                  {/if}
+                </div>
+
                 {#if profile.description}
                   <p
                     class="mt-3 max-w-[560px] whitespace-pre-wrap text-sm leading-relaxed text-ink"
@@ -215,32 +289,49 @@
                     {profile.description}
                   </p>
                 {/if}
-              </div>
 
-              <div class="mt-4 flex items-center gap-8 border-t border-line pt-4">
-                <div class="flex flex-col gap-0.5">
-                  <span class="text-sm font-medium leading-tight tabular-nums text-ink">
-                    {count(profile.posts)}
-                  </span>
-                  <span class="text-xs text-ink-muted">
-                    {t("profile.posts")}
-                  </span>
-                </div>
-                <div class="flex flex-col gap-0.5">
-                  <span class="text-sm font-medium leading-tight tabular-nums text-ink">
-                    {count(profile.follows)}
-                  </span>
-                  <span class="text-xs text-ink-muted">
-                    {t("profile.follows")}
-                  </span>
-                </div>
-                <div class="flex flex-col gap-0.5">
-                  <span class="text-sm font-medium leading-tight tabular-nums text-ink">
-                    {count(profile.followers)}
-                  </span>
-                  <span class="text-xs text-ink-muted">
-                    {t("profile.followers")}
-                  </span>
+                {#if joinedDate || profile.pronouns}
+                  <div
+                    class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted"
+                  >
+                    {#if joinedDate}
+                      <span class="inline-flex items-center gap-1.5">
+                        <CalendarDays />
+                        {t("profile.joined", { date: joinedDate })}
+                      </span>
+                    {/if}
+                    {#if profile.pronouns}
+                      <span class="inline-flex items-center gap-1.5">
+                        <Tag />
+                        {profile.pronouns}
+                      </span>
+                    {/if}
+                  </div>
+                {/if}
+
+                <div
+                  class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-line pt-4 text-sm"
+                >
+                  <p class="flex items-baseline gap-1.5">
+                    <span class="font-medium tabular-nums text-ink">
+                      {count(profile.posts)}
+                    </span>
+                    <span class="text-ink-muted">{t("profile.posts")}</span>
+                  </p>
+                  <p class="flex items-baseline gap-1.5">
+                    <span class="font-medium tabular-nums text-ink">
+                      {count(profile.follows)}
+                    </span>
+                    <span class="text-ink-muted">{t("profile.follows")}</span>
+                  </p>
+                  <p class="flex items-baseline gap-1.5">
+                    <span class="font-medium tabular-nums text-ink">
+                      {count(profile.followers)}
+                    </span>
+                    <span class="text-ink-muted">
+                      {t("profile.followers")}
+                    </span>
+                  </p>
                 </div>
               </div>
             </div>

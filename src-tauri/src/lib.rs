@@ -333,6 +333,20 @@ async fn unbookmark_post(uri: String, state: State<'_, AppState>) -> Result<(), 
 }
 
 #[tauri::command]
+async fn follow_actor(did: String, state: State<'_, AppState>) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::follow_actor(&agent, &did).await
+}
+
+#[tauri::command]
+async fn unfollow_actor(uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::unfollow_actor(&agent, &uri).await
+}
+
+#[tauri::command]
 async fn start_following_stream(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
@@ -386,6 +400,8 @@ pub fn run() {
             unrepost_post,
             bookmark_post,
             unbookmark_post,
+            follow_actor,
+            unfollow_actor,
             start_following_stream,
             stop_following_stream
         ])
