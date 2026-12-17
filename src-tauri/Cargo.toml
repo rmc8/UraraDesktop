@@ -22,6 +22,12 @@ tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+url = "2"
+atrium-api = "0.27.0"
+atrium-oauth = "0.3.0"
+atrium-identity = { version = "0.3.0", features = ["doh-handle-resolver"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["sync", "rt", "net", "time"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
