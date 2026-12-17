@@ -1,7 +1,76 @@
-# Tauri + SvelteKit + TypeScript
+# Urara Desktop
 
-This template should help get you started developing with Tauri, SvelteKit and TypeScript in Vite.
+A desktop client for Bluesky / AT Protocol built with Tauri 2, SvelteKit, and an ATrium-based Rust backend.
 
-## Recommended IDE Setup
+## Status
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer).
+Early development (`0.1.0`). The app shell, design tokens, and the ATrium-backed OAuth + DPoP sign-in flow are implemented. Timeline and other domain APIs are still demo data.
+
+## Stack
+
+- **Desktop shell**: Tauri 2
+- **Frontend**: Svelte 5 / SvelteKit 2 (adapter-static SPA), TypeScript, Tailwind CSS v4, shadcn-svelte (`nova` preset)
+- **Backend**: Rust + ATrium (`atrium-oauth`, `atrium-api`, `atrium-identity`)
+
+## Prerequisites
+
+- Node.js 24+ and pnpm 12+
+- Rust stable (1.85+ recommended; this project is developed on 1.100)
+- Tauri prerequisites for your OS: see <https://v2.tauri.app/start/prerequisites/>
+  - macOS: Xcode Command Line Tools
+  - Windows: WebView2 + MSVC build tools
+  - Linux: `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Install dependencies | `pnpm install` |
+| Run desktop app in development | `pnpm tauri dev` |
+| Check frontend types | `pnpm check` |
+| Build frontend | `pnpm build` |
+| Build desktop bundle | `pnpm tauri build` |
+| Rust format check | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` |
+| Rust lint | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` |
+| Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` |
+
+## Authentication (ATrium)
+
+The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
+
+- `atrium-identity` resolves handles/DIDs (PLC + DNS/well-known, including DoH TXT via `doh-handle-resolver`).
+- A loopback listener is bound on `127.0.0.1:<random port>/callback` exactly once per app run.
+- The client uses the AT Protocol localhost development metadata (`client_id` derived from `http://localhost`) with scopes `atproto transition:generic transition:chat.bsky`.
+- `OAuthClient::authorize` performs PAR + PKCE + DPoP; `OAuthClient::callback` exchanges the code and stores the session in `MemorySessionStore`. `OAuthSession` refreshes access tokens automatically on API calls.
+- Tauri commands exposed to the frontend: `oauth_start`, `oauth_complete`, `oauth_refresh_profile`, `oauth_current_account`, `oauth_logout`.
+
+> **Storage note:** sessions and DPoP keys currently live in memory only. Persisting them to the OS keychain (macOS Keychain / Windows Credential Manager / Linux Secret Service) is the next step.
+
+## Project layout
+
+```
+src/                     SvelteKit frontend
+  app.css                Tailwind v4 + shadcn-svelte + Urara design tokens (`--u-*`)
+  lib/components/        App shell components (Sidebar, RightRail, LoginPanel, PostCard, Icon)
+  lib/components/ui/     shadcn-svelte primitives (button, input, badge, avatar, separator, tooltip, scroll-area)
+  lib/auth.svelte.ts     Thin frontend auth state calling Rust commands
+src-tauri/               Tauri + Rust backend
+  src/lib.rs             Tauri commands and app setup
+  src/auth.rs            ATrium OAuth service and loopback callback server
+  src/error.rs           Typed command errors
+  capabilities/          Tauri permissions (default window + opener/event)
+  tauri.conf.json        Window/bundle metadata (`com.rmc8.desktop.urara`)
+```
+
+## Roadmap
+
+- [ ] Persist OAuth sessions/DPoP keys in the OS keychain; restore accounts on launch
+- [ ] Rust commands for timeline, notifications, chat, search, bookmarks, and posting (ATrium / `atrium-api`)
+- [ ] Replace demo data in the UI with live backend data
+- [ ] Composer with RichText facets and image/ALT upload
+- [ ] Release workflows (macOS notarization, Windows signing, Linux packages)
+- [ ] Tablet-responsive layouts (Tauri mobile targets later)
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
