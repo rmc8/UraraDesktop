@@ -17,20 +17,28 @@
     ink: "linear-gradient(135deg, #2e3440 0%, #5b6474 62%, #8d97a8 120%)",
   };
 
-  let liked = $state(post.liked ?? false);
-  let reposted = $state(post.reposted ?? false);
-  let bookmarked = $state(post.bookmarked ?? false);
-  let likes = $state(post.stats.likes + (post.liked ? 0 : 0));
-  let reposts = $state(post.stats.reposts);
+  let likedOverride = $state<boolean | null>(null);
+  let repostedOverride = $state<boolean | null>(null);
+  let bookmarkedOverride = $state<boolean | null>(null);
+  let likesDelta = $state(0);
+  let repostsDelta = $state(0);
+
+  const liked = $derived(likedOverride ?? post.liked ?? false);
+  const reposted = $derived(repostedOverride ?? post.reposted ?? false);
+  const bookmarked = $derived(bookmarkedOverride ?? post.bookmarked ?? false);
+  const likes = $derived(Math.max(0, post.stats.likes + likesDelta));
+  const reposts = $derived(Math.max(0, post.stats.reposts + repostsDelta));
 
   function toggleLike() {
-    liked = !liked;
-    likes += liked ? 1 : -1;
+    const next = !liked;
+    likedOverride = next;
+    likesDelta += next ? 1 : -1;
   }
 
   function toggleRepost() {
-    reposted = !reposted;
-    reposts += reposted ? 1 : -1;
+    const next = !reposted;
+    repostedOverride = next;
+    repostsDelta += next ? 1 : -1;
   }
 </script>
 
@@ -50,11 +58,11 @@
     <div class="min-w-0 flex-1">
       <div class="flex items-baseline gap-2">
         <span class="truncate text-[13.5px] font-semibold">{post.author.name}</span>
-        <span class="truncate text-[12px] text-faint">@{post.author.handle}</span>
-        <span class="text-[11px] text-faint">· {post.time}</span>
+        <span class="truncate text-[12px] text-ink-faint">@{post.author.handle}</span>
+        <span class="text-[11px] text-ink-faint">· {post.time}</span>
         <button
           type="button"
-          class="ml-auto rounded-lg p-1.5 text-faint opacity-0 transition hover:bg-panel hover:text-ink group-hover:opacity-100"
+          class="ml-auto rounded-lg p-1.5 text-ink-faint opacity-0 transition hover:bg-panel hover:text-ink group-hover:opacity-100"
           aria-label="その他"
         >
           <Icon name="more" size={16} />
@@ -89,12 +97,12 @@
             ></div>
           </div>
           <div class="px-4 py-3">
-            <p class="text-[12.5px] leading-relaxed text-muted">
+            <p class="text-[12.5px] leading-relaxed text-ink-muted">
               {post.embed.description}
             </p>
-            <div class="mt-2 flex items-center justify-between text-[11px] text-faint">
+            <div class="mt-2 flex items-center justify-between text-[11px] text-ink-faint">
               <span>{post.embed.meta}</span>
-              <span class="flex items-center gap-1 text-accent">
+              <span class="flex items-center gap-1 text-brand">
                 読む
                 <Icon name="arrow-up-right" size={13} />
               </span>
@@ -103,10 +111,10 @@
         </a>
       {/if}
 
-      <div class="mt-3.5 flex items-center gap-1 text-faint">
+      <div class="mt-3.5 flex items-center gap-1 text-ink-faint">
         <button
           type="button"
-          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition hover:bg-accent-soft hover:text-accent"
+          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition hover:bg-brand-soft hover:text-brand"
         >
           <Icon name="reply" size={16} />
           {post.stats.replies}
@@ -114,8 +122,8 @@
         <button
           type="button"
           onclick={toggleRepost}
-          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition hover:bg-accent-soft hover:text-accent
-            {reposted ? 'text-accent' : ''}"
+          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition hover:bg-brand-soft hover:text-brand
+            {reposted ? 'text-brand' : ''}"
         >
           <Icon name="repost" size={16} />
           {reposts}
@@ -124,22 +132,22 @@
           type="button"
           onclick={toggleLike}
           class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition
-            {liked ? 'text-[#d4695a]' : 'hover:bg-accent-soft hover:text-accent'}"
+            {liked ? 'text-[#d4695a]' : 'hover:bg-brand-soft hover:text-brand'}"
         >
           <Icon name="heart" size={16} />
           {likes}
         </button>
         <button
           type="button"
-          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition hover:bg-accent-soft hover:text-accent"
+          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition hover:bg-brand-soft hover:text-brand"
         >
           <Icon name="share" size={16} />
         </button>
         <button
           type="button"
-          onclick={() => (bookmarked = !bookmarked)}
-          class="ml-auto rounded-lg p-2 transition hover:bg-accent-soft hover:text-accent
-            {bookmarked ? 'text-accent' : ''}"
+          onclick={() => (bookmarkedOverride = !bookmarked)}
+          class="ml-auto rounded-lg p-2 transition hover:bg-brand-soft hover:text-brand
+            {bookmarked ? 'text-brand' : ''}"
           aria-label="ブックマーク"
         >
           <Icon name="bookmark" size={16} />

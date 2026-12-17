@@ -1,61 +1,183 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn-svelte/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --font-sans:
-    "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Hiragino Sans",
-    "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+    "Geist Variable", "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont,
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP",
+    sans-serif;
   --font-display: "Iowan Old Style", "Palatino", "Hiragino Mincho ProN", Georgia, serif;
   --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
 
-  --color-canvas: var(--canvas);
-  --color-panel: var(--panel);
-  --color-panel-2: var(--panel-2);
-  --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-faint: var(--faint);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
+  /* Urara palette */
+  --color-canvas: var(--u-canvas);
+  --color-panel: var(--u-panel);
+  --color-panel-2: var(--u-panel-2);
+  --color-ink: var(--u-ink);
+  --color-ink-muted: var(--u-ink-muted);
+  --color-ink-faint: var(--u-ink-faint);
+  --color-line: var(--u-line);
+  --color-line-strong: var(--u-line-strong);
+  --color-brand: var(--u-brand);
+  --color-brand-ink: var(--u-brand-ink);
+  --color-brand-soft: var(--u-brand-soft);
+  --color-sun: var(--u-sun);
+  --color-danger: var(--u-danger);
+
+  /* shadcn-svelte tokens */
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-accent-soft: var(--accent-soft);
-  --color-sun: var(--sun);
-  --color-danger: var(--danger);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root,
+:root[data-theme="light"] {
   color-scheme: light;
-  --canvas: #f3f0ea;
-  --panel: #fbf9f5;
-  --panel-2: #fffdf9;
-  --ink: #24211c;
-  --muted: #7c7468;
-  --faint: #a69d8f;
-  --line: #e3dcd0;
-  --line-strong: #d2c7b6;
-  --accent: #2d7a73;
-  --accent-ink: #f6fbfa;
-  --accent-soft: #dcefeb;
-  --sun: #dd9a5b;
-  --danger: #c05a4b;
-  --shadow-panel: 0 1px 2px rgb(60 48 30 / 0.05), 0 12px 32px -12px rgb(60 48 30 / 0.12);
+
+  /* Urara palette */
+  --u-canvas: #f3f0ea;
+  --u-panel: #fbf9f5;
+  --u-panel-2: #fffdf9;
+  --u-ink: #24211c;
+  --u-ink-muted: #7c7468;
+  --u-ink-faint: #a69d8f;
+  --u-line: #e3dcd0;
+  --u-line-strong: #d2c7b6;
+  --u-brand: #2d7a73;
+  --u-brand-ink: #f6fbfa;
+  --u-brand-soft: #dcefeb;
+  --u-sun: #dd9a5b;
+  --u-danger: #c05a4b;
+  --u-shadow-panel:
+    0 1px 2px rgb(60 48 30 / 0.05), 0 12px 32px -12px rgb(60 48 30 / 0.12);
+
+  /* shadcn-svelte theme aligned with the Urara palette */
+  --background: #f3f0ea;
+  --foreground: #24211c;
+  --card: #fffdf9;
+  --card-foreground: #24211c;
+  --popover: #fffdf9;
+  --popover-foreground: #24211c;
+  --primary: #2d7a73;
+  --primary-foreground: #f6fbfa;
+  --secondary: #efeae1;
+  --secondary-foreground: #24211c;
+  --muted: #efeae1;
+  --muted-foreground: #7c7468;
+  --accent: #ece7de;
+  --accent-foreground: #24211c;
+  --destructive: #c05a4b;
+  --border: #e3dcd0;
+  --input: #e3dcd0;
+  --ring: #2d7a73;
+  --chart-1: #2d7a73;
+  --chart-2: #6fb9b1;
+  --chart-3: #dd9a5b;
+  --chart-4: #b7a58e;
+  --chart-5: #5c564d;
+  --radius: 0.75rem;
+  --sidebar: #fbf9f5;
+  --sidebar-foreground: #24211c;
+  --sidebar-primary: #2d7a73;
+  --sidebar-primary-foreground: #f6fbfa;
+  --sidebar-accent: #dcefeb;
+  --sidebar-accent-foreground: #225e58;
+  --sidebar-border: #e3dcd0;
+  --sidebar-ring: #2d7a73;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #121417;
-  --panel: #181c21;
-  --panel-2: #1e232a;
-  --ink: #eef0f2;
-  --muted: #9aa3ad;
-  --faint: #6f7984;
-  --line: #272d36;
-  --line-strong: #36404c;
-  --accent: #73d2c8;
-  --accent-ink: #0b1f1d;
-  --accent-soft: #19312f;
-  --sun: #e6ac74;
-  --danger: #e07a6c;
-  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.35), 0 18px 40px -18px rgb(0 0 0 / 0.6);
+
+  /* Urara palette */
+  --u-canvas: #121417;
+  --u-panel: #181c21;
+  --u-panel-2: #1e232a;
+  --u-ink: #eef0f2;
+  --u-ink-muted: #9aa3ad;
+  --u-ink-faint: #6f7984;
+  --u-line: #272d36;
+  --u-line-strong: #36404c;
+  --u-brand: #73d2c8;
+  --u-brand-ink: #0b1f1d;
+  --u-brand-soft: #19312f;
+  --u-sun: #e6ac74;
+  --u-danger: #e07a6c;
+  --u-shadow-panel:
+    0 1px 2px rgb(0 0 0 / 0.35), 0 18px 40px -18px rgb(0 0 0 / 0.6);
+
+  /* shadcn-svelte theme aligned with the Urara palette */
+  --background: #121417;
+  --foreground: #eef0f2;
+  --card: #1e232a;
+  --card-foreground: #eef0f2;
+  --popover: #1e232a;
+  --popover-foreground: #eef0f2;
+  --primary: #73d2c8;
+  --primary-foreground: #0b1f1d;
+  --secondary: #262c35;
+  --secondary-foreground: #eef0f2;
+  --muted: #262c35;
+  --muted-foreground: #9aa3ad;
+  --accent: #2a333c;
+  --accent-foreground: #eef0f2;
+  --destructive: #e07a6c;
+  --border: #272d36;
+  --input: #303845;
+  --ring: #73d2c8;
+  --chart-1: #73d2c8;
+  --chart-2: #3f8f88;
+  --chart-3: #e6ac74;
+  --chart-4: #8d97a8;
+  --chart-5: #c9d1da;
+  --sidebar: #181c21;
+  --sidebar-foreground: #eef0f2;
+  --sidebar-primary: #73d2c8;
+  --sidebar-primary-foreground: #0b1f1d;
+  --sidebar-accent: #19312f;
+  --sidebar-accent-foreground: #9fe3da;
+  --sidebar-border: #272d36;
+  --sidebar-ring: #73d2c8;
 }
 
 html,
@@ -66,10 +188,18 @@ body {
 body {
   margin: 0;
   background:
-    radial-gradient(1100px 600px at 82% -12%, color-mix(in srgb, var(--sun) 13%, transparent), transparent 62%),
-    radial-gradient(900px 520px at -8% 108%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
-    var(--canvas);
-  color: var(--ink);
+    radial-gradient(
+      1100px 600px at 82% -12%,
+      color-mix(in srgb, var(--u-sun) 13%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      900px 520px at -8% 108%,
+      color-mix(in srgb, var(--u-brand) 12%, transparent),
+      transparent 60%
+    ),
+    var(--u-canvas);
+  color: var(--u-ink);
   font-family: var(--font-sans);
   font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
@@ -77,12 +207,12 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--u-brand) 28%, transparent);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--u-ink-muted) 35%, transparent) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -91,14 +221,14 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted) 30%, transparent);
+  background: color-mix(in srgb, var(--u-ink-muted) 30%, transparent);
   border: 3px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--muted) 48%, transparent);
+  background: color-mix(in srgb, var(--u-ink-muted) 48%, transparent);
   border: 3px solid transparent;
   background-clip: content-box;
 }
@@ -108,17 +238,29 @@ body {
 }
 
 @utility glass {
-  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  background: color-mix(in srgb, var(--u-panel) 82%, transparent);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 
 @utility panel-shadow {
-  box-shadow: var(--shadow-panel);
+  box-shadow: var(--u-shadow-panel);
 }
 
 @utility hairline {
-  border-color: var(--line);
+  border-color: var(--u-line);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }
 
 button,
@@ -133,6 +275,6 @@ button {
 button:focus-visible,
 input:focus-visible,
 a:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--u-brand) 55%, transparent);
   outline-offset: 2px;
 }
