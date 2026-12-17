@@ -64,6 +64,9 @@ src-tauri/               Tauri + Rust backend
 
 ## Roadmap
 
+- [ ] Externalize all UI strings into 7-language message catalogs (en/ja/de/es/fr/ko/pt) and stop adding hardcoded text
+- [ ] Return structured error codes from Rust commands and localize them in the frontend
+- [ ] Localize the loopback OAuth callback page (e.g. via `Accept-Language`)
 - [ ] Persist OAuth sessions/DPoP keys in the OS keychain; restore accounts on launch
 - [ ] Rust commands for timeline, notifications, chat, search, bookmarks, and posting (ATrium / `atrium-api`)
 - [ ] Replace demo data in the UI with live backend data
