@@ -3,13 +3,15 @@
 @import "shadcn-svelte/tailwind.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/noto-sans-jp";
+@import "@fontsource-variable/noto-sans-kr";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --font-sans:
-    "Geist Variable", "Noto Sans JP Variable", "Hiragino Sans",
-    "Yu Gothic UI", sans-serif;
+    "Geist Variable", "Noto Sans JP Variable", "Noto Sans KR Variable",
+    "Hiragino Sans", "Yu Gothic UI", "Apple SD Gothic Neo", "Malgun Gothic",
+    sans-serif;
   --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
 
   /* Urara palette */
