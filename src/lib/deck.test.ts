@@ -26,6 +26,8 @@ import {
   updateColumnSettings,
 } from "$lib/deck.svelte";
 
+import { searchColumnState } from "$lib/search.svelte";
+
 const STORAGE_KEY = "urara-desktop.deck";
 const FEED_URI = "at://did:plc:example/app.bsky.feed.generator/custom";
 
@@ -350,6 +352,18 @@ describe("deck columns", () => {
     focusColumn(first);
     removeColumn(first);
     expect(deckUi.focusColumnId).toBeNull();
+  });
+
+  it("creates search column state when adding and restoring", () => {
+    const id = addColumn("search");
+    expect(id).not.toBeNull();
+    const missing = searchColumnState("missing-search-column");
+    expect(searchColumnState(id!)).not.toBe(missing);
+
+    initDeck();
+    const restored = deck.columns.find((column) => column.kind === "search");
+    expect(restored).toBeTruthy();
+    expect(searchColumnState(restored!.id)).not.toBe(missing);
   });
 
   it("toggles deck dialog state from the sidebar actions", () => {

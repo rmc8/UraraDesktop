@@ -54,14 +54,21 @@ function emptySearchState(): SearchState {
 export const searchState = $state<SearchState>(emptySearchState());
 
 const columnStates = $state<Record<string, SearchState>>({});
+const IDLE_SEARCH_STATE: SearchState = emptySearchState();
 const requestIds = new WeakMap<SearchState, number>();
 
+/** Get the state for a deck search column without mutating any state. */
 export function searchColumnState(columnId: string): SearchState {
+  return columnStates[columnId] ?? IDLE_SEARCH_STATE;
+}
+
+/** Create (or keep) a deck search column's state outside derived/rendering. */
+export function ensureSearchColumnState(columnId: string): SearchState {
   const existing = columnStates[columnId];
   if (existing) return existing;
   const created = emptySearchState();
   columnStates[columnId] = created;
-  return created;
+  return columnStates[columnId];
 }
 
 export function removeSearchColumnState(columnId: string): void {
@@ -228,7 +235,7 @@ export function runColumnSearch(
   columnId: string,
   query?: string,
 ): Promise<void> {
-  return runSearchInto(searchColumnState(columnId), query);
+  return runSearchInto(ensureSearchColumnState(columnId), query);
 }
 
 export function loadMoreSearch(tab: SearchTab): Promise<void> {
@@ -239,7 +246,7 @@ export function loadMoreColumnSearch(
   columnId: string,
   tab: SearchTab,
 ): Promise<void> {
-  return loadMoreInto(searchColumnState(columnId), tab);
+  return loadMoreInto(ensureSearchColumnState(columnId), tab);
 }
 
 export function clearSearch(): void {

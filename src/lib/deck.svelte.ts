@@ -6,7 +6,10 @@ import {
   createThreadColumnState,
   removeThreadColumnState,
 } from "$lib/thread.svelte";
-import { removeSearchColumnState } from "$lib/search.svelte";
+import {
+  ensureSearchColumnState,
+  removeSearchColumnState,
+} from "$lib/search.svelte";
 
 export type DeckFeedBuiltInKind = "following" | "discover" | "bookmarks";
 export type DeckUtilityKind = "notifications" | "messages" | "search";
@@ -217,6 +220,7 @@ export function initDeck() {
       const parsed = sanitizeColumns(JSON.parse(saved));
       if (parsed) {
         deck.columns = parsed;
+        ensureSearchStates(parsed);
         return;
       }
     }
@@ -224,6 +228,13 @@ export function initDeck() {
     // ignore malformed or unavailable storage
   }
   deck.columns = defaultColumns();
+  ensureSearchStates(deck.columns);
+}
+
+function ensureSearchStates(columns: readonly DeckColumn[]): void {
+  for (const column of columns) {
+    if (column.kind === "search") ensureSearchColumnState(column.id);
+  }
 }
 
 let idCounter = 0;
@@ -285,6 +296,7 @@ export function addColumn(
   }
   if (hasColumnKind(kind)) return null;
   const id = nextId(kind);
+  if (kind === "search") ensureSearchColumnState(id);
   deck.columns = [...deck.columns, { id, kind }];
   persist();
   return id;
