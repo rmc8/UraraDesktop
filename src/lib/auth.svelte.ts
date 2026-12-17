@@ -21,6 +21,7 @@ interface OAuthCallbackPayload {
 
 export type AuthStatus =
   | "idle"
+  | "restoring"
   | "starting"
   | "waiting"
   | "exchanging"
@@ -77,6 +78,9 @@ async function handleCallback(payload: OAuthCallbackPayload): Promise<void> {
 }
 
 async function restoreAccount(): Promise<void> {
+  if (auth.status === "idle") {
+    auth.status = "restoring";
+  }
   try {
     const account = await invoke<AccountSummary | null>(
       "oauth_current_account",
@@ -84,9 +88,13 @@ async function restoreAccount(): Promise<void> {
     if (account) {
       auth.account = account;
       auth.status = "ready";
+    } else if (auth.status === "restoring") {
+      auth.status = "idle";
     }
   } catch {
-    // No active session yet; the user can sign in from the login panel.
+    if (auth.status === "restoring") {
+      auth.status = "idle";
+    }
   }
 }
 

@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { setLucideProps } from "@lucide/svelte/context";
   import { initI18n } from "$lib/i18n.svelte";
+  import { initAuthListener } from "$lib/auth.svelte";
   import { initLayout } from "$lib/layout.svelte";
   import { initTheme } from "$lib/theme.svelte";
 
@@ -14,6 +15,7 @@
     initI18n();
     initLayout();
     initTheme();
+    void initAuthListener();
   });
 </script>
 

@@ -1,5 +1,6 @@
 mod auth;
 mod error;
+mod session_store;
 mod timeline;
 
 use std::sync::Arc;
@@ -21,7 +22,7 @@ async fn auth_service(
 ) -> Result<Arc<AuthService>, AppError> {
     state
         .auth
-        .get_or_try_init(|| async { AuthService::initialize(app).map(Arc::new) })
+        .get_or_try_init(|| async { Box::pin(AuthService::initialize(app)).await.map(Arc::new) })
         .await
         .cloned()
 }
@@ -53,11 +54,10 @@ async fn oauth_refresh_profile(state: State<'_, AppState>) -> Result<AccountSumm
 
 #[tauri::command]
 async fn oauth_current_account(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Option<AccountSummary>, AppError> {
-    let Some(service) = state.auth.get() else {
-        return Ok(None);
-    };
+    let service = auth_service(app, &state).await?;
     Ok(service.current_account().await)
 }
 

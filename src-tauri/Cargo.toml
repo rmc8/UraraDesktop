@@ -28,6 +28,8 @@ atrium-oauth = "0.3.0"
 atrium-identity = { version = "0.3.0", features = ["doh-handle-resolver"] }
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", features = ["sync", "rt", "net", "time"] }
+keyring = "4.2.0"
+atrium-common = "0.1.4"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

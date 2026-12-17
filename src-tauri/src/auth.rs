@@ -10,7 +10,6 @@ use atrium_identity::did::{CommonDidResolver, CommonDidResolverConfig, DEFAULT_P
 use atrium_identity::handle::{
     AtprotoHandleResolver, AtprotoHandleResolverConfig, DohDnsTxtResolver, DohDnsTxtResolverConfig,
 };
-use atrium_oauth::store::session::MemorySessionStore;
 use atrium_oauth::store::state::MemoryStateStore;
 use atrium_oauth::{
     AtprotoLocalhostClientMetadata, AuthorizeOptions, CallbackOptions, CallbackParams,
@@ -23,14 +22,15 @@ use tokio::sync::Mutex;
 use url::Url;
 
 use crate::error::AppError;
+use crate::session_store::KeychainSessionStore;
 
 const DOH_SERVICE_URL: &str = "https://cloudflare-dns.com/dns-query";
 
 type HttpClient = DefaultHttpClient;
 type DidResolver = CommonDidResolver<HttpClient>;
 type HandleResolver = AtprotoHandleResolver<DohDnsTxtResolver<HttpClient>, HttpClient>;
-type OAuth = OAuthClient<MemoryStateStore, MemorySessionStore, DidResolver, HandleResolver>;
-type Session = OAuthSession<HttpClient, DidResolver, HandleResolver, MemorySessionStore>;
+type OAuth = OAuthClient<MemoryStateStore, KeychainSessionStore, DidResolver, HandleResolver>;
+type Session = OAuthSession<HttpClient, DidResolver, HandleResolver, KeychainSessionStore>;
 pub(crate) type ViewerAgent = Agent<Session>;
 
 fn scopes() -> Vec<Scope> {
@@ -73,9 +73,10 @@ pub struct AuthService {
 }
 
 impl AuthService {
-    /// Bind the loopback callback listener and create the `ATrium` OAuth client.
+    /// Bind the loopback callback listener, create the `ATrium` OAuth client, and
+    /// restore any session saved in the OS keychain.
     #[allow(clippy::default_trait_access)] // resolver config types are private to atrium-oauth
-    pub fn initialize(app: AppHandle) -> Result<Self, AppError> {
+    pub async fn initialize(app: AppHandle) -> Result<Self, AppError> {
         let (_, redirect_uri) = spawn_loopback_listener(app)?;
 
         let http_client = Arc::new(HttpClient::default());
@@ -105,16 +106,52 @@ impl AuthService {
                 protected_resource_metadata: Default::default(),
             },
             state_store: MemoryStateStore::default(),
-            session_store: MemorySessionStore::default(),
+            session_store: KeychainSessionStore::new(),
         })
         .map_err(|error| AppError::Init(error.to_string()))?;
 
-        Ok(Self {
+        let service = Self {
             client,
             redirect_uri,
             agent: Mutex::new(None),
             account: Mutex::new(None),
-        })
+        };
+        service.restore().await;
+        Ok(service)
+    }
+
+    /// Restore the saved OAuth session and account profile if one exists.
+    async fn restore(&self) {
+        let stored = match KeychainSessionStore::load_latest().await {
+            Ok(stored) => stored,
+            Err(error) => {
+                eprintln!("failed to read session from keychain: {error}");
+                return;
+            }
+        };
+        let Some((did, _)) = stored else {
+            return;
+        };
+        let did = match Did::new(did) {
+            Ok(did) => did,
+            Err(error) => {
+                eprintln!("invalid stored DID: {error}");
+                return;
+            }
+        };
+        let session = match self.client.restore(&did).await {
+            Ok(session) => session,
+            Err(error) => {
+                eprintln!("failed to restore OAuth session: {error}");
+                return;
+            }
+        };
+        let agent = Arc::new(Agent::new(session));
+        *self.agent.lock().await = Some(Arc::clone(&agent));
+        match fetch_profile(&agent).await {
+            Ok(account) => *self.account.lock().await = Some(account),
+            Err(error) => eprintln!("failed to restore account profile: {error}"),
+        }
     }
 
     /// Start an authorization flow and return the URL to open in the browser.
@@ -198,7 +235,7 @@ impl AuthService {
             .ok_or(AppError::NotAuthenticated)
     }
 
-    /// Revoke the active session and clear the in-memory agent.
+    /// Revoke the active session and clear both in-memory and keychain state.
     pub async fn sign_out(&self) -> Result<(), AppError> {
         let account = self.account.lock().await.take();
         *self.agent.lock().await = None;
@@ -207,10 +244,12 @@ impl AuthService {
             return Ok(());
         };
         let did = Did::new(account.did).map_err(|error| AppError::Revoke(error.to_string()))?;
-        self.client
-            .revoke(&did)
-            .await
-            .map_err(|error| AppError::Revoke(error.to_string()))
+        let revoke_result = self.client.revoke(&did).await;
+        // Always clear local credentials, even if the server-side revoke fails.
+        if let Err(error) = KeychainSessionStore::new().clear_stored().await {
+            eprintln!("failed to clear session from keychain: {error}");
+        }
+        revoke_result.map_err(|error| AppError::Revoke(error.to_string()))
     }
 }
 

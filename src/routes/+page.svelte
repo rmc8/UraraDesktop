@@ -30,6 +30,7 @@
   const feedState = $derived.by((): FeedState => {
     if (preview) return "preview";
     if (
+      auth.status === "restoring" ||
       auth.status === "starting" ||
       auth.status === "waiting" ||
       auth.status === "exchanging"
@@ -54,6 +55,7 @@
         void loadTimeline();
       });
     } else if (
+      status !== "restoring" &&
       status !== "starting" &&
       status !== "waiting" &&
       status !== "exchanging"

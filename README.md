@@ -4,7 +4,7 @@ A desktop client for Bluesky / AT Protocol built with Tauri 2, SvelteKit, and an
 
 ## Status
 
-Early development (`0.1.0`). The app shell, design tokens, and the ATrium-backed OAuth + DPoP sign-in flow are implemented. Timeline and other domain APIs are still demo data.
+Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, and the live home timeline with cursor pagination are implemented. Other domain APIs still use demo data.
 
 ## Stack
 
@@ -41,22 +41,24 @@ The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
 - `atrium-identity` resolves handles/DIDs (PLC + DNS/well-known, including DoH TXT via `doh-handle-resolver`).
 - A loopback listener is bound on `127.0.0.1:<random port>/callback` exactly once per app run.
 - The client uses the AT Protocol localhost development metadata (`client_id` derived from `http://localhost`) with scopes `atproto transition:generic transition:chat.bsky`.
-- `OAuthClient::authorize` performs PAR + PKCE + DPoP; `OAuthClient::callback` exchanges the code and stores the session in `MemorySessionStore`. `OAuthSession` refreshes access tokens automatically on API calls.
-- Tauri commands exposed to the frontend: `oauth_start`, `oauth_complete`, `oauth_refresh_profile`, `oauth_current_account`, `oauth_logout`.
+- `OAuthClient::authorize` performs PAR + PKCE + DPoP; `OAuthClient::callback` exchanges the code and stores the session via `KeychainSessionStore`. `OAuthSession` refreshes access tokens automatically on API calls.
+- Tauri commands exposed to the frontend: `oauth_start`, `oauth_complete`, `oauth_refresh_profile`, `oauth_current_account`, `oauth_logout`, `get_timeline`.
 
-> **Storage note:** sessions and DPoP keys currently live in memory only. Persisting them to the OS keychain (macOS Keychain / Windows Credential Manager / Linux Secret Service) is the next step.
+> **Storage note:** sessions and DPoP keys are stored as a single encrypted entry in the OS keychain (macOS Keychain / Windows Credential Manager / Linux Secret Service) under service `com.rmc8.desktop.urara`. `src-tauri/src/session_store.rs` wraps `keyring` and is restored on launch by `oauth_current_account`; sign-out always clears the local entry even if server-side revocation fails.
 
 ## Project layout
 
 ```
 src/                     SvelteKit frontend
   app.css                Tailwind v4 + shadcn-svelte + Urara design tokens (`--u-*`)
-  lib/components/        App shell components (Sidebar, RightRail, LoginPanel, PostCard, Icon)
+  lib/components/        App shell components (Sidebar, RightRail, LoginPanel, PostCard, DeckView, Composer)
   lib/components/ui/     shadcn-svelte primitives (button, input, badge, avatar, separator, tooltip, scroll-area)
   lib/auth.svelte.ts     Thin frontend auth state calling Rust commands
 src-tauri/               Tauri + Rust backend
   src/lib.rs             Tauri commands and app setup
   src/auth.rs            ATrium OAuth service and loopback callback server
+  src/session_store.rs   OS keychain-backed session store (`keyring`)
+  src/timeline.rs        Home timeline fetch and DTO mapping
   src/error.rs           Typed command errors
   capabilities/          Tauri permissions (default window + opener/event)
   tauri.conf.json        Window/bundle metadata (`com.rmc8.desktop.urara`)
@@ -64,12 +66,13 @@ src-tauri/               Tauri + Rust backend
 
 ## Roadmap
 
-- [ ] Externalize all UI strings into 7-language message catalogs (en/ja/de/es/fr/ko/pt) and stop adding hardcoded text
-- [ ] Return structured error codes from Rust commands and localize them in the frontend
-- [ ] Localize the loopback OAuth callback page (e.g. via `Accept-Language`)
-- [ ] Persist OAuth sessions/DPoP keys in the OS keychain; restore accounts on launch
-- [ ] Rust commands for timeline, notifications, chat, search, bookmarks, and posting (ATrium / `atrium-api`)
-- [ ] Replace demo data in the UI with live backend data
+- [x] Externalize all UI strings into 7-language message catalogs (en/ja/de/es/fr/ko/pt) and stop adding hardcoded text
+- [x] Return structured error codes from Rust commands and localize them in the frontend
+- [x] Localize the loopback OAuth callback page (e.g. via `Accept-Language`)
+- [x] Persist OAuth sessions/DPoP keys in the OS keychain; restore accounts on launch
+- [x] Rust read layer for the home timeline (ATrium / `atrium-api`) with pagination
+- [ ] Rust commands for notifications, chat, search, bookmarks, and posting
+- [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Composer with RichText facets and image/ALT upload
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)
 - [ ] Tablet-responsive layouts (Tauri mobile targets later)

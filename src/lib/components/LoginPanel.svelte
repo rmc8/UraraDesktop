@@ -15,7 +15,6 @@
   import { Separator } from "$lib/components/ui/separator";
   import {
     auth,
-    initAuthListener,
     isTauriRuntime,
     signIn,
     signOut,
@@ -28,7 +27,6 @@
 
   onMount(() => {
     tauri = isTauriRuntime();
-    void initAuthListener();
   });
 
   const inProgress = $derived(
