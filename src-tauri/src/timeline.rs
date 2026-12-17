@@ -46,6 +46,7 @@ pub enum TimelineFeed {
     Discover,
     Bookmarks,
     Likes,
+    Media,
     Feed { uri: String },
     Author { actor: String },
     List { uri: String },
@@ -301,7 +302,14 @@ pub async fn fetch_timeline(
             validate_feed_uri(&uri)?;
             fetch_generator_page(agent, &uri, cursor).await
         }
-        TimelineFeed::Author { actor } => fetch_author_feed(agent, &actor, cursor).await,
+        TimelineFeed::Author { actor } => fetch_author_feed(agent, &actor, cursor, None).await,
+        TimelineFeed::Media => {
+            let did = agent
+                .did()
+                .await
+                .ok_or_else(|| AppError::Timeline("no active session".into()))?;
+            fetch_author_feed(agent, did.as_ref(), cursor, Some("posts_with_media")).await
+        }
         TimelineFeed::Likes => {
             let did = agent
                 .did()

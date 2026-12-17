@@ -5,6 +5,7 @@
   import Globe from "@lucide/svelte/icons/globe";
   import Heart from "@lucide/svelte/icons/heart";
   import House from "@lucide/svelte/icons/house";
+  import Image from "@lucide/svelte/icons/image";
   import Layers from "@lucide/svelte/icons/layers";
   import ListIcon from "@lucide/svelte/icons/list";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
@@ -49,11 +50,12 @@
     run: () => void;
   }
 
-  type CatalogCategory = "all" | "decks" | "feeds" | "lists";
+  type CatalogCategory = "all" | "decks" | "people" | "feeds" | "lists";
 
   const categories: { id: CatalogCategory; labelKey: string }[] = [
     { id: "all", labelKey: "deck.categoryAll" },
     { id: "decks", labelKey: "deck.categoryDecks" },
+    { id: "people", labelKey: "deck.categoryPeople" },
     { id: "feeds", labelKey: "deck.categoryFeeds" },
     { id: "lists", labelKey: "deck.categoryLists" },
   ];
@@ -74,12 +76,15 @@
 
   let query = $state("");
   let category = $state<CatalogCategory>("all");
+  let actorInput = $state("");
 
   const normalizedQuery = $derived(query.trim().toLocaleLowerCase());
   const searching = $derived(normalizedQuery.length > 0);
   const showDecks = $derived(category === "all" || category === "decks");
+  const showPeople = $derived(category === "all" || category === "people");
   const showFeeds = $derived(category === "all" || category === "feeds");
   const showLists = $derived(category === "all" || category === "lists");
+  const actor = $derived(actorInput.trim());
 
   function matchesQuery(label: string): boolean {
     if (!normalizedQuery) return true;
@@ -94,6 +99,7 @@
     if (!open || preview) return;
     query = "";
     category = "all";
+    actorInput = "";
     void loadSavedFeeds();
     void loadSavedLists();
   });
@@ -125,6 +131,16 @@
     finish(openProfileColumn(did));
   }
 
+  function addActorProfile() {
+    if (!actor) return;
+    finish(openProfileColumn(actor));
+  }
+
+  function addActorPosts() {
+    if (!actor) return;
+    finish(addColumn("author", actor, actor));
+  }
+
   const basicEntries = $derived.by(() => {
     const entries: CatalogEntry[] = [];
     for (const item of builtInKinds) {
@@ -147,6 +163,15 @@
           label: postsLabel,
           icon: User,
           run: () => addOwnPosts(account.did, postsLabel),
+        });
+      }
+      const mediaLabel = t("deck.myMedia");
+      if (!hasColumnKind("media") && matchesQuery(mediaLabel)) {
+        entries.push({
+          key: "media",
+          label: mediaLabel,
+          icon: Image,
+          run: () => addBuiltIn("media"),
         });
       }
       const profileLabel = t("profile.title");
@@ -180,6 +205,7 @@
 
   const hasNoMatches = $derived(
     searching &&
+      category !== "people" &&
       visibleBasic.length === 0 &&
       visibleFeeds.length === 0 &&
       visibleLists.length === 0,
@@ -241,6 +267,51 @@
               </span>
             </Button>
           {/each}
+        </div>
+      {/if}
+
+      {#if showPeople}
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <span class="px-2.5 text-xs text-ink-faint">
+            {t("deck.categoryPeople")}
+          </span>
+          <div class="flex min-w-0 flex-col gap-1.5 px-2.5">
+            <input
+              type="text"
+              bind:value={actorInput}
+              placeholder={t("deck.actorPlaceholder")}
+              aria-label={t("deck.actorPlaceholder")}
+              onkeydown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addActorProfile();
+                }
+              }}
+              class="h-9 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+            />
+            <div class="flex min-w-0 gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!actor}
+                onclick={addActorProfile}
+                class="h-8 min-w-0 flex-1 rounded-lg px-2 text-xs"
+              >
+                <UserRound data-icon="inline-start" />
+                {t("profile.title")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!actor}
+                onclick={addActorPosts}
+                class="h-8 min-w-0 flex-1 rounded-lg px-2 text-xs"
+              >
+                <User data-icon="inline-start" />
+                {t("deck.posts")}
+              </Button>
+            </div>
+          </div>
         </div>
       {/if}
 

@@ -231,11 +231,12 @@ async fn list_standard_site_articles(
 async fn get_author_feed(
     actor: String,
     cursor: Option<String>,
+    filter: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TimelinePage, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    social::fetch_author_feed(&agent, &actor, cursor).await
+    social::fetch_author_feed(&agent, &actor, cursor, filter.as_deref()).await
 }
 
 #[tauri::command]

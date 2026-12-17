@@ -46,6 +46,8 @@
         return t("nav.bookmarks");
       case "likes":
         return t("deck.likes");
+      case "media":
+        return t("deck.myMedia");
       case "feed": {
         const savedTitle =
           displayColumnTitle(column.title) ||
@@ -55,7 +57,7 @@
         return savedTitle || t("deck.customFeed");
       }
       case "author":
-        return displayColumnTitle(column.title) || t("deck.myPosts");
+        return displayColumnTitle(column.title) || t("deck.posts");
       case "list": {
         const savedTitle =
           displayColumnTitle(column.title) ||

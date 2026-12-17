@@ -282,12 +282,13 @@ pub async fn fetch_author_feed(
     agent: &ViewerAgent,
     actor: &str,
     cursor: Option<String>,
+    filter: Option<&str>,
 ) -> Result<TimelinePage, AppError> {
     let actor = parse_actor(actor).map_err(AppError::Profile)?;
     let params = get_author_feed::ParametersData {
         actor,
         cursor,
-        filter: None,
+        filter: filter.map(str::to_string),
         include_pins: None,
         limit: None,
     };

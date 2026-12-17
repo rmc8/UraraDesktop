@@ -3,6 +3,7 @@
   import Bookmark from "@lucide/svelte/icons/bookmark";
   import Globe from "@lucide/svelte/icons/globe";
   import Heart from "@lucide/svelte/icons/heart";
+  import Image from "@lucide/svelte/icons/image";
   import House from "@lucide/svelte/icons/house";
   import Layers from "@lucide/svelte/icons/layers";
   import ListIcon from "@lucide/svelte/icons/list";
@@ -23,6 +24,8 @@
   <Bookmark />
 {:else if kind === "likes"}
   <Heart />
+{:else if kind === "media"}
+  <Image />
 {:else if kind === "feed"}
   <Layers />
 {:else if kind === "author"}

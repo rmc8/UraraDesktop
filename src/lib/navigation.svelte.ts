@@ -61,7 +61,11 @@ export function openPrimaryView(view: AppView): void {
           column.kind === "following" ||
           column.kind === "discover" ||
           column.kind === "bookmarks" ||
+          column.kind === "likes" ||
+          column.kind === "media" ||
           column.kind === "feed" ||
+          column.kind === "author" ||
+          column.kind === "list" ||
           column.kind === "profile" ||
           column.kind === "thread",
       );

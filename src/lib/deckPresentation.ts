@@ -25,6 +25,8 @@ export function deckColumnTitle(column: DeckColumn): string {
       return t("nav.bookmarks");
     case "likes":
       return t("deck.likes");
+    case "media":
+      return t("deck.myMedia");
     case "feed": {
       const saved = savedFeeds.items.find(
         (feed) => feed.uri === column.target,
@@ -36,7 +38,7 @@ export function deckColumnTitle(column: DeckColumn): string {
       );
     }
     case "author":
-      return displayColumnTitle(column.title) || t("deck.myPosts");
+      return displayColumnTitle(column.title) || t("deck.posts");
     case "list": {
       const saved = savedLists.items.find(
         (list) => list.uri === column.target,

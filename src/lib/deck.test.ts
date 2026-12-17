@@ -123,6 +123,10 @@ describe("deck columns", () => {
     expect(likes).toEqual(expect.any(String));
     expect(addColumn("likes")).toBeNull();
 
+    const media = addColumn("media");
+    expect(media).toEqual(expect.any(String));
+    expect(addColumn("media")).toBeNull();
+
     const author = addColumn("author", "did:plc:alice", "My posts");
     expect(author).toEqual(expect.any(String));
     expect(addColumn("author", "did:plc:alice")).toBeNull();
@@ -138,6 +142,7 @@ describe("deck columns", () => {
     expect(deck.columns).toEqual(
       expect.arrayContaining([
         { id: likes, kind: "likes" },
+        { id: media, kind: "media" },
         { id: author, kind: "author", target: "did:plc:alice", title: "My posts" },
         { id: list, kind: "list", target: listUri, title: "Friends" },
       ]),

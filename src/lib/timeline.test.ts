@@ -98,6 +98,13 @@ describe("timeline loading", () => {
       cursor: null,
     });
 
+    const mediaId = addColumn("media")!;
+    await loadColumnTimeline(mediaId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "media" },
+      cursor: null,
+    });
+
     const authorId = addColumn("author", "did:plc:alice", "My posts")!;
     await loadColumnTimeline(authorId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
