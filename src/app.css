@@ -71,6 +71,19 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+:root {
+  /* Text sizes scale with the theme font-size setting (spacing stays fixed). */
+  --u-font-scale: 1;
+  --text-xs: calc(0.75rem * var(--u-font-scale));
+  --text-sm: calc(0.875rem * var(--u-font-scale));
+  --text-base: calc(1rem * var(--u-font-scale));
+  --text-lg: calc(1.125rem * var(--u-font-scale));
+  --text-xl: calc(1.25rem * var(--u-font-scale));
+  --text-2xl: calc(1.5rem * var(--u-font-scale));
+  --text-3xl: calc(1.875rem * var(--u-font-scale));
+  --text-4xl: calc(2.25rem * var(--u-font-scale));
+}
+
 :root,
 :root[data-theme="light"] {
   color-scheme: light;

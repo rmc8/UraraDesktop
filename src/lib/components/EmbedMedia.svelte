@@ -315,7 +315,7 @@
             </div>
             <div
               class={cn(
-                "mt-1 font-medium leading-snug text-ink",
+                "mt-1 line-clamp-2 break-words font-medium leading-snug text-ink",
                 compact ? "text-sm" : "text-lg",
               )}
             >
@@ -325,10 +325,7 @@
         </div>
         {#if external.description}
           <p
-            class={cn(
-              "mt-3 text-sm leading-relaxed text-ink-muted",
-              compact && "line-clamp-2",
-            )}
+            class="mt-3 line-clamp-2 break-words text-sm leading-relaxed text-ink-muted"
           >
             {external.description}
           </p>

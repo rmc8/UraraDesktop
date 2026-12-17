@@ -1,30 +1,371 @@
 export type ThemeMode = "light" | "dark";
+export type ThemePreference = "system" | ThemeMode;
+export type AccentTarget = ThemeMode;
 
-export const theme = $state<{ mode: ThemeMode }>({ mode: "light" });
+export const ACCENT_IDS = [
+  "urara",
+  "red",
+  "orange",
+  "amber",
+  "lime",
+  "forest",
+  "emerald",
+  "cyan",
+  "sky",
+  "blue",
+  "indigo",
+  "violet",
+  "pink",
+  "slate",
+] as const;
 
-function apply(mode: ThemeMode) {
-  theme.mode = mode;
-  if (typeof document !== "undefined") {
-    document.documentElement.dataset.theme = mode;
+export type AccentId = (typeof ACCENT_IDS)[number];
+
+export interface AccentColors {
+  primary: string;
+  onPrimary: string;
+  container: string;
+  onContainer: string;
+}
+
+export type AccentPalette = Record<AccentTarget, AccentColors>;
+
+export const ACCENT_PALETTES: Record<AccentId, AccentPalette> = {
+  urara: {
+    light: {
+      primary: "#2d7a73",
+      onPrimary: "#f6fbfa",
+      container: "#dcefeb",
+      onContainer: "#225e58",
+    },
+    dark: {
+      primary: "#73d2c8",
+      onPrimary: "#0b1f1d",
+      container: "#19312f",
+      onContainer: "#9fe3da",
+    },
+  },
+  red: {
+    light: {
+      primary: "#a63434",
+      onPrimary: "#ffffff",
+      container: "#f6dada",
+      onContainer: "#3e1010",
+    },
+    dark: {
+      primary: "#e49b9b",
+      onPrimary: "#471313",
+      container: "#6d2323",
+      onContainer: "#f6dada",
+    },
+  },
+  orange: {
+    light: {
+      primary: "#a24b1c",
+      onPrimary: "#ffffff",
+      container: "#f7dfd2",
+      onContainer: "#3b1806",
+    },
+    dark: {
+      primary: "#e7a47e",
+      onPrimary: "#471e08",
+      container: "#6b3215",
+      onContainer: "#f7dfd2",
+    },
+  },
+  amber: {
+    light: {
+      primary: "#965b17",
+      onPrimary: "#ffffff",
+      container: "#f6e3ce",
+      onContainer: "#361e04",
+    },
+    dark: {
+      primary: "#e2b078",
+      onPrimary: "#422506",
+      container: "#653e10",
+      onContainer: "#f6e3ce",
+    },
+  },
+  lime: {
+    light: {
+      primary: "#63701e",
+      onPrimary: "#ffffff",
+      container: "#e7efc5",
+      onContainer: "#262d07",
+    },
+    dark: {
+      primary: "#c3d47e",
+      onPrimary: "#2d3609",
+      container: "#495414",
+      onContainer: "#e7efc5",
+    },
+  },
+  forest: {
+    light: {
+      primary: "#2b6b3f",
+      onPrimary: "#ffffff",
+      container: "#d6ede0",
+      onContainer: "#0e2e19",
+    },
+    dark: {
+      primary: "#88cca0",
+      onPrimary: "#10341c",
+      container: "#205030",
+      onContainer: "#d6ede0",
+    },
+  },
+  emerald: {
+    light: {
+      primary: "#1d6951",
+      onPrimary: "#ffffff",
+      container: "#d3ece2",
+      onContainer: "#0b2d22",
+    },
+    dark: {
+      primary: "#7cc8ae",
+      onPrimary: "#0c3225",
+      container: "#194d3b",
+      onContainer: "#d3ece2",
+    },
+  },
+  cyan: {
+    light: {
+      primary: "#0e687b",
+      onPrimary: "#ffffff",
+      container: "#cdecf3",
+      onContainer: "#062b33",
+    },
+    dark: {
+      primary: "#76cae0",
+      onPrimary: "#07323c",
+      container: "#124c5b",
+      onContainer: "#cdecf3",
+    },
+  },
+  sky: {
+    light: {
+      primary: "#0f6b99",
+      onPrimary: "#ffffff",
+      container: "#d2ecfa",
+      onContainer: "#062c40",
+    },
+    dark: {
+      primary: "#7ec9ee",
+      onPrimary: "#073247",
+      container: "#124d6b",
+      onContainer: "#d2ecfa",
+    },
+  },
+  blue: {
+    light: {
+      primary: "#1b5e8a",
+      onPrimary: "#ffffff",
+      container: "#d8e8f5",
+      onContainer: "#0c2a3e",
+    },
+    dark: {
+      primary: "#8cc0e6",
+      onPrimary: "#0d2e45",
+      container: "#1a4666",
+      onContainer: "#d8e8f5",
+    },
+  },
+  indigo: {
+    light: {
+      primary: "#3f4e9e",
+      onPrimary: "#ffffff",
+      container: "#e0e4f7",
+      onContainer: "#161e4a",
+    },
+    dark: {
+      primary: "#afb9ec",
+      onPrimary: "#1b2459",
+      container: "#2e3a78",
+      onContainer: "#e0e4f7",
+    },
+  },
+  violet: {
+    light: {
+      primary: "#583fa1",
+      onPrimary: "#ffffff",
+      container: "#e4ddf6",
+      onContainer: "#1e1342",
+    },
+    dark: {
+      primary: "#b7a2f2",
+      onPrimary: "#25184f",
+      container: "#402d7a",
+      onContainer: "#e4ddf6",
+    },
+  },
+  pink: {
+    light: {
+      primary: "#9f3567",
+      onPrimary: "#ffffff",
+      container: "#f5dae7",
+      onContainer: "#3a1024",
+    },
+    dark: {
+      primary: "#e3a0bf",
+      onPrimary: "#47132b",
+      container: "#6c2446",
+      onContainer: "#f5dae7",
+    },
+  },
+  slate: {
+    light: {
+      primary: "#3e4752",
+      onPrimary: "#ffffff",
+      container: "#e1e5ea",
+      onContainer: "#1a1f24",
+    },
+    dark: {
+      primary: "#c4cbd4",
+      onPrimary: "#1f242a",
+      container: "#384049",
+      onContainer: "#e1e5ea",
+    },
+  },
+};
+
+export const MIN_FONT_SCALE = 0.85;
+export const MAX_FONT_SCALE = 1.3;
+
+export const theme = $state<{
+  mode: ThemeMode;
+  preference: ThemePreference;
+  lightAccent: AccentId;
+  darkAccent: AccentId;
+  fontScale: number;
+}>({
+  mode: "light",
+  preference: "system",
+  lightAccent: "urara",
+  darkAccent: "urara",
+  fontScale: 1,
+});
+
+const THEME_KEY = "urara-desktop.theme";
+const LIGHT_ACCENT_KEY = "urara-desktop.accent.light";
+const DARK_ACCENT_KEY = "urara-desktop.accent.dark";
+const FONT_SCALE_KEY = "urara-desktop.fontScale";
+
+let mediaQuery: MediaQueryList | null = null;
+
+function isThemePreference(value: string): value is ThemePreference {
+  return value === "system" || value === "light" || value === "dark";
+}
+
+function isAccentId(value: string): value is AccentId {
+  return Object.prototype.hasOwnProperty.call(ACCENT_PALETTES, value);
+}
+
+export function clampFontScale(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, Math.round(value * 100) / 100));
+}
+
+export function accentPalette(id: AccentId, target: AccentTarget): AccentColors {
+  return ACCENT_PALETTES[id][target];
+}
+
+function systemPrefersDark(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+  );
+}
+
+function applyTheme(): void {
+  const dark =
+    theme.preference === "system"
+      ? systemPrefersDark()
+      : theme.preference === "dark";
+  const resolved: ThemeMode = dark ? "dark" : "light";
+  theme.mode = resolved;
+  if (typeof document === "undefined") return;
+
+  const root = document.documentElement;
+  root.dataset.theme = resolved;
+  const colors = accentPalette(
+    resolved === "dark" ? theme.darkAccent : theme.lightAccent,
+    resolved,
+  );
+  const vars: Record<string, string> = {
+    "--u-brand": colors.primary,
+    "--u-brand-ink": colors.onPrimary,
+    "--u-brand-soft": colors.container,
+    "--primary": colors.primary,
+    "--primary-foreground": colors.onPrimary,
+    "--ring": colors.primary,
+    "--sidebar-primary": colors.primary,
+    "--sidebar-primary-foreground": colors.onPrimary,
+    "--sidebar-accent": colors.container,
+    "--sidebar-accent-foreground": colors.onContainer,
+    "--sidebar-ring": colors.primary,
+    "--chart-1": colors.primary,
+    "--u-font-scale": String(theme.fontScale),
+  };
+  for (const [name, value] of Object.entries(vars)) {
+    root.style.setProperty(name, value);
   }
+}
+
+function persist(key: string, value: string): void {
   try {
-    localStorage.setItem("urara-desktop.theme", mode);
+    localStorage.setItem(key, value);
   } catch {
     // storage may be unavailable in private contexts
   }
 }
 
-export function initTheme() {
-  const saved = localStorage.getItem("urara-desktop.theme");
-  const preferred =
-    saved === "light" || saved === "dark"
-      ? saved
-      : window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
-  apply(preferred);
+export function initTheme(): void {
+  try {
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme && isThemePreference(savedTheme)) {
+      theme.preference = savedTheme;
+    }
+    const savedLight = localStorage.getItem(LIGHT_ACCENT_KEY);
+    if (savedLight && isAccentId(savedLight)) theme.lightAccent = savedLight;
+    const savedDark = localStorage.getItem(DARK_ACCENT_KEY);
+    if (savedDark && isAccentId(savedDark)) theme.darkAccent = savedDark;
+    const savedScale = localStorage.getItem(FONT_SCALE_KEY);
+    if (savedScale !== null) {
+      theme.fontScale = clampFontScale(Number(savedScale));
+    }
+  } catch {
+    // ignore unavailable storage
+  }
+  if (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    !mediaQuery
+  ) {
+    mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    mediaQuery.addEventListener("change", () => {
+      if (theme.preference === "system") applyTheme();
+    });
+  }
+  applyTheme();
 }
 
-export function toggleTheme() {
-  apply(theme.mode === "dark" ? "light" : "dark");
+export function setThemePreference(preference: ThemePreference): void {
+  theme.preference = preference;
+  persist(THEME_KEY, preference);
+  applyTheme();
+}
+
+export function setAccentColor(target: AccentTarget, id: AccentId): void {
+  if (target === "light") theme.lightAccent = id;
+  else theme.darkAccent = id;
+  persist(target === "light" ? LIGHT_ACCENT_KEY : DARK_ACCENT_KEY, id);
+  applyTheme();
+}
+
+export function setFontScale(scale: number): void {
+  theme.fontScale = clampFontScale(scale);
+  persist(FONT_SCALE_KEY, String(theme.fontScale));
+  applyTheme();
 }

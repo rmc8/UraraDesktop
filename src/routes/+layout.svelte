@@ -6,6 +6,7 @@
   import { initI18n } from "$lib/i18n.svelte";
   import { initAuthListener } from "$lib/auth.svelte";
   import { initLayout } from "$lib/layout.svelte";
+  import { initSidebar } from "$lib/sidebar.svelte";
   import { initTheme } from "$lib/theme.svelte";
 
   setLucideProps({ size: 16, strokeWidth: 1.5 });
@@ -15,6 +16,7 @@
   onMount(() => {
     initI18n();
     initLayout();
+    initSidebar();
     initDeck();
     initTheme();
     void initAuthListener();

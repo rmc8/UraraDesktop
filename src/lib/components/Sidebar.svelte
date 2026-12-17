@@ -1,6 +1,10 @@
 <script lang="ts">
   import Globe from "@lucide/svelte/icons/globe";
+  import GripVertical from "@lucide/svelte/icons/grip-vertical";
+  import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
+  import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
+  import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
   import Pen from "@lucide/svelte/icons/pen";
   import Plus from "@lucide/svelte/icons/plus";
   import Settings2 from "@lucide/svelte/icons/settings-2";
@@ -8,6 +12,7 @@
   import DeckColumnIcon from "./DeckColumnIcon.svelte";
   import LayoutToggle from "./LayoutToggle.svelte";
   import LoginPanel from "./LoginPanel.svelte";
+  import ThemeSettingsDialog from "./ThemeSettingsDialog.svelte";
   import UraraLogo from "./UraraLogo.svelte";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
@@ -23,6 +28,10 @@
     openDeckManage,
     type DeckColumn,
   } from "$lib/deck.svelte";
+  import {
+    sidebarColumnDrag,
+    startSidebarColumnDrag,
+  } from "$lib/deckDrag.svelte";
   import { deckColumnTitle } from "$lib/deckPresentation";
   import { layout, setLayout } from "$lib/layout.svelte";
   import {
@@ -31,8 +40,9 @@
     selectView,
   } from "$lib/navigation.svelte";
   import { notificationUnread } from "$lib/notifications.svelte";
+  import { sidebar, toggleSidebar } from "$lib/sidebar.svelte";
   import { singleView } from "$lib/singleView.svelte";
-  import { theme, toggleTheme } from "$lib/theme.svelte";
+  import { theme } from "$lib/theme.svelte";
   import {
     i18n,
     localeNames,
@@ -86,6 +96,7 @@
   }
 
   let accountOpen = $state(false);
+  let themeOpen = $state(false);
   let { onCompose }: { onCompose?: () => void } = $props();
 
   // Close the account dialog after a successful sign-in or account switch so
@@ -108,28 +119,74 @@
     auth.account ? `@${auth.account.handle}` : t("sidebar.notConnected"),
   );
   const accountInitial = $derived(accountName.slice(0, 1).toUpperCase() || "U");
+  const collapsed = $derived(sidebar.collapsed);
 </script>
 
+{#snippet appearanceIcon()}
+  {#if theme.preference === "system"}
+    <Monitor />
+  {:else if theme.mode === "dark"}
+    <Moon />
+  {:else}
+    <Sun />
+  {/if}
+{/snippet}
+
 <aside
-  class="flex h-full w-60 shrink-0 flex-col border-r border-line bg-panel px-4 pb-4 pt-5"
+  class={cn(
+    "flex h-full shrink-0 flex-col border-r border-line bg-panel pb-4 pt-5",
+    collapsed ? "w-16 px-2" : "w-60 px-4",
+  )}
 >
-  <div class="flex items-center gap-3 px-1">
+  <div
+    class={cn(
+      "flex items-center",
+      collapsed ? "flex-col gap-2" : "gap-3 px-1",
+    )}
+  >
     <UraraLogo class="size-9 shrink-0 text-brand" />
-    <div class="text-lg font-semibold">Urara</div>
+    {#if !collapsed}
+      <div class="min-w-0 flex-1 truncate text-lg font-semibold">Urara</div>
+    {/if}
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
+      title={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
+      onclick={toggleSidebar}
+      class="size-7 shrink-0 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+    >
+      {#if collapsed}
+        <PanelLeftOpen />
+      {:else}
+        <PanelLeftClose />
+      {/if}
+    </Button>
   </div>
 
   <Button
     onclick={() => onCompose?.()}
-    class="mt-5 h-10 w-full gap-2 rounded-lg px-4 text-sm font-medium"
+    aria-label={t("sidebar.compose")}
+    title={collapsed ? t("sidebar.compose") : undefined}
+    class={cn(
+      "mt-5 h-10 w-full rounded-lg text-sm font-medium",
+      collapsed ? "justify-center px-0" : "gap-2 px-4",
+    )}
   >
-    <Pen data-icon="inline-start" />
-    {t("sidebar.compose")}
+    {#if collapsed}
+      <Pen />
+    {:else}
+      <Pen data-icon="inline-start" />
+      {t("sidebar.compose")}
+    {/if}
   </Button>
 
-  <nav class="mt-5 flex flex-1 flex-col gap-1 overflow-y-auto">
-    <div class="flex h-8 items-center justify-between pl-3 pr-1">
-      <span class="text-xs text-ink-faint">{t("deck.columnsTitle")}</span>
-      <div class="flex items-center gap-0.5">
+  <nav
+    data-sidebar-nav
+    class="mt-5 flex flex-1 flex-col gap-1 overflow-y-auto"
+  >
+    {#if collapsed}
+      <div class="flex flex-col items-center gap-1 pb-1">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -151,40 +208,107 @@
           <Settings2 />
         </Button>
       </div>
-    </div>
+    {:else}
+      <div class="flex h-8 items-center justify-between pl-3 pr-1">
+        <span class="text-xs text-ink-faint">{t("deck.columnsTitle")}</span>
+        <div class="flex items-center gap-0.5">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("deck.addColumn")}
+            title={t("deck.addColumn")}
+            onclick={openDeckAddDialog}
+            class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          >
+            <Plus />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("deck.manageTitle")}
+            title={t("deck.manageTitle")}
+            onclick={openDeckManage}
+            class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          >
+            <Settings2 />
+          </Button>
+        </div>
+      </div>
+    {/if}
 
-    {#each deck.columns as column (column.id)}
-      {@const active = isColumnActive(column)}
-      <Button
-        variant="ghost"
-        aria-current={active ? "true" : undefined}
-        onclick={() => openSidebarColumn(column)}
-        class={cn(
-          "h-9 w-full justify-start gap-2.5 rounded-lg border border-transparent px-3 text-left text-sm font-normal transition-colors",
-          active
-            ? "border-line bg-panel-2 font-medium text-ink hover:bg-panel-2 hover:text-ink"
-            : "text-ink-muted hover:bg-panel-2 hover:text-ink",
-        )}
-      >
-        <span class="grid size-4 shrink-0 place-items-center">
-          <DeckColumnIcon kind={column.kind} />
-        </span>
-        <span class="min-w-0 flex-1 truncate">
-          {deckColumnTitle(column)}
-        </span>
-        {#if column.kind === "notifications" && notificationUnread.count > 0}
-          <span class="font-mono text-xs tabular-nums text-ink-muted">
-            {notificationUnread.count > 99 ? "99+" : notificationUnread.count}
-          </span>
-        {:else if column.kind === "messages" && chatUnread.accepted + chatUnread.requests > 0}
-          <span class="font-mono text-xs tabular-nums text-ink-muted">
-            {chatUnread.accepted + chatUnread.requests > 99
-              ? "99+"
-              : chatUnread.accepted + chatUnread.requests}
-          </span>
-        {/if}
-      </Button>
-    {/each}
+    <div data-deck-list class="relative flex flex-col gap-1">
+      {#each deck.columns as column (column.id)}
+        {@const active = isColumnActive(column)}
+        <div
+          data-sidebar-column-id={column.id}
+          class={cn(
+            "group flex items-center rounded-lg border transition-colors",
+            active
+              ? "border-line bg-panel-2"
+              : "border-transparent hover:bg-panel-2",
+            collapsed && "justify-center",
+          )}
+        >
+          {#if !collapsed}
+            <button
+              type="button"
+              aria-label={t("deck.dragColumn")}
+              title={t("deck.dragColumn")}
+              onpointerdown={(event) =>
+                startSidebarColumnDrag(event, column.id)}
+              class="ml-1 grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded text-ink-faint opacity-0 transition-[opacity,color] hover:text-ink group-hover:opacity-100 active:cursor-grabbing"
+            >
+              <GripVertical />
+            </button>
+          {/if}
+          <button
+            type="button"
+            aria-current={active ? "true" : undefined}
+            onclick={() => openSidebarColumn(column)}
+            title={collapsed ? deckColumnTitle(column) : undefined}
+            class={cn(
+              "flex h-9 min-w-0 items-center rounded-lg text-sm transition-colors",
+              collapsed
+                ? "w-full flex-1 justify-center px-0"
+                : "flex-1 gap-2.5 px-3 text-left",
+              active
+                ? "font-medium text-ink"
+                : "font-normal text-ink-muted hover:text-ink",
+            )}
+          >
+            <span class="grid size-4 shrink-0 place-items-center">
+              <DeckColumnIcon kind={column.kind} />
+            </span>
+            {#if !collapsed}
+              <span class="min-w-0 flex-1 truncate">
+                {deckColumnTitle(column)}
+              </span>
+              {#if column.kind === "notifications" && notificationUnread.count > 0}
+                <span class="font-mono text-xs tabular-nums text-ink-muted">
+                  {notificationUnread.count > 99
+                    ? "99+"
+                    : notificationUnread.count}
+                </span>
+              {:else if column.kind === "messages" && chatUnread.accepted + chatUnread.requests > 0}
+                <span class="font-mono text-xs tabular-nums text-ink-muted">
+                  {chatUnread.accepted + chatUnread.requests > 99
+                    ? "99+"
+                    : chatUnread.accepted + chatUnread.requests}
+                </span>
+              {/if}
+            {/if}
+          </button>
+        </div>
+      {/each}
+
+      {#if sidebarColumnDrag.dropY !== null}
+        <div
+          class="pointer-events-none absolute left-2 right-2 z-10 h-0.5 -translate-y-1/2 rounded-full bg-brand"
+          style={`top:${sidebarColumnDrag.dropY}px`}
+          aria-hidden="true"
+        ></div>
+      {/if}
+    </div>
   </nav>
 
   <Separator class="mt-4 bg-line" />
@@ -196,8 +320,12 @@
           <button
             {...props}
             type="button"
-            aria-label={t("login.title")}
-            class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-panel-2 px-3 py-2 text-left transition-colors hover:border-line-strong hover:bg-panel"
+            aria-label={accountName}
+            title={collapsed ? accountName : undefined}
+            class={cn(
+              "flex w-full cursor-pointer items-center rounded-xl border border-line bg-panel-2 text-left transition-colors hover:border-line-strong hover:bg-panel",
+              collapsed ? "justify-center px-0 py-2" : "gap-2.5 px-3 py-2",
+            )}
           >
             <Avatar class="size-8">
               {#if auth.account?.avatar}
@@ -207,10 +335,12 @@
                 {accountInitial}
               </AvatarFallback>
             </Avatar>
-            <div class="min-w-0 flex-1 leading-tight">
-              <div class="truncate text-sm font-medium">{accountName}</div>
-              <div class="truncate text-xs text-ink-faint">{accountSub}</div>
-            </div>
+            {#if !collapsed}
+              <div class="min-w-0 flex-1 leading-tight">
+                <div class="truncate text-sm font-medium">{accountName}</div>
+                <div class="truncate text-xs text-ink-faint">{accountSub}</div>
+              </div>
+            {/if}
           </button>
         {/snippet}
       </Dialog.Trigger>
@@ -222,43 +352,56 @@
       </Dialog.Content>
     </Dialog.Root>
 
-    <div class="my-1">
-      <LayoutToggle />
+    <div class={cn("my-1", collapsed && "flex justify-center")}>
+      <LayoutToggle compact={collapsed} />
     </div>
 
     <Button
       variant="ghost"
-      onclick={toggleTheme}
-      class="h-9 w-full justify-between rounded-lg px-3 text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink"
+      aria-label={t("sidebar.appearance")}
+      title={collapsed ? t("sidebar.appearance") : undefined}
+      onclick={() => (themeOpen = true)}
+      class={cn(
+        "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
+        collapsed ? "w-full justify-center px-0" : "w-full justify-between px-3",
+      )}
     >
-      <span class="flex items-center gap-2.5">
-        {#if theme.mode === "dark"}
-          <Moon data-icon="inline-start" />
-        {:else}
-          <Sun data-icon="inline-start" />
-        {/if}
-        {t("sidebar.appearance")}
-      </span>
-      <span class="text-xs text-ink-faint">
-        {theme.mode === "dark" ? t("theme.dark") : t("theme.light")}
-      </span>
+      {#if collapsed}
+        {@render appearanceIcon()}
+      {:else}
+        <span class="flex items-center gap-2.5">
+          {@render appearanceIcon()}
+          {t("sidebar.appearance")}
+        </span>
+        <span class="text-xs text-ink-faint">
+          {theme.preference === "system"
+            ? t("theme.system")
+            : theme.preference === "dark"
+              ? t("theme.dark")
+              : t("theme.light")}
+        </span>
+      {/if}
     </Button>
 
-    <div
-      class="flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm text-ink-muted"
-    >
-      <Globe />
-      <span class="flex-1">{t("sidebar.language")}</span>
-      <select
-        value={i18n.locale}
-        onchange={(event) => setLocale(event.currentTarget.value as Locale)}
-        aria-label={t("sidebar.language")}
-        class="cursor-pointer rounded-md bg-transparent text-xs text-ink-faint outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+    {#if !collapsed}
+      <div
+        class="flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm text-ink-muted"
       >
-        {#each SUPPORTED_LOCALES as locale}
-          <option value={locale}>{localeNames[locale]}</option>
-        {/each}
-      </select>
-    </div>
+        <Globe />
+        <span class="flex-1">{t("sidebar.language")}</span>
+        <select
+          value={i18n.locale}
+          onchange={(event) => setLocale(event.currentTarget.value as Locale)}
+          aria-label={t("sidebar.language")}
+          class="cursor-pointer rounded-md bg-transparent text-xs text-ink-faint outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+        >
+          {#each SUPPORTED_LOCALES as locale}
+            <option value={locale}>{localeNames[locale]}</option>
+          {/each}
+        </select>
+      </div>
+    {/if}
   </div>
 </aside>
+
+<ThemeSettingsDialog bind:open={themeOpen} />
