@@ -2,7 +2,8 @@
   import type { LucideIcon } from "@lucide/svelte";
   import Columns3 from "@lucide/svelte/icons/columns-3";
   import List from "@lucide/svelte/icons/list";
-  import { layout, setLayout, type LayoutMode } from "$lib/layout.svelte";
+  import { layout, type LayoutMode } from "$lib/layout.svelte";
+  import { switchLayout } from "$lib/navigation.svelte";
   import { t } from "$lib/i18n.svelte";
   import { cn } from "$lib/utils";
 
@@ -24,7 +25,7 @@
       {@const ModeIcon = mode.icon}
       <button
         type="button"
-        onclick={() => setLayout(mode.id)}
+        onclick={() => switchLayout(mode.id)}
         aria-pressed={layout.mode === mode.id}
         aria-label={t(mode.labelKey)}
         title={t(mode.labelKey)}
@@ -51,7 +52,7 @@
         {@const ModeIcon = mode.icon}
         <button
           type="button"
-          onclick={() => setLayout(mode.id)}
+          onclick={() => switchLayout(mode.id)}
           aria-pressed={layout.mode === mode.id}
           class={cn(
             "flex h-8 flex-1 items-center justify-center gap-1.5 rounded px-2 text-xs transition-colors",

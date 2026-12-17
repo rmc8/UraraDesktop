@@ -7,7 +7,7 @@ import {
   openProfileColumn,
   openThreadColumn,
 } from "$lib/deck.svelte";
-import { layout } from "$lib/layout.svelte";
+import { layout, setLayout, type LayoutMode } from "$lib/layout.svelte";
 
 export type AppView =
   | { kind: "home" }
@@ -110,6 +110,31 @@ export function activePrimaryNav(): PrimaryNavId | null {
     return nav.view.kind;
   }
   return null;
+}
+
+/** Switch layouts, carrying single-layout pages into deck columns. */
+export function switchLayout(mode: LayoutMode): void {
+  if (layout.mode === mode) return;
+  const previous = nav.view;
+  setLayout(mode);
+  if (mode !== "deck") return;
+  if (
+    previous.kind === "notifications" ||
+    previous.kind === "messages" ||
+    previous.kind === "search"
+  ) {
+    openDeckColumn(previous.kind);
+    return;
+  }
+  if (previous.kind === "profile") {
+    selectView({ kind: "home" });
+    openProfileColumn(previous.actor);
+    return;
+  }
+  if (previous.kind === "thread") {
+    selectView({ kind: "home" });
+    openThreadColumn(previous.uri);
+  }
 }
 
 export function openSearchView(): string | null {

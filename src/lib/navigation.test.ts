@@ -13,6 +13,7 @@ import {
   openSearchView,
   openThreadView,
   selectView,
+  switchLayout,
 } from "$lib/navigation.svelte";
 
 describe("navigation", () => {
@@ -148,6 +149,25 @@ describe("navigation", () => {
     const feed = deck.columns.find((item) => item.kind === "following");
     deckUi.activeColumnId = feed?.id ?? null;
     expect(activePrimaryNav()).toBe("home");
+  });
+
+  it("carries single-layout views into deck columns when switching to deck", () => {
+    selectView({ kind: "notifications" });
+    switchLayout("deck");
+    expect(nav.view).toEqual({ kind: "home" });
+    expect(deck.columns.map((column) => column.kind)).toContain(
+      "notifications",
+    );
+    expect(activePrimaryNav()).toBe("notifications");
+
+    switchLayout("single");
+    selectView({ kind: "profile", actor: "did:plc:alice" });
+    switchLayout("deck");
+    expect(nav.view).toEqual({ kind: "home" });
+    expect(deck.columns.at(-1)).toMatchObject({
+      kind: "profile",
+      target: "did:plc:alice",
+    });
   });
 
   it("clears history for top-level navigation", () => {
