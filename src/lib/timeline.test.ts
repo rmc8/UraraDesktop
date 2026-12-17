@@ -8,9 +8,11 @@ import { addColumn, initDeck } from "$lib/deck.svelte";
 import {
   clearTimeline,
   applyPendingColumn,
+  insertOptimisticPost,
   loadColumnTimeline,
   loadTimeline,
   refreshColumnTimeline,
+  refreshTimeline,
   timelineFor,
   timelineForColumn,
 } from "$lib/timeline.svelte";
@@ -110,6 +112,41 @@ describe("timeline loading", () => {
       "dup",
       "other",
     ]);
+  });
+
+  it("shows a published post immediately and replaces it with the server copy", async () => {
+    invokeMock
+      .mockResolvedValueOnce(wirePage("old"))
+      .mockResolvedValueOnce(wirePage("mine"));
+    await loadTimeline("following");
+
+    const optimistic = {
+      id: "at://did:plc:alice/app.bsky.feed.post/mine",
+      cid: "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+      author: {
+        did: "did:plc:alice",
+        name: "Alice",
+        handle: "alice.test",
+        initial: "A",
+        tone: "teal" as const,
+      },
+      createdAt: "2026-01-02T00:00:00.000Z",
+      text: "mine",
+      stats: { replies: 0, reposts: 0, likes: 0 },
+      optimistic: true,
+    };
+    insertOptimisticPost(optimistic);
+    expect(timelineFor("following").posts.map((post) => post.text)).toEqual([
+      "mine",
+      "old",
+    ]);
+
+    await refreshTimeline("following");
+    const state = timelineFor("following");
+    expect(state.posts.map((post) => post.text)).toEqual(["mine", "old"]);
+    expect(state.posts[0].optimistic).toBeUndefined();
+    expect(state.posts[0].stats.likes).toBe(1);
+    expect(state.pending).toEqual([]);
   });
 
   it("creates the slot lazily when loading a deck column", async () => {

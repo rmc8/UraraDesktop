@@ -2,10 +2,21 @@ import { invoke } from "@tauri-apps/api/core";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import { nav } from "$lib/navigation.svelte";
-import type { TimelinePost } from "$lib/post";
+import {
+  initialFor,
+  toneFor,
+  type ImagesEmbed,
+  type PostAuthor,
+  type PostEmbed,
+  type QuotedPost,
+  type TimelinePost,
+} from "$lib/post";
 import { loadProfile } from "$lib/profile.svelte";
 import { loadThread, threadState } from "$lib/thread.svelte";
-import { refreshAllTimelines } from "$lib/timeline.svelte";
+import {
+  insertOptimisticPost,
+  refreshAllTimelines,
+} from "$lib/timeline.svelte";
 
 export type ComposeMode = "new" | "reply" | "quote";
 
@@ -75,6 +86,62 @@ function postRef(post: { id: string; cid?: string }): PostRef {
   return { uri: post.id, cid: post.cid };
 }
 
+function optimisticAuthor(): PostAuthor {
+  const account = auth.account;
+  const name = account?.displayName?.trim() || account?.handle || "You";
+  return {
+    did: account?.did,
+    name,
+    handle: account?.handle ?? "",
+    avatar: account?.avatar ?? null,
+    initial: initialFor(name),
+    tone: toneFor(account?.did ?? name),
+  };
+}
+
+function quotedFromPost(post: TimelinePost): QuotedPost {
+  const embed = post.embed;
+  const media =
+    embed &&
+    (embed.kind === "external" ||
+      embed.kind === "images" ||
+      embed.kind === "video")
+      ? embed
+      : null;
+  return {
+    uri: post.id,
+    author: post.author,
+    text: post.text,
+    facets: post.facets ?? null,
+    createdAt: post.createdAt,
+    media,
+  };
+}
+
+function buildOptimisticEmbed(
+  images: ComposeImage[],
+  quoteTarget: TimelinePost | null,
+): PostEmbed | null {
+  const imageEmbed: ImagesEmbed | null =
+    images.length > 0
+      ? {
+          kind: "images",
+          images: images.map((image) => ({
+            url: `data:${image.mimeType};base64,${image.data}`,
+            alt: image.alt,
+            width: image.width ?? null,
+            height: image.height ?? null,
+          })),
+        }
+      : null;
+  const quoted = quoteTarget ? quotedFromPost(quoteTarget) : null;
+  if (quoted && imageEmbed) {
+    return { kind: "recordWithMedia", record: quoted, media: imageEmbed };
+  }
+  if (quoted) return { kind: "record", record: quoted };
+  return imageEmbed;
+}
+
 async function resolveReply(
   post: TimelinePost,
 ): Promise<{ root: PostRef; parent: PostRef }> {
@@ -135,6 +202,22 @@ export async function publishPost(
     if (auth.status !== "ready" || auth.selection !== selection) {
       return created;
     }
+    insertOptimisticPost({
+      id: created.uri,
+      cid: created.cid,
+      author: optimisticAuthor(),
+      createdAt: new Date().toISOString(),
+      text: trimmed,
+      via: "Urara Desktop",
+      facets: null,
+      embed: buildOptimisticEmbed(
+        images,
+        mode === "quote" ? target : null,
+      ),
+      stats: { replies: 0, reposts: 0, likes: 0 },
+      isReply: Boolean(replyRoot && replyParent) || undefined,
+      optimistic: true,
+    });
     refreshAllTimelines();
     if (nav.view.kind === "thread" && threadState.uri) {
       void loadThread(threadState.uri, true);

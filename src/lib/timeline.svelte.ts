@@ -311,12 +311,25 @@ function queueUnseen(state: FeedState, wirePosts: WirePost[]): void {
     ...state.posts.map((post) => post.id),
     ...state.pending.map((post) => post.id),
   ]);
+  const optimisticIds = new Set(
+    state.posts.filter((post) => post.optimistic).map((post) => post.id),
+  );
+  const replacements = new Map<string, TimelinePost>();
   const fresh: TimelinePost[] = [];
   for (const post of wirePosts) {
     const mapped = mapPost(post);
+    if (optimisticIds.has(mapped.id)) {
+      if (!replacements.has(mapped.id)) replacements.set(mapped.id, mapped);
+      continue;
+    }
     if (seen.has(mapped.id)) continue;
     seen.add(mapped.id);
     fresh.push(mapped);
+  }
+  if (replacements.size > 0) {
+    state.posts = state.posts.map(
+      (post) => replacements.get(post.id) ?? post,
+    );
   }
   if (fresh.length > 0) {
     state.pending = [...fresh, ...state.pending];
@@ -472,6 +485,46 @@ export async function stopTimelineStream(): Promise<void> {
     await invoke("stop_following_stream");
   } catch (error) {
     console.error("Failed to stop timeline stream", error);
+  }
+}
+
+function feedIncludesOwnPost(feed: TimelineFeed, post: TimelinePost): boolean {
+  const did = post.author.did;
+  const handle = post.author.handle.toLowerCase();
+  const isOwn = (actor?: string) =>
+    Boolean(did && actor === did) || actor?.toLowerCase() === handle;
+  switch (feed.kind) {
+    case "following":
+      return true;
+    case "author":
+      return isOwn(feed.actor);
+    case "replies":
+      return Boolean(post.isReply) && isOwn(feed.actor);
+    case "media":
+      return (
+        (post.embed?.kind === "images" || post.embed?.kind === "video") &&
+        isOwn(feed.actor)
+      );
+    default:
+      return false;
+  }
+}
+
+/**
+ * Prepend a freshly published post into compatible loaded timelines so it
+ * appears immediately, before the background refresh returns.
+ */
+export function insertOptimisticPost(post: TimelinePost): void {
+  for (const slot of Object.values(slots)) {
+    if (slot.state.status !== "ready") continue;
+    if (!feedIncludesOwnPost(slot.feed, post)) continue;
+    if (
+      slot.state.posts.some((item) => item.id === post.id) ||
+      slot.state.pending.some((item) => item.id === post.id)
+    ) {
+      continue;
+    }
+    slot.state.posts = [post, ...slot.state.posts];
   }
 }
 

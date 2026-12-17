@@ -114,6 +114,8 @@ export interface TimelinePost {
   isRepost?: boolean;
   likeUri?: string | null;
   repostUri?: string | null;
+  /** Locally inserted post waiting to be replaced by the server copy. */
+  optimistic?: boolean;
 }
 
 const tones: AuthorTone[] = ["teal", "amber", "rose", "ink"];
