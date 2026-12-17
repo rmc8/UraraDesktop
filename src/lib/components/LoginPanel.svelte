@@ -1,9 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import Icon from "./Icon.svelte";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import Globe from "@lucide/svelte/icons/globe";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
+  import {
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+  } from "$lib/components/ui/card";
   import { Input } from "$lib/components/ui/input";
   import { Separator } from "$lib/components/ui/separator";
   import {
@@ -14,6 +21,7 @@
     signOut,
     verifyProfile,
   } from "$lib/auth.svelte";
+  import { t } from "$lib/i18n.svelte";
 
   let handle = $state("");
   let tauri = $state(true);
@@ -44,47 +52,39 @@
   }
 </script>
 
-<section
-  class="panel-shadow overflow-hidden rounded-3xl border border-line bg-panel-2"
->
-  <div class="flex items-center gap-2.5 border-b border-line px-4 py-3">
-    <span
-      class="grid h-7 w-7 place-items-center rounded-full bg-brand-soft text-brand"
-    >
-      <Icon name="leaf" size={15} />
-    </span>
-    <div class="min-w-0 flex-1 leading-tight">
-      <div class="text-[12.5px] font-semibold">アカウント</div>
-      <div class="text-[10.5px] text-ink-faint">OAuth 2.1 + DPoP</div>
-    </div>
+<Card class="shrink-0 gap-0 py-0 ring-line">
+  <CardHeader
+    class="flex flex-row items-center justify-between gap-2 border-b border-line px-4 py-3"
+  >
+    <CardTitle class="text-sm">{t("login.title")}</CardTitle>
     {#if auth.status === "ready"}
-      <Badge class="border-transparent bg-brand-soft text-brand">
-        <Icon name="check" size={11} />
-        接続済み
-      </Badge>
+      <span class="flex items-center gap-1.5 text-xs text-ink-muted">
+        <span class="size-1.5 rounded-full bg-brand"></span>
+        {t("login.connected")}
+      </span>
     {:else if inProgress}
-      <span class="text-[10px] text-ink-faint">認証中…</span>
+      <span class="text-xs text-ink-faint">{t("login.inProgress")}</span>
     {/if}
-  </div>
+  </CardHeader>
 
-  <div class="px-4 py-3.5">
+  <CardContent class="px-4 py-4">
     {#if auth.status === "ready" && auth.account}
       <div class="flex items-start gap-3">
         <Avatar class="size-10">
           {#if auth.account.avatar}
             <AvatarImage src={auth.account.avatar} alt={profileName} />
           {/if}
-          <AvatarFallback class="bg-brand-soft text-[13px] font-semibold text-brand">
+          <AvatarFallback class="bg-brand-soft text-sm font-medium text-brand">
             {profileName.slice(0, 1).toUpperCase() || "U"}
           </AvatarFallback>
         </Avatar>
         <div class="min-w-0 flex-1">
-          <div class="truncate text-[13px] font-semibold">{profileName}</div>
-          <div class="truncate text-[11.5px] text-ink-muted">
+          <div class="truncate text-sm font-medium">{profileName}</div>
+          <div class="truncate text-xs text-ink-muted">
             @{auth.account.handle}
           </div>
           <div
-            class="mt-1 truncate font-mono text-[10px] text-ink-faint"
+            class="mt-1 truncate font-mono text-xs text-ink-faint"
             title={auth.account.did}
           >
             {shortDid(auth.account.did)}
@@ -93,73 +93,56 @@
       </div>
 
       {#if auth.account.description}
-        <p class="mt-2.5 line-clamp-2 text-[11.5px] leading-relaxed text-ink-muted">
+        <p class="mt-3 line-clamp-2 text-sm leading-relaxed text-ink-muted">
           {auth.account.description}
         </p>
       {/if}
 
-      <div class="mt-3 flex flex-wrap gap-1.5">
-        <Badge variant="outline" class="font-normal text-ink-faint">
-          ATrium OAuth
-        </Badge>
-        <Badge variant="outline" class="font-normal text-ink-faint">
-          PKCE S256
-        </Badge>
-        <Badge variant="outline" class="font-normal text-ink-faint">
-          DPoP-bound
-        </Badge>
-      </div>
-
-      <Separator class="my-3.5 bg-line" />
+      <Separator class="my-3 bg-line" />
 
       <div class="flex items-center gap-2">
         <Button
           variant="outline"
           size="sm"
-          class="rounded-full border-line text-[11px] text-ink-muted hover:text-ink"
+          class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
           onclick={() => void verifyProfile()}
         >
-          プロフィール再取得
+          {t("login.refreshProfile")}
         </Button>
         <Button
           variant="ghost"
           size="sm"
-          class="ml-auto text-[11px] text-ink-faint hover:text-danger"
+          class="ml-auto h-8 rounded-lg px-2 text-sm text-ink-faint hover:text-danger"
           onclick={() => void signOut()}
         >
-          切断
+          {t("login.disconnect")}
         </Button>
       </div>
-      <p class="mt-2 text-[10px] leading-relaxed text-ink-faint">
-        ATrium (atrium-oauth) がトークンの自動更新を管理しています。セッション保存は現在メモリ内のみです（OS キーチェーン保存は次のステップ）。
-      </p>
     {:else if inProgress}
-      <div class="flex items-center gap-2.5 text-[12px] text-ink-muted">
-        <Icon name="loader" size={16} class="animate-spin text-brand" />
+      <div class="flex items-center gap-2.5 text-sm text-ink-muted">
+        <LoaderCircle class="animate-spin text-brand" />
         {#if auth.status === "starting"}
-          PDS と認可サーバーを確認しています…
+          {t("login.starting")}
         {:else if auth.status === "waiting"}
-          ブラウザで認証を完了してください。このウィンドウに戻ると自動で続行します。
+          {t("login.waiting")}
         {:else}
-          トークンを交換し、DPoP でプロフィールを取得しています…
+          {t("login.exchanging")}
         {/if}
       </div>
       <Button
         variant="ghost"
         size="sm"
-        class="mt-2 h-7 px-2 text-[11px] text-ink-faint hover:text-ink"
+        class="mt-2 h-8 rounded-lg px-2 text-sm text-ink-faint hover:text-ink"
         onclick={() => void signOut()}
       >
-        キャンセル
+        {t("login.cancel")}
       </Button>
     {:else}
-      <form onsubmit={submit} class="space-y-2.5">
-        <label class="block">
-          <span class="text-[11px] text-ink-muted">ハンドル / DID</span>
-          <div class="relative mt-1">
-            <Icon
-              name="globe"
-              size={15}
+      <form onsubmit={submit} class="flex flex-col gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="text-xs text-ink-muted">{t("login.handleLabel")}</span>
+          <span class="relative block">
+            <Globe
               class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"
             />
             <Input
@@ -168,38 +151,44 @@
               placeholder="handle.bsky.social"
               autocomplete="username"
               spellcheck="false"
-              class="h-9 rounded-xl border-line bg-panel pl-9 text-[12.5px] text-ink placeholder:text-ink-faint focus-visible:border-brand/50 focus-visible:ring-brand/20"
+              class="h-9 rounded-lg border-line bg-panel pl-9 text-sm text-ink placeholder:text-ink-faint focus-visible:border-brand/50 focus-visible:ring-brand/20"
             />
-          </div>
+          </span>
         </label>
         <Button
           type="submit"
           disabled={!tauri || handle.trim().length === 0}
-          class="h-9 w-full rounded-xl bg-brand text-[12px] font-semibold text-brand-ink hover:bg-brand/90"
+          class="h-9 w-full gap-2 rounded-lg text-sm font-medium"
         >
-          <Icon name="external" size={14} />
-          OAuth でログイン
+          <ExternalLink data-icon="inline-start" />
+          {t("login.loginButton")}
         </Button>
       </form>
-      <p class="mt-2.5 text-[10.5px] leading-relaxed text-ink-faint">
-        パスワードは Urara に入力しません。ブラウザで認可画面を開き、ループバック + PKCE + DPoP で接続します。
+      <p class="mt-3 text-xs leading-relaxed text-ink-faint">
+        {t("login.passwordNote")}
       </p>
       {#if !tauri}
         <p
-          class="mt-2 rounded-xl border border-line bg-panel px-3 py-2 text-[10.5px] leading-relaxed text-ink-muted"
+          class="mt-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs leading-relaxed text-ink-muted"
         >
-          ブラウザプレビューではログインできません。<code>pnpm tauri dev</code>
-          で起動したデスクトップアプリから実行してください。
+          {t("login.browserPreviewPrefix")}
+          {" "}
+          <code class="font-mono">pnpm tauri dev</code>
+          {" "}
+          {t("login.browserPreviewSuffix")}
         </p>
       {/if}
     {/if}
 
     {#if auth.error}
       <p
-        class="mt-3 rounded-xl border border-danger/25 bg-danger/8 px-3 py-2 text-[11px] leading-relaxed text-danger"
+        class="mt-3 rounded-lg border border-danger/25 bg-danger/8 px-3 py-2 text-xs leading-relaxed text-danger"
       >
-        {auth.error}
+        {t(`auth.error.${auth.error.code}`, {
+          detail: auth.error.detail ?? "",
+          command: "pnpm tauri dev",
+        })}
       </p>
     {/if}
-  </div>
-</section>
+  </CardContent>
+</Card>

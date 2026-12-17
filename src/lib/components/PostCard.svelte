@@ -1,20 +1,25 @@
 <script lang="ts">
-  import Icon from "./Icon.svelte";
+  import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+  import Bookmark from "@lucide/svelte/icons/bookmark";
+  import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import Heart from "@lucide/svelte/icons/heart";
+  import MessageSquare from "@lucide/svelte/icons/message-square";
+  import Repeat2 from "@lucide/svelte/icons/repeat-2";
+  import Share from "@lucide/svelte/icons/share";
+  import StandardSiteLogo from "./StandardSiteLogo.svelte";
+  import { Button } from "$lib/components/ui/button";
   import type { DemoPost } from "$lib/demo";
+  import { t } from "$lib/i18n.svelte";
+  import { cn } from "$lib/utils";
 
-  let { post }: { post: DemoPost } = $props();
+  let { post, compact = false }: { post: DemoPost; compact?: boolean } =
+    $props();
 
   const avatarTones: Record<DemoPost["author"]["tone"], string> = {
-    teal: "linear-gradient(135deg, #3f8f88, #79c9c0)",
-    amber: "linear-gradient(135deg, #d89a5b, #f0c58f)",
-    rose: "linear-gradient(135deg, #c67674, #e8a7a1)",
-    ink: "linear-gradient(135deg, #4a4f5a, #7b8491)",
-  };
-
-  const embedTones: Record<NonNullable<DemoPost["embed"]>["tone"], string> = {
-    teal: "linear-gradient(135deg, #2d7a73 0%, #5fb1a8 58%, #f0c58f 130%)",
-    amber: "linear-gradient(135deg, #c07c3e 0%, #e7b07a 60%, #f3d7b6 120%)",
-    ink: "linear-gradient(135deg, #2e3440 0%, #5b6474 62%, #8d97a8 120%)",
+    teal: "#2d7a73",
+    amber: "#8f5a25",
+    rose: "#99514f",
+    ink: "#454b57",
   };
 
   let likedOverride = $state<boolean | null>(null);
@@ -43,13 +48,16 @@
 </script>
 
 <article
-  class="group border-b border-line px-6 py-5 transition-colors hover:bg-panel-2/55"
+  class={cn(
+    "group border-b border-line transition-colors hover:bg-panel-2/60",
+    compact ? "px-4 py-4" : "px-6 py-5",
+  )}
 >
-  <div class="flex gap-3.5">
-    <div class="relative shrink-0">
+  <div class="flex gap-3">
+    <div class="shrink-0">
       <div
-        class="grid h-10 w-10 place-items-center rounded-full text-[13px] font-semibold text-white shadow-sm"
-        style="background: {avatarTones[post.author.tone]};"
+        class="grid size-10 place-items-center rounded-full text-sm font-medium text-white"
+        style="background-color: {avatarTones[post.author.tone]};"
       >
         {post.author.initial}
       </div>
@@ -57,101 +65,115 @@
 
     <div class="min-w-0 flex-1">
       <div class="flex items-baseline gap-2">
-        <span class="truncate text-[13.5px] font-semibold">{post.author.name}</span>
-        <span class="truncate text-[12px] text-ink-faint">@{post.author.handle}</span>
-        <span class="text-[11px] text-ink-faint">· {post.time}</span>
-        <button
-          type="button"
-          class="ml-auto rounded-lg p-1.5 text-ink-faint opacity-0 transition hover:bg-panel hover:text-ink group-hover:opacity-100"
-          aria-label="その他"
+        <span class="truncate text-sm font-medium">{post.author.name}</span>
+        <span class="truncate text-xs text-ink-faint">@{post.author.handle}</span>
+        <span class="text-xs tabular-nums text-ink-faint">· {post.time}</span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="ml-auto size-7 rounded-md text-ink-faint opacity-0 transition-[color,background-color,opacity] hover:bg-panel hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+          aria-label={t("post.more")}
         >
-          <Icon name="more" size={16} />
-        </button>
+          <Ellipsis />
+        </Button>
       </div>
 
-      <p class="mt-1.5 whitespace-pre-wrap text-[14px] leading-[1.75] text-ink/90">
+      <p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">
         {post.text}
       </p>
 
       {#if post.embed}
         <a
           href="#standard-site"
-          class="mt-3.5 block overflow-hidden rounded-2xl border border-line bg-panel-2 transition hover:border-line-strong hover:shadow-sm"
+          class="mt-3 block overflow-hidden rounded-xl border border-line bg-panel transition-colors hover:border-line-strong"
         >
-          <div
-            class="relative h-[104px] px-4 py-3"
-            style="background: {embedTones[post.embed.tone]};"
-          >
-            <div class="flex items-center gap-1.5 text-[10.5px] font-medium text-white/85">
-              <Icon name="file" size={13} />
-              {post.embed.site}
+          <div class="flex items-start gap-3 px-4 pt-4">
+            <span
+              class="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"
+            >
+              <StandardSiteLogo />
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs text-ink-faint">{post.embed.site}</div>
+              <div class="mt-1 text-lg font-medium leading-snug text-ink">
+                {post.embed.title}
+              </div>
             </div>
-            <div class="mt-3 max-w-[92%] font-display text-[18px] leading-snug text-white">
-              {post.embed.title}
-            </div>
-            <div
-              class="absolute -bottom-7 -right-5 h-24 w-24 rounded-full border border-white/20 bg-white/10"
-            ></div>
-            <div
-              class="absolute -bottom-12 right-10 h-24 w-24 rounded-full border border-white/15 bg-white/10"
-            ></div>
           </div>
-          <div class="px-4 py-3">
-            <p class="text-[12.5px] leading-relaxed text-ink-muted">
-              {post.embed.description}
-            </p>
-            <div class="mt-2 flex items-center justify-between text-[11px] text-ink-faint">
-              <span>{post.embed.meta}</span>
-              <span class="flex items-center gap-1 text-brand">
-                読む
-                <Icon name="arrow-up-right" size={13} />
-              </span>
-            </div>
+          <p class="mt-3 px-4 text-sm leading-relaxed text-ink-muted">
+            {post.embed.description}
+          </p>
+          <div
+            class="mt-3 flex items-center justify-between border-t border-line px-4 py-2.5 text-xs text-ink-faint"
+          >
+            <span>{post.embed.meta}</span>
+            <span class="flex items-center gap-1 font-medium text-brand">
+              {t("post.read")}
+              <ArrowUpRight />
+            </span>
           </div>
         </a>
       {/if}
 
-      <div class="mt-3.5 flex items-center gap-1 text-ink-faint">
-        <button
-          type="button"
-          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition hover:bg-brand-soft hover:text-brand"
+      <div class="mt-3 flex items-center gap-1 text-ink-faint">
+        <Button
+          variant="ghost"
+          size="sm"
+          class="h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums text-ink-faint hover:bg-panel-2 hover:text-ink"
         >
-          <Icon name="reply" size={16} />
+          <MessageSquare data-icon="inline-start" />
           {post.stats.replies}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           onclick={toggleRepost}
-          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition hover:bg-brand-soft hover:text-brand
-            {reposted ? 'text-brand' : ''}"
+          class={cn(
+            "h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums transition-colors",
+            reposted
+              ? "text-brand hover:text-brand"
+              : "text-ink-faint hover:bg-panel-2 hover:text-ink",
+          )}
         >
-          <Icon name="repost" size={16} />
+          <Repeat2 data-icon="inline-start" />
           {reposts}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           onclick={toggleLike}
-          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition
-            {liked ? 'text-[#d4695a]' : 'hover:bg-brand-soft hover:text-brand'}"
+          class={cn(
+            "h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums transition-colors",
+            liked
+              ? "text-danger hover:text-danger"
+              : "text-ink-faint hover:bg-panel-2 hover:text-ink",
+          )}
         >
-          <Icon name="heart" size={16} />
+          <Heart data-icon="inline-start" />
           {likes}
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] transition hover:bg-brand-soft hover:text-brand"
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          aria-label={t("post.share")}
         >
-          <Icon name="share" size={16} />
-        </button>
-        <button
-          type="button"
+          <Share />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
           onclick={() => (bookmarkedOverride = !bookmarked)}
-          class="ml-auto rounded-lg p-2 transition hover:bg-brand-soft hover:text-brand
-            {bookmarked ? 'text-brand' : ''}"
-          aria-label="ブックマーク"
+          class={cn(
+            "ml-auto size-8 rounded-lg transition-colors",
+            bookmarked
+              ? "text-brand hover:text-brand"
+              : "text-ink-faint hover:bg-panel-2 hover:text-ink",
+          )}
+          aria-label={t("post.bookmark")}
         >
-          <Icon name="bookmark" size={16} />
-        </button>
+          <Bookmark />
+        </Button>
       </div>
     </div>
   </div>

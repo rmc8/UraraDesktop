@@ -26,10 +26,15 @@ export type AuthStatus =
   | "ready"
   | "error";
 
+export interface AuthErrorState {
+  code: string;
+  detail?: string;
+}
+
 export const auth = $state<{
   status: AuthStatus;
   account: AccountSummary | null;
-  error: string | null;
+  error: AuthErrorState | null;
 }>({
   status: "idle",
   account: null,
@@ -43,26 +48,52 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-function describeError(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  if (typeof error === "string") {
-    return error;
-  }
-  return JSON.stringify(error);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
-function fail(error: unknown): void {
+function readStructuredError(value: unknown): AuthErrorState | null {
+  if (!isRecord(value) || typeof value.code !== "string") return null;
+  return {
+    code: value.code,
+    detail: typeof value.detail === "string" ? value.detail : undefined,
+  };
+}
+
+function toAuthError(error: unknown, fallbackCode: string): AuthErrorState {
+  const structured = readStructuredError(error);
+  if (structured) return structured;
+
+  if (error instanceof Error) {
+    return { code: fallbackCode, detail: error.message };
+  }
+
+  if (typeof error === "string") {
+    try {
+      const parsed: unknown = JSON.parse(error);
+      const fromJson = readStructuredError(parsed);
+      if (fromJson) return fromJson;
+    } catch {
+      // Plain string, not a serialized error payload.
+    }
+    return { code: fallbackCode, detail: error };
+  }
+
+  return { code: fallbackCode };
+}
+
+function fail(error: unknown, fallbackCode: string): void {
   auth.status = "error";
-  auth.error = describeError(error);
+  auth.error = toAuthError(error, fallbackCode);
 }
 
 async function handleCallback(payload: OAuthCallbackPayload): Promise<void> {
   if (payload.error) {
     auth.status = "error";
-    auth.error =
-      payload.errorDescription ?? `認可が拒否されました (${payload.error})`;
+    auth.error = {
+      code: "callbackDenied",
+      detail: payload.errorDescription ?? payload.error,
+    };
     return;
   }
 
@@ -77,7 +108,7 @@ async function handleCallback(payload: OAuthCallbackPayload): Promise<void> {
     auth.status = "ready";
   } catch (error) {
     auth.account = null;
-    fail(error);
+    fail(error, "callback");
   }
 }
 
@@ -107,7 +138,7 @@ export async function initAuthListener(): Promise<void> {
       });
       await restoreAccount();
     } catch (error) {
-      auth.error = `OAuth の初期化に失敗しました: ${describeError(error)}`;
+      auth.error = toAuthError(error, "initFailed");
     }
   })();
 
@@ -117,8 +148,7 @@ export async function initAuthListener(): Promise<void> {
 export async function signIn(handle: string): Promise<void> {
   if (!isTauriRuntime()) {
     auth.status = "error";
-    auth.error =
-      "OAuth ログインは Tauri デスクトップアプリで実行してください（pnpm tauri dev）";
+    auth.error = { code: "missingTauri" };
     return;
   }
 
@@ -131,7 +161,7 @@ export async function signIn(handle: string): Promise<void> {
     auth.status = "waiting";
     await openUrl(authorizationUrl);
   } catch (error) {
-    fail(error);
+    fail(error, "authorize");
   }
 }
 
@@ -141,7 +171,7 @@ export async function verifyProfile(): Promise<void> {
   try {
     auth.account = await invoke<AccountSummary>("oauth_refresh_profile");
   } catch (error) {
-    fail(error);
+    fail(error, "profile");
   }
 }
 
@@ -151,7 +181,7 @@ export async function signOut(): Promise<void> {
       await invoke("oauth_logout");
     }
   } catch (error) {
-    fail(error);
+    fail(error, "revoke");
     return;
   }
   auth.account = null;

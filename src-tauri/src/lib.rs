@@ -39,10 +39,7 @@ async fn oauth_complete(
     callback: OAuthCallbackPayload,
     state: State<'_, AppState>,
 ) -> Result<AccountSummary, AuthError> {
-    let service = state
-        .auth
-        .get()
-        .ok_or_else(|| AuthError::Init("OAuth が開始されていません".to_string()))?;
+    let service = state.auth.get().ok_or(AuthError::OAuthNotStarted)?;
     service.complete(callback).await
 }
 

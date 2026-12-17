@@ -252,12 +252,76 @@ fn parse_callback_request(request: &str) -> Option<OAuthCallbackPayload> {
     })
 }
 
-fn callback_page(succeeded: bool) -> &'static str {
-    if succeeded {
-        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><title>Urara</title><style>body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans',sans-serif;background:#f3f0ea;color:#24211c;display:grid;place-items:center;height:100vh;margin:0}main{max-width:420px;text-align:center;padding:32px}h1{font-family:'Iowan Old Style',Georgia,serif;font-weight:400;font-size:28px;margin:0 0 12px}p{color:#7c7468;line-height:1.8;margin:0}</style></head><body><main><h1>Urara</h1><p>認証が完了しました。このウィンドウを閉じて Urara Desktop に戻ってください。</p></main></body></html>"
-    } else {
-        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><title>Urara</title><style>body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans',sans-serif;background:#f3f0ea;color:#24211c;display:grid;place-items:center;height:100vh;margin:0}main{max-width:420px;text-align:center;padding:32px}h1{font-family:'Iowan Old Style',Georgia,serif;font-weight:400;font-size:28px;margin:0 0 12px}p{color:#7c7468;line-height:1.8;margin:0}</style></head><body><main><h1>Urara</h1><p>認証を完了できませんでした。このウィンドウを閉じて Urara Desktop に戻り、もう一度お試しください。</p></main></body></html>"
+fn callback_language(accept_language: &str) -> &'static str {
+    let tag = accept_language
+        .split(',')
+        .next()
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    for locale in ["ja", "de", "es", "fr", "ko", "pt"] {
+        if tag == locale || tag.starts_with(&format!("{locale}-")) {
+            return locale;
+        }
     }
+    "en"
+}
+
+fn callback_message(succeeded: bool, locale: &str) -> &'static str {
+    match (succeeded, locale) {
+        (true, "ja") => {
+            "認証が完了しました。このウィンドウを閉じて Urara Desktop に戻ってください。"
+        }
+        (false, "ja") => {
+            "認証を完了できませんでした。このウィンドウを閉じて Urara Desktop に戻り、もう一度お試しください。"
+        }
+        (true, "de") => {
+            "Authentifizierung abgeschlossen. Schließe dieses Fenster und kehre zu Urara Desktop zurück."
+        }
+        (false, "de") => {
+            "Authentifizierung konnte nicht abgeschlossen werden. Schließe dieses Fenster, kehre zu Urara Desktop zurück und versuche es erneut."
+        }
+        (true, "es") => "Autenticación completada. Cierra esta ventana y vuelve a Urara Desktop.",
+        (false, "es") => {
+            "No se pudo completar la autenticación. Cierra esta ventana, vuelve a Urara Desktop e inténtalo de nuevo."
+        }
+        (true, "fr") => {
+            "Authentification terminée. Fermez cette fenêtre et revenez à Urara Desktop."
+        }
+        (false, "fr") => {
+            "Impossible de terminer l'authentification. Fermez cette fenêtre, revenez à Urara Desktop et réessayez."
+        }
+        (true, "ko") => "인증이 완료되었습니다. 이 창을 닫고 Urara Desktop으로 돌아가세요.",
+        (false, "ko") => {
+            "인증을 완료하지 못했습니다. 이 창을 닫고 Urara Desktop으로 돌아가 다시 시도하세요."
+        }
+        (true, "pt") => "Autenticação concluída. Feche esta janela e volte para o Urara Desktop.",
+        (false, "pt") => {
+            "Não foi possível concluir a autenticação. Feche esta janela, volte para o Urara Desktop e tente novamente."
+        }
+        (true, _) => "Authentication complete. Close this window and return to Urara Desktop.",
+        (false, _) => {
+            "Could not complete authentication. Close this window, return to Urara Desktop, and try again."
+        }
+    }
+}
+
+fn callback_page(succeeded: bool, accept_language: &str) -> String {
+    let locale = callback_language(accept_language);
+    let message = callback_message(succeeded, locale);
+    format!(
+        "<!doctype html><html lang=\"{locale}\"><head><meta charset=\"utf-8\"><title>Urara</title><style>body{{font-family:'Geist Variable','Noto Sans JP Variable',-apple-system,BlinkMacSystemFont,'Hiragino Sans',sans-serif;background:#f3f0ea;color:#24211c;display:grid;place-items:center;height:100vh;margin:0}}main{{max-width:420px;text-align:center;padding:32px}}h1{{font-weight:600;font-size:28px;margin:0 0 12px}}p{{color:#7c7468;line-height:1.8;margin:0}}</style></head><body><main><h1>Urara</h1><p>{message}</p></main></body></html>"
+    )
+}
+
+fn header_value<'a>(request: &'a str, name: &str) -> Option<&'a str> {
+    request.lines().find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        key.trim().eq_ignore_ascii_case(name).then(|| value.trim())
+    })
 }
 
 fn respond(mut stream: std::net::TcpStream, status: &str, body: &str) {
@@ -297,8 +361,9 @@ fn spawn_loopback_listener(app: AppHandle) -> Result<(u16, String), AuthError> {
                 continue;
             };
 
+            let accept_language = header_value(&request, "accept-language").unwrap_or("");
             let succeeded = callback.error.is_none() && callback.code.is_some();
-            respond(stream, "200 OK", callback_page(succeeded));
+            respond(stream, "200 OK", &callback_page(succeeded, accept_language));
             let _ = app.emit("oauth-callback", callback);
         }
     });
@@ -346,6 +411,22 @@ mod tests {
                 callback.error_description.as_deref(),
                 Some("User cancelled")
             );
+        }
+    }
+
+    mod callback_page {
+        use super::*;
+
+        #[test]
+        fn selects_locale_from_accept_language() {
+            assert_eq!(callback_language("ja-JP,ja;q=0.9,en;q=0.8"), "ja");
+            assert_eq!(callback_language("pt-BR,pt;q=0.9"), "pt");
+        }
+
+        #[test]
+        fn falls_back_to_english() {
+            assert_eq!(callback_language("nl-NL,nl;q=0.9"), "en");
+            assert!(callback_page(true, "en").contains("lang=\"en\""));
         }
     }
 }

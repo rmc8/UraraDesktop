@@ -2,15 +2,14 @@
 @import "tw-animate-css";
 @import "shadcn-svelte/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/noto-sans-jp";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --font-sans:
-    "Geist Variable", "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont,
-    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP",
-    sans-serif;
-  --font-display: "Iowan Old Style", "Palatino", "Hiragino Mincho ProN", Georgia, serif;
+    "Geist Variable", "Noto Sans JP Variable", "Hiragino Sans",
+    "Yu Gothic UI", sans-serif;
   --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
 
   /* Urara palette */
@@ -88,8 +87,7 @@
   --u-brand-soft: #dcefeb;
   --u-sun: #dd9a5b;
   --u-danger: #c05a4b;
-  --u-shadow-panel:
-    0 1px 2px rgb(60 48 30 / 0.05), 0 12px 32px -12px rgb(60 48 30 / 0.12);
+  --u-shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.05);
 
   /* shadcn-svelte theme aligned with the Urara palette */
   --background: #f3f0ea;
@@ -143,8 +141,7 @@
   --u-brand-soft: #19312f;
   --u-sun: #e6ac74;
   --u-danger: #e07a6c;
-  --u-shadow-panel:
-    0 1px 2px rgb(0 0 0 / 0.35), 0 18px 40px -18px rgb(0 0 0 / 0.6);
+  --u-shadow-panel: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -12px rgb(0 0 0 / 0.5);
 
   /* shadcn-svelte theme aligned with the Urara palette */
   --background: #121417;
@@ -187,23 +184,19 @@ body {
 
 body {
   margin: 0;
-  background:
-    radial-gradient(
-      1100px 600px at 82% -12%,
-      color-mix(in srgb, var(--u-sun) 13%, transparent),
-      transparent 62%
-    ),
-    radial-gradient(
-      900px 520px at -8% 108%,
-      color-mix(in srgb, var(--u-brand) 12%, transparent),
-      transparent 60%
-    ),
-    var(--u-canvas);
+  background: var(--u-canvas);
   color: var(--u-ink);
   font-family: var(--font-sans);
   font-feature-settings: "cv11", "ss01";
+  line-break: strict;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 ::selection {
@@ -237,19 +230,6 @@ body {
   background: transparent;
 }
 
-@utility glass {
-  background: color-mix(in srgb, var(--u-panel) 82%, transparent);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-}
-
-@utility panel-shadow {
-  box-shadow: var(--u-shadow-panel);
-}
-
-@utility hairline {
-  border-color: var(--u-line);
-}
 
 @layer base {
   * {
