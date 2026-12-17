@@ -263,7 +263,7 @@
 {/snippet}
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="sm:max-w-sm">
+  <Dialog.Content class="sm:max-w-xl">
     <Dialog.Header>
       <Dialog.Title>{t("deck.pickTitle")}</Dialog.Title>
       <Dialog.Description>{t("deck.pickDescription")}</Dialog.Description>
@@ -302,13 +302,13 @@
         {/each}
       </div>
 
-      <div class="flex max-h-[60vh] min-w-0 flex-col gap-4 overflow-y-auto pr-1">
+      <div class="flex max-h-[65vh] min-w-0 flex-col gap-4 overflow-y-auto pr-1">
         {#if showDecks && (!searching || visibleBasic.length > 0)}
           <section class="flex min-w-0 flex-col gap-1.5">
             <h3 class="px-1 text-xs text-ink-faint">
               {t("deck.categoryDecks")}
             </h3>
-            <div class="flex min-w-0 flex-col gap-1">
+            <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
               {#each visibleBasic as entry (entry.key)}
                 {@render catalogRow(entry.label, entry.icon, entry.run)}
               {/each}
@@ -321,7 +321,7 @@
             <h3 class="px-1 text-xs text-ink-faint">
               {t("deck.categoryPeople")}
             </h3>
-            <div class="flex min-w-0 flex-col gap-1">
+            <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
               {@render catalogRow(
                 t("deck.addProfileColumn"),
                 UserRound,
@@ -408,7 +408,7 @@
                 {t("deck.noSavedFeeds")}
               </p>
             {:else}
-              <div class="flex min-w-0 flex-col gap-1">
+              <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {#each visibleFeeds as feed (feed.uri)}
                   {@render catalogRow(feedLabel(feed), Layers, () => addFeed(feed))}
                 {/each}
@@ -446,7 +446,7 @@
                 {t("deck.noLists")}
               </p>
             {:else}
-              <div class="flex min-w-0 flex-col gap-1">
+              <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {#each visibleLists as list (list.uri)}
                   {@render catalogRow(list.name, ListIcon, () => addList(list))}
                 {/each}

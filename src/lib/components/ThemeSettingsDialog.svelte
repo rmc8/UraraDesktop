@@ -54,7 +54,7 @@
 </script>
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="sm:max-w-md">
+  <Dialog.Content class="sm:max-w-xl">
     <Dialog.Header>
       <Dialog.Title>{t("theme.settingsTitle")}</Dialog.Title>
     </Dialog.Header>
