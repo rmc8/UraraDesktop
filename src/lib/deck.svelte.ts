@@ -82,6 +82,26 @@ export const deckSettingsUi = $state<{ columnId: string | null }>({
   columnId: null,
 });
 
+export const deckManageUi = $state<{ open: boolean }>({ open: false });
+
+export const deckAddUi = $state<{ open: boolean }>({ open: false });
+
+export function openDeckManage(): void {
+  deckManageUi.open = true;
+}
+
+export function closeDeckManage(): void {
+  deckManageUi.open = false;
+}
+
+export function openDeckAddDialog(): void {
+  deckAddUi.open = true;
+}
+
+export function closeDeckAddDialog(): void {
+  deckAddUi.open = false;
+}
+
 export function openColumnSettings(columnId: string): void {
   deckSettingsUi.columnId = columnId;
 }

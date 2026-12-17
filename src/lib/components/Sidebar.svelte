@@ -7,8 +7,11 @@
   import Mail from "@lucide/svelte/icons/mail";
   import Moon from "@lucide/svelte/icons/moon";
   import Pen from "@lucide/svelte/icons/pen";
+  import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
+  import Settings2 from "@lucide/svelte/icons/settings-2";
   import Sun from "@lucide/svelte/icons/sun";
+  import DeckColumnIcon from "./DeckColumnIcon.svelte";
   import LayoutToggle from "./LayoutToggle.svelte";
   import LoginPanel from "./LoginPanel.svelte";
   import UraraLogo from "./UraraLogo.svelte";
@@ -19,7 +22,16 @@
   import { auth } from "$lib/auth.svelte";
   import { chatUnread } from "$lib/chat.svelte";
   import {
+    deck,
+    deckUi,
+    openDeckAddDialog,
+    openDeckManage,
+  } from "$lib/deck.svelte";
+  import { deckColumnTitle } from "$lib/deckPresentation";
+  import { layout } from "$lib/layout.svelte";
+  import {
     activePrimaryNav,
+    focusDeckColumn,
     openPrimaryView,
     type AppView,
   } from "$lib/navigation.svelte";
@@ -140,6 +152,58 @@
         {/if}
       </Button>
     {/each}
+
+    {#if layout.mode === "deck"}
+      <div class="mt-4 flex flex-col gap-1 border-t border-line pt-3">
+        <div class="flex h-8 items-center justify-between pl-3 pr-1">
+          <span class="text-xs text-ink-faint">{t("deck.columnsTitle")}</span>
+          <div class="flex items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("deck.addColumn")}
+              title={t("deck.addColumn")}
+              onclick={openDeckAddDialog}
+              class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+            >
+              <Plus />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("deck.manageTitle")}
+              title={t("deck.manageTitle")}
+              onclick={openDeckManage}
+              class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+            >
+              <Settings2 />
+            </Button>
+          </div>
+        </div>
+
+        {#each deck.columns as column (column.id)}
+          {@const active = deckUi.activeColumnId === column.id}
+          <Button
+            variant="ghost"
+            aria-current={active ? "true" : undefined}
+            onclick={() => focusDeckColumn(column.id)}
+            class={cn(
+              "h-8 w-full justify-start gap-2.5 rounded-lg border border-transparent px-3 text-left text-sm font-normal transition-colors",
+              active
+                ? "border-line bg-panel-2 font-medium text-ink hover:bg-panel-2 hover:text-ink"
+                : "text-ink-muted hover:bg-panel-2 hover:text-ink",
+            )}
+          >
+            <span class="grid size-4 shrink-0 place-items-center">
+              <DeckColumnIcon kind={column.kind} />
+            </span>
+            <span class="min-w-0 flex-1 truncate">
+              {deckColumnTitle(column)}
+            </span>
+          </Button>
+        {/each}
+      </div>
+    {/if}
   </nav>
 
   <Separator class="mt-4 bg-line" />

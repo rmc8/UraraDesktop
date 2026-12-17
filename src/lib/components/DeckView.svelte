@@ -1,9 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Plus from "@lucide/svelte/icons/plus";
-  import DeckAddColumnDialog from "./DeckAddColumnDialog.svelte";
   import DeckColumn from "./DeckColumn.svelte";
-  import DeckColumnSettingsDialog from "./DeckColumnSettingsDialog.svelte";
   import MessagesColumn from "./MessagesColumn.svelte";
   import NotificationsColumn from "./NotificationsColumn.svelte";
   import ProfileColumn from "./ProfileColumn.svelte";
@@ -11,14 +9,13 @@
   import ThreadColumn from "./ThreadColumn.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth } from "$lib/auth.svelte";
-  import { deck, deckUi, isDeckFeedColumn } from "$lib/deck.svelte";
+  import { deck, deckUi, isDeckFeedColumn, openDeckAddDialog } from "$lib/deck.svelte";
   import { deckDrag } from "$lib/deckDrag.svelte";
   import { t } from "$lib/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
 
   let { preview = false }: { preview?: boolean } = $props();
 
-  let pickerOpen = $state(false);
   let scroller = $state<HTMLElement | null>(null);
   const deckScrollKey = $derived(
     accountScrollKey(auth.account?.did, "deck:horizontal"),
@@ -86,7 +83,7 @@
     <div class="p-4">
       <Button
         variant="outline"
-        onclick={() => (pickerOpen = true)}
+        onclick={openDeckAddDialog}
         class="h-10 w-full justify-center gap-2 rounded-xl border-dashed border-line bg-transparent text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink"
       >
         <Plus data-icon="inline-start" />
@@ -103,7 +100,3 @@
     ></div>
   {/if}
 </section>
-
-<DeckAddColumnDialog bind:open={pickerOpen} {preview} />
-
-<DeckColumnSettingsDialog />

@@ -2,8 +2,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   DECK_COLUMN_WIDTHS,
   addColumn,
+  closeDeckAddDialog,
+  closeDeckManage,
   columnWidth,
   deck,
+  deckAddUi,
+  deckManageUi,
   deckUi,
   ensureColumn,
   focusColumn,
@@ -12,6 +16,8 @@ import {
   initDeck,
   moveColumn,
   moveColumnTo,
+  openDeckAddDialog,
+  openDeckManage,
   openProfileColumn,
   openThreadColumn,
   removeColumn,
@@ -344,6 +350,18 @@ describe("deck columns", () => {
     focusColumn(first);
     removeColumn(first);
     expect(deckUi.focusColumnId).toBeNull();
+  });
+
+  it("toggles deck dialog state from the sidebar actions", () => {
+    openDeckManage();
+    expect(deckManageUi.open).toBe(true);
+    closeDeckManage();
+    expect(deckManageUi.open).toBe(false);
+
+    openDeckAddDialog();
+    expect(deckAddUi.open).toBe(true);
+    closeDeckAddDialog();
+    expect(deckAddUi.open).toBe(false);
   });
 
   it("clears active state when removing ephemeral columns", () => {

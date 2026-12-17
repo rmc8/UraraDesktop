@@ -1,6 +1,9 @@
 <script lang="ts">
   import Composer from "$lib/components/Composer.svelte";
   import ComposerDialog from "$lib/components/ComposerDialog.svelte";
+  import DeckAddColumnDialog from "$lib/components/DeckAddColumnDialog.svelte";
+  import DeckColumnSettingsDialog from "$lib/components/DeckColumnSettingsDialog.svelte";
+  import DeckManageDialog from "$lib/components/DeckManageDialog.svelte";
   import DeckView from "$lib/components/DeckView.svelte";
   import FollowListDialog from "$lib/components/FollowListDialog.svelte";
   import MessagesView from "$lib/components/MessagesView.svelte";
@@ -16,6 +19,7 @@
   import * as Tabs from "$lib/components/ui/tabs";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
   import { openComposer } from "$lib/compose.svelte";
+  import { deckAddUi } from "$lib/deck.svelte";
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import { layout } from "$lib/layout.svelte";
@@ -155,5 +159,11 @@
 </div>
 
 <ComposerDialog />
+
+<DeckAddColumnDialog bind:open={deckAddUi.open} />
+
+<DeckManageDialog />
+
+<DeckColumnSettingsDialog />
 
 <FollowListDialog />

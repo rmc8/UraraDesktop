@@ -3,6 +3,7 @@ import { deck, deckUi, initDeck, removeEphemeralColumns } from "$lib/deck.svelte
 import { setLayout } from "$lib/layout.svelte";
 import {
   activePrimaryNav,
+  focusDeckColumn,
   goBack,
   nav,
   navigate,
@@ -112,6 +113,22 @@ describe("navigation", () => {
     expect(openSearchView()).toBeNull();
     expect(nav.view).toEqual({ kind: "search" });
     expect(activePrimaryNav()).toBe("search");
+  });
+
+  it("focuses a deck column from the sidebar and returns to the deck", () => {
+    setLayout("deck");
+    selectView({ kind: "profile", actor: "did:plc:alice" });
+    const target = deck.columns.find(
+      (column) => column.kind === "discover",
+    );
+    expect(target).toBeTruthy();
+
+    focusDeckColumn(target!.id);
+
+    expect(nav.view).toEqual({ kind: "home" });
+    expect(deckUi.focusColumnId).toBe(target!.id);
+    expect(deckUi.activeColumnId).toBe(target!.id);
+    expect(activePrimaryNav()).toBe("home");
   });
 
   it("maps focused deck columns to the sidebar item", () => {

@@ -2,6 +2,7 @@ import {
   deck,
   deckUi,
   ensureColumn,
+  focusColumn,
   openProfileColumn,
   openThreadColumn,
 } from "$lib/deck.svelte";
@@ -55,8 +56,16 @@ export function openPrimaryView(view: AppView): void {
     if (view.kind === "home") {
       selectView(view);
       deckUi.activeColumnId = null;
-      const first = deck.columns[0];
-      if (first) deckUi.focusColumnId = first.id;
+      const firstHome = deck.columns.find(
+        (column) =>
+          column.kind === "following" ||
+          column.kind === "discover" ||
+          column.kind === "bookmarks" ||
+          column.kind === "feed" ||
+          column.kind === "profile" ||
+          column.kind === "thread",
+      );
+      if (firstHome) deckUi.focusColumnId = firstHome.id;
       return;
     }
     if (
@@ -69,6 +78,13 @@ export function openPrimaryView(view: AppView): void {
     }
   }
   selectView(view);
+}
+
+/** Reveal a deck column from the sidebar and return to the deck view. */
+export function focusDeckColumn(columnId: string): void {
+  if (layout.mode !== "deck") return;
+  if (nav.view.kind !== "home") selectView({ kind: "home" });
+  focusColumn(columnId);
 }
 
 /** Which sidebar item should read as active for the current view. */
