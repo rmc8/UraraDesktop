@@ -60,7 +60,7 @@
       <Dialog.Title>{t("theme.settingsTitle")}</Dialog.Title>
     </Dialog.Header>
 
-    <div class="grid min-w-0 gap-6 md:grid-cols-2">
+    <div class="grid min-h-0 min-w-0 flex-1 content-start gap-6 overflow-y-auto md:grid-cols-2">
       <div class="flex min-w-0 flex-col gap-6">
         <section class="flex flex-col gap-2">
           <span class="text-xs font-medium text-ink-muted">

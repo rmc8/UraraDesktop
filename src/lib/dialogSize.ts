@@ -3,4 +3,4 @@
  * appearance dialogs (roughly 80% of the window like Tokimeki).
  */
 export const SETTINGS_DIALOG_CLASS =
-  "max-h-[80vh] w-[80vw] max-w-[80vw] overflow-y-auto sm:max-w-[80vw]";
+  "flex h-[80vh] w-[80vw] max-w-[80vw] flex-col overflow-hidden sm:max-w-[80vw]";

@@ -57,7 +57,7 @@
       <Dialog.Description>{t("deck.manageDescription")}</Dialog.Description>
     </Dialog.Header>
 
-    <div class="max-h-[60vh] overflow-y-auto" data-manage-columns>
+    <div class="min-h-0 flex-1 overflow-y-auto" data-manage-columns>
       <div class="relative flex flex-col gap-1" data-manage-column-list>
         {#each deck.columns as column, index (column.id)}
           <div

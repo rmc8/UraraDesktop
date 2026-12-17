@@ -269,7 +269,7 @@
       <Dialog.Title>{t("deck.pickTitle")}</Dialog.Title>
       <Dialog.Description>{t("deck.pickDescription")}</Dialog.Description>
     </Dialog.Header>
-    <div class="flex min-w-0 flex-col gap-3">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       <div class="relative min-w-0">
         <SearchIcon
           class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
@@ -303,9 +303,9 @@
         {/each}
       </div>
 
-      <div class="flex max-h-[65vh] min-w-0 flex-col gap-4 overflow-y-auto pr-1">
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
         {#if showDecks && (!searching || visibleBasic.length > 0)}
-          <section class="flex min-w-0 flex-col gap-1.5">
+          <section class="flex min-w-0 shrink-0 flex-col gap-1.5">
             <h3 class="px-1 text-xs text-ink-faint">
               {t("deck.categoryDecks")}
             </h3>
@@ -318,7 +318,7 @@
         {/if}
 
         {#if showPeople && (!searching || category === "people")}
-          <section class="flex min-w-0 flex-col gap-1.5">
+          <section class="flex min-w-0 shrink-0 flex-col gap-1.5">
             <h3 class="px-1 text-xs text-ink-faint">
               {t("deck.categoryPeople")}
             </h3>
@@ -379,7 +379,7 @@
         {/if}
 
         {#if showFeeds && (!searching || visibleFeeds.length > 0)}
-          <section class="flex min-w-0 flex-col gap-1.5">
+          <section class="flex min-w-0 shrink-0 flex-col gap-1.5">
             <h3 class="px-1 text-xs text-ink-faint">
               {t("deck.customFeeds")}
             </h3>
@@ -419,7 +419,7 @@
         {/if}
 
         {#if showLists && (!searching || visibleLists.length > 0)}
-          <section class="flex min-w-0 flex-col gap-1.5">
+          <section class="flex min-w-0 shrink-0 flex-col gap-1.5">
             <h3 class="px-1 text-xs text-ink-faint">{t("nav.lists")}</h3>
             {#if savedLists.loading && !savedLists.loaded}
               <span
@@ -457,7 +457,7 @@
         {/if}
 
         {#if hasNoMatches}
-          <p class="px-1 py-2 text-sm text-ink-faint">
+          <p class="shrink-0 px-1 py-2 text-sm text-ink-faint">
             {t("deck.noMatches")}
           </p>
         {/if}
