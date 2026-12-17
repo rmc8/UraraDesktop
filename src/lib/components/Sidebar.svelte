@@ -59,6 +59,17 @@
   let accountOpen = $state(false);
   let { onCompose }: { onCompose?: () => void } = $props();
 
+  // Close the account dialog after a successful sign-in or account switch so
+  // returning from the browser does not leave the modal open.
+  let seenSelection = auth.selection;
+  $effect(() => {
+    const selection = auth.selection;
+    if (accountOpen && selection !== seenSelection) {
+      accountOpen = false;
+    }
+    seenSelection = selection;
+  });
+
   const accountName = $derived(
     auth.account?.displayName?.trim() ||
       auth.account?.handle ||
