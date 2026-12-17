@@ -8,7 +8,7 @@ use std::sync::Arc;
 use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
 use error::AppError;
 use tauri::State;
-use timeline::TimelinePage;
+use timeline::{TimelineFeed, TimelinePage};
 use tokio::sync::OnceCell;
 
 #[derive(Default)]
@@ -70,12 +70,13 @@ async fn oauth_logout(state: State<'_, AppState>) -> Result<(), AppError> {
 
 #[tauri::command]
 async fn get_timeline(
+    feed: TimelineFeed,
     cursor: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TimelinePage, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    timeline::fetch_timeline(&agent, cursor).await
+    timeline::fetch_timeline(&agent, feed, cursor).await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

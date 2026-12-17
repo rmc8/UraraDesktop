@@ -12,12 +12,22 @@
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import { layout } from "$lib/layout.svelte";
-  import { clearTimeline, loadTimeline, timeline } from "$lib/timeline.svelte";
+  import type { TimelinePost } from "$lib/post";
+  import {
+    clearTimeline,
+    loadTimeline,
+    timelineFor,
+    type FeedKind,
+  } from "$lib/timeline.svelte";
 
-  let activeTab = $state<"following" | "discover">("following");
+  let activeTab = $state<FeedKind>("following");
 
   const preview = !isTauriRuntime();
-  const posts = $derived(preview ? getDemoPosts() : timeline.posts);
+  const demoPosts = $derived(preview ? getDemoPosts() : []);
+  const followingTimeline = timelineFor("following");
+  const discoverTimeline = timelineFor("discover");
+  const activeTimeline = $derived(timelineFor(activeTab));
+  const posts = $derived(preview ? demoPosts : activeTimeline.posts);
 
   type FeedState =
     | "preview"
@@ -27,33 +37,62 @@
     | "empty"
     | "ready";
 
-  const feedState = $derived.by((): FeedState => {
-    if (preview) return "preview";
-    if (
+  function isAuthBusy(): boolean {
+    return (
       auth.status === "restoring" ||
       auth.status === "starting" ||
       auth.status === "waiting" ||
       auth.status === "exchanging"
-    ) {
-      return "loading";
-    }
+    );
+  }
+
+  const feedState = $derived.by((): FeedState => {
+    if (preview) return "preview";
+    if (isAuthBusy()) return "loading";
     if (auth.status !== "ready") return "signed-out";
-    if (timeline.status === "error") return "error";
-    if (timeline.status === "ready") {
-      return timeline.posts.length === 0 ? "empty" : "ready";
+    if (activeTimeline.status === "error") return "error";
+    if (activeTimeline.status === "ready") {
+      return activeTimeline.posts.length === 0 ? "empty" : "ready";
     }
     return "loading";
   });
 
-  const errorDetail = $derived(timeline.error?.detail ?? "");
+  const deckFeedState = $derived.by((): FeedState => {
+    if (preview) return "preview";
+    if (isAuthBusy()) return "loading";
+    if (auth.status !== "ready") return "signed-out";
+    const states = [followingTimeline, discoverTimeline];
+    if (states.some((state) => state.status === "ready")) return "ready";
+    if (states.every((state) => state.status === "error")) return "error";
+    if (states.every((state) => state.status === "ready")) return "empty";
+    return "loading";
+  });
+
+  const errorDetail = $derived(activeTimeline.error?.detail ?? "");
+  const deckErrorDetail = $derived(
+    followingTimeline.error?.detail ?? discoverTimeline.error?.detail ?? "",
+  );
+
+  const followingPosts = $derived(preview ? demoPosts : followingTimeline.posts);
+  const discoverPosts = $derived(preview ? demoPosts : discoverTimeline.posts);
+  const bookmarks = $derived.by((): TimelinePost[] => {
+    const byId = new Map<string, TimelinePost>();
+    for (const post of [...followingPosts, ...discoverPosts]) {
+      if (post.bookmarked) byId.set(post.id, post);
+    }
+    return [...byId.values()];
+  });
+
+  function loadAllFeeds(): void {
+    void loadTimeline("following");
+    void loadTimeline("discover");
+  }
 
   $effect(() => {
     if (preview) return;
     const status = auth.status;
     if (status === "ready") {
-      untrack(() => {
-        void loadTimeline();
-      });
+      untrack(loadAllFeeds);
     } else if (
       status !== "restoring" &&
       status !== "starting" &&
@@ -70,16 +109,21 @@
 
   {#if layout.mode === "deck"}
     <main class="flex min-w-0 flex-1">
-      {#if feedState === "preview" || feedState === "ready"}
-        <DeckView {posts} />
-      {:else if feedState === "loading"}
-        <TimelineState loading message={t("timeline.loading")} />
-      {:else if feedState === "error"}
-        <TimelineState
-          message={t("timeline.error", { detail: errorDetail })}
-          onRetry={() => void loadTimeline()}
+      {#if deckFeedState === "preview" || deckFeedState === "ready"}
+        <DeckView
+          {followingPosts}
+          {discoverPosts}
+          {bookmarks}
+          {preview}
         />
-      {:else if feedState === "signed-out"}
+      {:else if deckFeedState === "loading"}
+        <TimelineState loading message={t("timeline.loading")} />
+      {:else if deckFeedState === "error"}
+        <TimelineState
+          message={t("timeline.error", { detail: deckErrorDetail })}
+          onRetry={loadAllFeeds}
+        />
+      {:else if deckFeedState === "signed-out"}
         <TimelineState message={t("timeline.signedOut")} />
       {:else}
         <TimelineState message={t("timeline.empty")} />
@@ -94,8 +138,7 @@
           <div class="mx-auto w-full max-w-[720px] px-6">
             <Tabs.Root
               value={activeTab}
-              onValueChange={(value) =>
-                (activeTab = value as "following" | "discover")}
+              onValueChange={(value) => (activeTab = value as FeedKind)}
             >
               <Tabs.List
                 variant="line"
@@ -130,13 +173,13 @@
                   <PostCard {post} />
                 {/each}
               </div>
-              <TimelineLoadMore />
+              <TimelineLoadMore feed={activeTab} />
             {:else if feedState === "loading"}
               <TimelineState loading message={t("timeline.loading")} />
             {:else if feedState === "error"}
               <TimelineState
                 message={t("timeline.error", { detail: errorDetail })}
-                onRetry={() => void loadTimeline()}
+                onRetry={() => void loadTimeline(activeTab)}
               />
             {:else if feedState === "signed-out"}
               <TimelineState message={t("timeline.signedOut")} />

@@ -2,14 +2,26 @@ use std::sync::Arc;
 
 use atrium_api::app::bsky::embed::external::ViewDataRefs as ExternalViewDataRefs;
 use atrium_api::app::bsky::feed::defs::{FeedViewPost, PostViewEmbedRefs};
-use atrium_api::app::bsky::feed::get_timeline;
 use atrium_api::app::bsky::feed::post;
+use atrium_api::app::bsky::feed::{get_feed, get_timeline};
 use atrium_api::types::{Object, TryFromUnknown, Union};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::auth::ViewerAgent;
 use crate::error::AppError;
+
+/// Bluesky's curated Discover feed.
+const DISCOVER_FEED_URI: &str =
+    "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot";
+
+/// Which timeline feed to fetch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TimelineFeed {
+    Following,
+    Discover,
+}
 
 /// One page of the authenticated home timeline.
 #[derive(Debug, Serialize)]
@@ -92,32 +104,51 @@ pub struct PostImage {
     pub height: Option<u64>,
 }
 
-/// Fetch the authenticated home timeline using the active viewer agent.
+/// Fetch one page of the requested feed using the active viewer agent.
 ///
 /// # Errors
 ///
 /// Returns [`AppError::Timeline`] when the `AppView` request fails.
 pub async fn fetch_timeline(
     agent: &Arc<ViewerAgent>,
+    feed_kind: TimelineFeed,
     cursor: Option<String>,
 ) -> Result<TimelinePage, AppError> {
-    let params = get_timeline::ParametersData {
-        algorithm: None,
-        cursor,
-        limit: None,
-        since: None,
+    let (feed, cursor) = match feed_kind {
+        TimelineFeed::Following => {
+            let params = get_timeline::ParametersData {
+                algorithm: None,
+                cursor,
+                limit: None,
+                since: None,
+            };
+            let output = agent
+                .api
+                .app
+                .bsky
+                .feed
+                .get_timeline(params.into())
+                .await
+                .map_err(|error| AppError::Timeline(error.to_string()))?;
+            (output.data.feed, output.data.cursor)
+        }
+        TimelineFeed::Discover => {
+            let params = get_feed::ParametersData {
+                cursor,
+                feed: DISCOVER_FEED_URI.to_string(),
+                limit: None,
+            };
+            let output = agent
+                .api
+                .app
+                .bsky
+                .feed
+                .get_feed(params.into())
+                .await
+                .map_err(|error| AppError::Timeline(error.to_string()))?;
+            (output.data.feed, output.data.cursor)
+        }
     };
-
-    let output = agent
-        .api
-        .app
-        .bsky
-        .feed
-        .get_timeline(params.into())
-        .await
-        .map_err(|error| AppError::Timeline(error.to_string()))?;
-
-    let get_timeline::OutputData { feed, cursor, .. } = output.data;
 
     Ok(TimelinePage {
         posts: feed.into_iter().filter_map(map_feed_post).collect(),
@@ -255,6 +286,18 @@ mod tests {
 
     fn feed_from(json: serde_json::Value) -> get_timeline::OutputData {
         serde_json::from_value(json).unwrap()
+    }
+
+    #[test]
+    fn deserializes_feed_names() {
+        assert_eq!(
+            serde_json::from_str::<TimelineFeed>("\"following\"").unwrap(),
+            TimelineFeed::Following
+        );
+        assert_eq!(
+            serde_json::from_str::<TimelineFeed>("\"discover\"").unwrap(),
+            TimelineFeed::Discover
+        );
     }
 
     #[test]

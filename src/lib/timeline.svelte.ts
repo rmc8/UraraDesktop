@@ -34,22 +34,36 @@ interface WireTimelinePage {
 }
 
 export type TimelineStatus = "idle" | "loading" | "ready" | "error";
+export type FeedKind = "following" | "discover";
 
-export const timeline = $state<{
+export interface FeedState {
   status: TimelineStatus;
   posts: TimelinePost[];
   cursor: string | null;
   loadingMore: boolean;
   error: AppError | null;
   loadMoreError: AppError | null;
-}>({
-  status: "idle",
-  posts: [],
-  cursor: null,
-  loadingMore: false,
-  error: null,
-  loadMoreError: null,
+}
+
+function emptyFeedState(): FeedState {
+  return {
+    status: "idle",
+    posts: [],
+    cursor: null,
+    loadingMore: false,
+    error: null,
+    loadMoreError: null,
+  };
+}
+
+const feedStates = $state<Record<FeedKind, FeedState>>({
+  following: emptyFeedState(),
+  discover: emptyFeedState(),
 });
+
+export function timelineFor(feed: FeedKind): FeedState {
+  return feedStates[feed];
+}
 
 function mapAuthor(author: WireAuthor): PostAuthor {
   const name = author.displayName?.trim() || author.handle;
@@ -77,54 +91,64 @@ function mapPost(post: WirePost): TimelinePost {
   };
 }
 
-export async function loadTimeline(): Promise<void> {
+export async function loadTimeline(feed: FeedKind): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
-  if (timeline.status === "loading") return;
+  const state = feedStates[feed];
+  if (state.status === "loading") return;
 
-  timeline.status = "loading";
-  timeline.error = null;
+  state.status = "loading";
+  state.error = null;
 
   try {
     const page = await invoke<WireTimelinePage>("get_timeline", {
+      feed,
       cursor: null,
     });
-    timeline.posts = page.posts.map(mapPost);
-    timeline.cursor = page.cursor ?? null;
-    timeline.status = "ready";
+    if (auth.status !== "ready") return;
+    state.posts = page.posts.map(mapPost);
+    state.cursor = page.cursor ?? null;
+    state.status = "ready";
   } catch (error) {
-    timeline.error = toAppError(error, "timeline");
-    timeline.status = "error";
+    if (auth.status !== "ready") return;
+    state.error = toAppError(error, "timeline");
+    state.status = "error";
   }
 }
 
-export async function loadMoreTimeline(): Promise<void> {
+export async function loadMoreTimeline(feed: FeedKind): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
-  if (timeline.status !== "ready" || timeline.loadingMore || !timeline.cursor)
-    return;
+  const state = feedStates[feed];
+  if (state.status !== "ready" || state.loadingMore || !state.cursor) return;
 
-  timeline.loadingMore = true;
-  timeline.loadMoreError = null;
+  state.loadingMore = true;
+  state.loadMoreError = null;
 
   try {
     const page = await invoke<WireTimelinePage>("get_timeline", {
-      cursor: timeline.cursor,
+      feed,
+      cursor: state.cursor,
     });
-    const existing = new Set(timeline.posts.map((post) => post.id));
+    if (auth.status !== "ready") return;
+    const existing = new Set(state.posts.map((post) => post.id));
     const next = page.posts.map(mapPost).filter((post) => !existing.has(post.id));
-    timeline.posts = [...timeline.posts, ...next];
-    timeline.cursor = page.cursor ?? null;
+    state.posts = [...state.posts, ...next];
+    state.cursor = page.cursor ?? null;
   } catch (error) {
-    timeline.loadMoreError = toAppError(error, "timeline");
+    if (auth.status === "ready") {
+      state.loadMoreError = toAppError(error, "timeline");
+    }
   } finally {
-    timeline.loadingMore = false;
+    state.loadingMore = false;
   }
 }
 
 export function clearTimeline(): void {
-  timeline.status = "idle";
-  timeline.posts = [];
-  timeline.cursor = null;
-  timeline.loadingMore = false;
-  timeline.error = null;
-  timeline.loadMoreError = null;
+  for (const state of Object.values(feedStates)) {
+    state.status = "idle";
+    state.posts = [];
+    state.cursor = null;
+    state.loadingMore = false;
+    state.error = null;
+    state.loadMoreError = null;
+  }
 }
