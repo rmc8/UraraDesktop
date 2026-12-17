@@ -3,6 +3,7 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Globe from "@lucide/svelte/icons/globe";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import UserPlus from "@lucide/svelte/icons/user-plus";
   import X from "@lucide/svelte/icons/x";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
@@ -17,6 +18,7 @@
   import {
     accountList,
     auth,
+    cancelAuthAttempt,
     isAuthInProgress,
     isTauriRuntime,
     loadAccounts,
@@ -34,8 +36,19 @@
 
   let tauri = $state(true);
   let showPassword = $state(false);
+  let addingAccount = $state(false);
   let identifier = $state("");
   let password = $state("");
+
+  let seenSelection = auth.selection;
+  $effect(() => {
+    const selection = auth.selection;
+    if (selection !== seenSelection) {
+      seenSelection = selection;
+      addingAccount = false;
+      showPassword = false;
+    }
+  });
 
   onMount(() => {
     tauri = isTauriRuntime();
@@ -131,6 +144,89 @@
   </div>
 {/snippet}
 
+{#snippet signInOptions()}
+  <Button
+    type="button"
+    disabled={!tauri}
+    onclick={() => void signIn()}
+    class="h-9 w-full gap-2 rounded-lg text-sm font-medium"
+  >
+    <ExternalLink data-icon="inline-start" />
+    {t("login.loginButton")}
+  </Button>
+  <p class="mt-3 text-xs leading-relaxed text-ink-faint">
+    {t("login.passwordNote")}
+  </p>
+  <div class="mt-4 border-t border-line pt-3">
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      class="h-8 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
+      aria-expanded={showPassword}
+      onclick={() => (showPassword = !showPassword)}
+    >
+      {showPassword
+        ? t("login.appPasswordHide")
+        : t("login.appPasswordToggle")}
+    </Button>
+    {#if showPassword}
+      <form onsubmit={submitPassword} class="mt-2 flex flex-col gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="text-xs text-ink-muted">
+            {t("login.identifierLabel")}
+          </span>
+          <span class="relative block">
+            <Globe
+              class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"
+            />
+            <Input
+              type="text"
+              bind:value={identifier}
+              placeholder="handle.bsky.social"
+              autocomplete="username"
+              spellcheck="false"
+              class="h-9 rounded-lg border-line bg-panel pl-9 text-sm text-ink placeholder:text-ink-faint focus-visible:border-brand/50 focus-visible:ring-brand/20"
+            />
+          </span>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-xs text-ink-muted">
+            {t("login.appPasswordLabel")}
+          </span>
+          <Input
+            type="password"
+            bind:value={password}
+            autocomplete="current-password"
+            class="h-9 rounded-lg border-line bg-panel text-sm text-ink focus-visible:border-brand/50 focus-visible:ring-brand/20"
+          />
+        </label>
+        <Button
+          type="submit"
+          disabled={!tauri || !identifier.trim() || !password}
+          class="h-9 w-full gap-2 rounded-lg text-sm font-medium"
+        >
+          {t("login.appPasswordSubmit")}
+        </Button>
+      </form>
+      <p class="mt-2 text-xs leading-relaxed text-ink-faint">
+        {t("login.appPasswordNote")}
+      </p>
+    {/if}
+  </div>
+  {#if !tauri}
+    <p
+      class="mt-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs leading-relaxed text-ink-muted"
+    >
+      {t("login.browserPreviewPrefix")}
+      {" "}
+      <code class="font-mono">pnpm tauri dev</code>
+      {" "}
+      {t("login.browserPreviewSuffix")}
+    </p>
+  {/if}
+{/snippet}
+
 {#snippet body()}
   {#if accounts.length > 0 && (!auth.account || accounts.length > 1)}
     <div class="mb-4 flex flex-col gap-1">
@@ -171,7 +267,7 @@
 
     <Separator class="my-3 bg-line" />
 
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <Button
         variant="outline"
         size="sm"
@@ -183,12 +279,26 @@
       <Button
         variant="ghost"
         size="sm"
+        class="h-8 gap-1.5 rounded-lg px-2 text-sm text-ink-muted hover:text-ink"
+        aria-expanded={addingAccount}
+        onclick={() => (addingAccount = !addingAccount)}
+      >
+        <UserPlus data-icon="inline-start" />
+        {addingAccount ? t("login.cancel") : t("login.addAccount")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
         class="ml-auto h-8 rounded-lg px-2 text-sm text-ink-faint hover:text-danger"
         onclick={() => void signOut()}
       >
         {t("login.disconnect")}
       </Button>
     </div>
+    {#if addingAccount}
+      <Separator class="my-3 bg-line" />
+      {@render signInOptions()}
+    {/if}
   {:else if inProgress}
     <div class="flex items-center gap-2.5 text-sm text-ink-muted">
       <LoaderCircle class="animate-spin text-brand" />
@@ -206,91 +316,12 @@
       variant="ghost"
       size="sm"
       class="mt-2 h-8 rounded-lg px-2 text-sm text-ink-faint hover:text-ink"
-      onclick={() => void signOut()}
+      onclick={() => void cancelAuthAttempt()}
     >
       {t("login.cancel")}
     </Button>
   {:else}
-    <Button
-      type="button"
-      disabled={!tauri}
-      onclick={() => void signIn()}
-      class="h-9 w-full gap-2 rounded-lg text-sm font-medium"
-    >
-      <ExternalLink data-icon="inline-start" />
-      {t("login.loginButton")}
-    </Button>
-    <p class="mt-3 text-xs leading-relaxed text-ink-faint">
-      {t("login.passwordNote")}
-    </p>
-    <div class="mt-4 border-t border-line pt-3">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        class="h-8 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
-        aria-expanded={showPassword}
-        onclick={() => (showPassword = !showPassword)}
-      >
-        {showPassword
-          ? t("login.appPasswordHide")
-          : t("login.appPasswordToggle")}
-      </Button>
-      {#if showPassword}
-        <form onsubmit={submitPassword} class="mt-2 flex flex-col gap-3">
-          <label class="flex flex-col gap-1">
-            <span class="text-xs text-ink-muted">
-              {t("login.identifierLabel")}
-            </span>
-            <span class="relative block">
-              <Globe
-                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"
-              />
-              <Input
-                type="text"
-                bind:value={identifier}
-                placeholder="handle.bsky.social"
-                autocomplete="username"
-                spellcheck="false"
-                class="h-9 rounded-lg border-line bg-panel pl-9 text-sm text-ink placeholder:text-ink-faint focus-visible:border-brand/50 focus-visible:ring-brand/20"
-              />
-            </span>
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-xs text-ink-muted">
-              {t("login.appPasswordLabel")}
-            </span>
-            <Input
-              type="password"
-              bind:value={password}
-              autocomplete="current-password"
-              class="h-9 rounded-lg border-line bg-panel text-sm text-ink focus-visible:border-brand/50 focus-visible:ring-brand/20"
-            />
-          </label>
-          <Button
-            type="submit"
-            disabled={!tauri || !identifier.trim() || !password}
-            class="h-9 w-full gap-2 rounded-lg text-sm font-medium"
-          >
-            {t("login.appPasswordSubmit")}
-          </Button>
-        </form>
-        <p class="mt-2 text-xs leading-relaxed text-ink-faint">
-          {t("login.appPasswordNote")}
-        </p>
-      {/if}
-    </div>
-    {#if !tauri}
-      <p
-        class="mt-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs leading-relaxed text-ink-muted"
-      >
-        {t("login.browserPreviewPrefix")}
-        {" "}
-        <code class="font-mono">pnpm tauri dev</code>
-        {" "}
-        {t("login.browserPreviewSuffix")}
-      </p>
-    {/if}
+    {@render signInOptions()}
   {/if}
 
   {#if auth.error}

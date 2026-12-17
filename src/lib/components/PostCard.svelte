@@ -12,6 +12,7 @@
   import { isTauriRuntime } from "$lib/auth.svelte";
   import { Button } from "$lib/components/ui/button";
   import { t } from "$lib/i18n.svelte";
+  import { navigate } from "$lib/navigation.svelte";
   import { hostOf, type TimelinePost } from "$lib/post";
   import { formatRelativeTime } from "$lib/time";
   import { cn } from "$lib/utils";
@@ -73,6 +74,11 @@
     repostsDelta += next ? 1 : -1;
   }
 
+  function openProfile() {
+    const did = post.author.did;
+    if (did) navigate({ kind: "profile", actor: did });
+  }
+
   async function openExternal(event: MouseEvent, uri: string) {
     event.preventDefault();
     if (isTauriRuntime()) {
@@ -94,7 +100,13 @@
   )}
 >
   <div class="flex gap-3">
-    <div class="shrink-0">
+    <button
+      type="button"
+      disabled={!post.author.did}
+      onclick={openProfile}
+      aria-label={post.author.name}
+      class="block shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55 disabled:cursor-default"
+    >
       {#if post.author.avatar}
         <img
           src={post.author.avatar}
@@ -110,13 +122,22 @@
           {post.author.initial}
         </div>
       {/if}
-    </div>
+    </button>
 
     <div class="min-w-0 flex-1">
       <div class="flex items-baseline gap-2">
-        <span class="truncate text-sm font-medium">{post.author.name}</span>
-        <span class="truncate text-xs text-ink-faint">@{post.author.handle}</span>
-        <span class="text-xs tabular-nums text-ink-faint">
+        <button
+          type="button"
+          disabled={!post.author.did}
+          onclick={openProfile}
+          class="flex min-w-0 items-baseline gap-2 text-left hover:underline disabled:cursor-default disabled:no-underline"
+        >
+          <span class="truncate text-sm font-medium">{post.author.name}</span>
+          <span class="truncate text-xs text-ink-faint">
+            @{post.author.handle}
+          </span>
+        </button>
+        <span class="shrink-0 text-xs tabular-nums text-ink-faint">
           · {formatRelativeTime(post.createdAt)}
         </span>
         <Button

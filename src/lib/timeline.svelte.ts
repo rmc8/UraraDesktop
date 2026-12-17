@@ -4,36 +4,11 @@ import { auth, isTauriRuntime } from "$lib/auth.svelte";
 import type { DeckColumn } from "$lib/deck.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import {
-  initialFor,
-  toneFor,
-  type PostAuthor,
-  type PostEmbed,
-  type TimelinePost,
-} from "$lib/post";
-
-interface WireAuthor {
-  did: string;
-  displayName?: string | null;
-  handle: string;
-  avatar?: string | null;
-}
-
-interface WirePost {
-  id: string;
-  author: WireAuthor;
-  createdAt: string;
-  text: string;
-  embed?: PostEmbed | null;
-  stats: { replies: number; reposts: number; likes: number };
-  liked: boolean;
-  reposted: boolean;
-  bookmarked: boolean;
-}
-
-interface WireTimelinePage {
-  posts: WirePost[];
-  cursor?: string | null;
-}
+  mapWirePost,
+  type WirePost,
+  type WireTimelinePage,
+} from "$lib/feedWire";
+import type { TimelinePost } from "$lib/post";
 
 interface WireTimelinePostsEvent {
   feed?: string;
@@ -150,30 +125,8 @@ export function timelineForColumn(id: string): FeedState {
   return slots[columnKey(id)]?.state ?? IDLE_STATE;
 }
 
-function mapAuthor(author: WireAuthor): PostAuthor {
-  const name = author.displayName?.trim() || author.handle;
-  return {
-    did: author.did,
-    name,
-    handle: author.handle,
-    avatar: author.avatar,
-    initial: initialFor(name),
-    tone: toneFor(author.did),
-  };
-}
-
 function mapPost(post: WirePost): TimelinePost {
-  return {
-    id: post.id,
-    author: mapAuthor(post.author),
-    createdAt: post.createdAt,
-    text: post.text,
-    embed: post.embed,
-    stats: post.stats,
-    liked: post.liked,
-    reposted: post.reposted,
-    bookmarked: post.bookmarked,
-  };
+  return mapWirePost(post);
 }
 
 async function loadSlot(key: string): Promise<void> {

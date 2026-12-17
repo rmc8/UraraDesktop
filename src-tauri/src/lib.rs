@@ -1,6 +1,7 @@
 mod auth;
 mod error;
 mod session_store;
+mod social;
 mod stream;
 mod timeline;
 mod viewer;
@@ -9,6 +10,7 @@ use std::sync::Arc;
 
 use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
 use error::AppError;
+use social::{ActorSearchPage, NotificationPage, ProfileSummary};
 use stream::StreamControl;
 use tauri::State;
 use timeline::{SavedFeedSummary, TimelineFeed, TimelinePage};
@@ -143,6 +145,59 @@ async fn list_saved_feeds(state: State<'_, AppState>) -> Result<Vec<SavedFeedSum
 }
 
 #[tauri::command]
+async fn get_notifications(
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<NotificationPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_notifications(&agent, cursor).await
+}
+
+#[tauri::command]
+async fn get_profile(
+    actor: String,
+    state: State<'_, AppState>,
+) -> Result<ProfileSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_profile(&agent, &actor).await
+}
+
+#[tauri::command]
+async fn get_author_feed(
+    actor: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<TimelinePage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_author_feed(&agent, &actor, cursor).await
+}
+
+#[tauri::command]
+async fn search_posts(
+    query: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<TimelinePage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::search_posts(&agent, &query, cursor).await
+}
+
+#[tauri::command]
+async fn search_actors(
+    query: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ActorSearchPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::search_actors(&agent, &query, cursor).await
+}
+
+#[tauri::command]
 async fn start_following_stream(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
@@ -176,6 +231,11 @@ pub fn run() {
             oauth_logout,
             get_timeline,
             list_saved_feeds,
+            get_notifications,
+            get_profile,
+            get_author_feed,
+            search_posts,
+            search_actors,
             start_following_stream,
             stop_following_stream
         ])

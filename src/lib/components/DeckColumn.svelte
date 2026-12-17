@@ -101,7 +101,7 @@
       <DropdownMenu.Content align="end" class="w-44">
         <DropdownMenu.Item disabled={preview} onSelect={refresh}>
           <RefreshCw data-icon="inline-start" />
-          {t("deck.refresh")}
+          {t("common.refresh")}
         </DropdownMenu.Item>
         <DropdownMenu.Item
           disabled={index === 0}

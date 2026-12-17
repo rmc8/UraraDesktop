@@ -10,19 +10,29 @@
   import { Input } from "$lib/components/ui/input";
   import { getRailShortcuts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
+  import { selectView } from "$lib/navigation.svelte";
+  import { runSearch, searchState } from "$lib/search.svelte";
 
   const shortcuts = $derived(getRailShortcuts());
+
+  function submitSearch(event: SubmitEvent) {
+    event.preventDefault();
+    if (!searchState.query.trim()) return;
+    selectView({ kind: "search" });
+    void runSearch();
+  }
 </script>
 
 <aside
   class="hidden h-full w-[336px] shrink-0 flex-col gap-4 overflow-y-auto px-6 py-5 lg:flex"
 >
-  <div class="relative shrink-0">
+  <form onsubmit={submitSearch} class="relative shrink-0">
     <Search
       class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"
     />
     <Input
       type="search"
+      bind:value={searchState.query}
       placeholder={t("search.placeholder")}
       aria-label={t("search.placeholder")}
       class="h-10 rounded-lg border-line bg-panel-2 pl-9 pr-14 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
@@ -32,7 +42,7 @@
     >
       ⌘K
     </kbd>
-  </div>
+  </form>
 
   <Card class="shrink-0 gap-0 py-0 ring-line">
     <CardHeader class="flex flex-row items-center justify-between px-4 pb-0 pt-4">

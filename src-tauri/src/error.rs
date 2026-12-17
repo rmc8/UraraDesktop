@@ -29,6 +29,10 @@ pub enum AppError {
     SessionRefresh(String),
     #[error("Failed to load timeline: {0}")]
     Timeline(String),
+    #[error("Failed to load notifications: {0}")]
+    Notifications(String),
+    #[error("Search failed: {0}")]
+    Search(String),
 }
 
 impl AppError {
@@ -45,6 +49,8 @@ impl AppError {
             Self::Profile(_) => "profile",
             Self::SessionRefresh(_) => "sessionRefresh",
             Self::Timeline(_) => "timeline",
+            Self::Notifications(_) => "notifications",
+            Self::Search(_) => "search",
         }
     }
 
@@ -56,7 +62,9 @@ impl AppError {
             | Self::Callback(detail)
             | Self::Profile(detail)
             | Self::SessionRefresh(detail)
-            | Self::Timeline(detail) => Some(detail),
+            | Self::Timeline(detail)
+            | Self::Notifications(detail)
+            | Self::Search(detail) => Some(detail),
             Self::IncompleteCallback
             | Self::NotAuthenticated
             | Self::OAuthNotStarted

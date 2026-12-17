@@ -78,13 +78,58 @@ function fail(error: unknown, fallbackCode: string): void {
   auth.error = toAppError(error, fallbackCode);
 }
 
+function restoreOrFail(
+  previous: AccountSummary | null,
+  error: unknown,
+  fallbackCode: string,
+): void {
+  if (previous) {
+    auth.account = previous;
+    auth.status = "ready";
+    auth.error = toAppError(error, fallbackCode);
+    return;
+  }
+  fail(error, fallbackCode);
+}
+
+// While adding another account over OAuth, keep the current account so a failed
+// or cancelled flow restores it instead of leaving the app signed out.
+let pendingPreviousAccount: AccountSummary | null = null;
+let oauthFlowActive = false;
+let passwordFlow = 0;
+
+export async function cancelAuthAttempt(): Promise<void> {
+  if (pendingPreviousAccount) {
+    const previous = pendingPreviousAccount;
+    pendingPreviousAccount = null;
+    oauthFlowActive = false;
+    passwordFlow += 1;
+    auth.account = previous;
+    auth.status = "ready";
+    auth.error = null;
+    return;
+  }
+  await signOut();
+}
+
 async function handleCallback(payload: OAuthCallbackPayload): Promise<void> {
+  if (!oauthFlowActive) return;
+  oauthFlowActive = false;
   if (payload.error) {
-    auth.status = "error";
-    auth.error = {
+    const previous = pendingPreviousAccount;
+    pendingPreviousAccount = null;
+    const error = {
       code: "callbackDenied",
       detail: payload.errorDescription ?? payload.error,
     };
+    if (previous) {
+      auth.account = previous;
+      auth.status = "ready";
+      auth.error = error;
+      return;
+    }
+    auth.status = "error";
+    auth.error = error;
     return;
   }
 
@@ -95,13 +140,16 @@ async function handleCallback(payload: OAuthCallbackPayload): Promise<void> {
     const account = await invoke<AccountSummary>("oauth_complete", {
       callback: payload,
     });
+    pendingPreviousAccount = null;
     auth.account = account;
     auth.status = "ready";
     auth.selection += 1;
     await loadAccounts();
   } catch (error) {
+    const previous = pendingPreviousAccount;
+    pendingPreviousAccount = null;
     auth.account = null;
-    fail(error, "callback");
+    restoreOrFail(previous, error, "callback");
   }
 }
 
@@ -154,6 +202,9 @@ export async function signIn(): Promise<void> {
   }
 
   await initAuthListener();
+  const previous = auth.status === "ready" ? auth.account : null;
+  pendingPreviousAccount = previous;
+  oauthFlowActive = true;
   auth.status = "starting";
   auth.error = null;
 
@@ -162,7 +213,9 @@ export async function signIn(): Promise<void> {
     auth.status = "waiting";
     await openUrl(authorizationUrl);
   } catch (error) {
-    fail(error, "authorize");
+    oauthFlowActive = false;
+    pendingPreviousAccount = null;
+    restoreOrFail(previous, error, "authorize");
   }
 }
 
@@ -177,6 +230,8 @@ export async function signInWithPassword(
   }
 
   await initAuthListener();
+  const flow = ++passwordFlow;
+  const previous = auth.status === "ready" ? auth.account : null;
   auth.status = "signingIn";
   auth.error = null;
 
@@ -185,12 +240,26 @@ export async function signInWithPassword(
       identifier,
       password,
     });
+    if (flow !== passwordFlow) {
+      if (previous) {
+        try {
+          await invoke("switch_account", { did: previous.did });
+        } catch {
+          // Keep the local session if reverting the backend fails.
+        }
+        auth.account = previous;
+        auth.status = "ready";
+      }
+      return;
+    }
     auth.account = account;
     auth.status = "ready";
     auth.selection += 1;
     await loadAccounts();
   } catch (error) {
-    fail(error, "passwordLogin");
+    if (flow === passwordFlow) {
+      restoreOrFail(previous, error, "passwordLogin");
+    }
   }
 }
 
@@ -241,6 +310,9 @@ export async function refreshSession(silent = false): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
+  pendingPreviousAccount = null;
+  oauthFlowActive = false;
+  passwordFlow += 1;
   try {
     if (isTauriRuntime()) {
       await invoke("oauth_logout");

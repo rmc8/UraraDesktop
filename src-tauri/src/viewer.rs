@@ -4,10 +4,13 @@ use atrium_common::store::Store;
 
 use atrium_api::agent::Agent;
 use atrium_api::agent::atp_agent::{CredentialSession, store::MemorySessionStore};
-use atrium_api::app::bsky::actor::{get_preferences, get_profile};
+use atrium_api::app::bsky::actor::{get_preferences, get_profile, search_actors};
 use atrium_api::app::bsky::bookmark::get_bookmarks;
-use atrium_api::app::bsky::feed::{get_feed, get_feed_generators, get_posts, get_timeline};
+use atrium_api::app::bsky::feed::{
+    get_author_feed, get_feed, get_feed_generators, get_posts, get_timeline, search_posts,
+};
 use atrium_api::app::bsky::graph::get_follows;
+use atrium_api::app::bsky::notification::list_notifications;
 use atrium_api::com::atproto::server::get_session;
 use atrium_api::types::string::Did;
 use atrium_identity::did::CommonDidResolver;
@@ -221,5 +224,45 @@ impl ViewerAgent {
         params: get_follows::Parameters,
     ) -> Result<get_follows::OutputData, String> {
         viewer_call!(self, params, graph, get_follows)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_notifications(
+        &self,
+        params: list_notifications::Parameters,
+    ) -> Result<list_notifications::OutputData, String> {
+        viewer_call!(self, params, notification, list_notifications)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_author_feed(
+        &self,
+        params: get_author_feed::Parameters,
+    ) -> Result<get_author_feed::OutputData, String> {
+        viewer_call!(self, params, feed, get_author_feed)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn search_posts(
+        &self,
+        params: search_posts::Parameters,
+    ) -> Result<search_posts::OutputData, String> {
+        viewer_call!(self, params, feed, search_posts)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn search_actors(
+        &self,
+        params: search_actors::Parameters,
+    ) -> Result<search_actors::OutputData, String> {
+        viewer_call!(self, params, actor, search_actors)
     }
 }

@@ -4,7 +4,7 @@ A desktop client for Bluesky / AT Protocol built with Tauri 2, SvelteKit, and an
 
 ## Status
 
-Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, the live Following and Discover feeds with cursor pagination, infinite scroll, live Jetstream updates for Following, periodic latest-post refresh, and a configurable deck layout (Following, Discover, Bookmarks, and saved custom feeds) are implemented. Other domain APIs still use demo data.
+Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, multi-account switching and adding, the live Following and Discover feeds with cursor pagination, infinite scroll, live Jetstream updates for Following, periodic latest-post refresh, a configurable deck layout (Following, Discover, Bookmarks, and saved custom feeds), and read-only Notifications, Profiles, and Search are implemented. Posting, engagement actions, and chat still use demo data or are not connected.
 
 ## Stack
 
@@ -51,9 +51,10 @@ The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
 - `refresh_session` validates the active account (forcing a `refreshSession` for app-password sessions) and refreshes its profile; `ATrium` otherwise refreshes expired tokens automatically on API calls, persisting rotated OAuth sessions through the keychain store. The dialog has a session-refresh button and `+page.svelte` silently refreshes every 15 minutes while visible.
 - `get_timeline` takes a `TimelineFeed` object (`{"kind":"following"}`, `discover`, `bookmarks`, or `feed` with a validated `at://` `uri`) and an optional cursor: Following uses `app.bsky.feed.getTimeline`, Discover uses `app.bsky.feed.getFeed` with Bluesky's curated Discover feed, Bookmarks uses `app.bsky.bookmark.getBookmarks`, and custom feeds use `app.bsky.feed.getFeed`. `list_saved_feeds` reads `SavedFeedsPrefV2`/legacy saved feeds (excluding Discover) and resolves titles via `getFeedGenerators`.
 - `start_following_stream` opens a Jetstream v2 WebSocket (`wss://jetstream.us-east.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents`) filtered to followed DIDs, hydrates new `app.bsky.feed.post` commits with `getPosts`, and emits `timeline-new-posts`; `stop_following_stream` (and logout) cancels it. Discover still refreshes via the 20s polling fallback.
-- Multiple accounts are supported: the account dialog opens from the sidebar account row in every layout and lists saved accounts (`list_accounts`). `switch_account` makes another saved account active (restoring its OAuth agent on demand), `oauth_logout` signs out the active account while keeping it saved, and `remove_account` revokes and deletes it. Switching stops the stream and the frontend reloads every feed and deck column.
+- Multiple accounts are supported: the account dialog opens from the sidebar account row in every layout and lists saved accounts (`list_accounts`). `switch_account` makes another saved account active (restoring its OAuth agent on demand), `oauth_logout` signs out the active account while keeping it saved, and `remove_account` revokes and deletes it. Switching stops the stream and the frontend reloads every feed and deck column. The connected dialog's "Add account" toggle lets you sign in another account (OAuth or app password) without signing out first; failures restore the active account.
 - Deck columns are stored in localStorage (`urara-desktop.deck`): add columns from the built-in feeds or saved custom feeds, refresh/move/remove them from the column menu. The sidebar compose button opens the shared composer dialog.
-- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `password_login`, `oauth_complete`, `refresh_session`, `oauth_current_account`, `list_accounts`, `switch_account`, `remove_account`, `oauth_logout`, `get_timeline`, `list_saved_feeds`, `start_following_stream`, `stop_following_stream`.
+- Read-only display views: Notifications (`get_notifications` via `app.bsky.notification.listNotifications`), Profiles (`get_profile` + `get_author_feed`), and Search (`search_posts` + `search_actors`) are shown from the sidebar and by clicking post authors. `list_notifications` / `get_profile` map into DTOs in `src-tauri/src/social.rs`; only `http`/`https` avatar and banner URLs are forwarded, and these views paginate with the same IntersectionObserver pattern as timelines.
+- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `password_login`, `oauth_complete`, `refresh_session`, `oauth_current_account`, `list_accounts`, `switch_account`, `remove_account`, `oauth_logout`, `get_timeline`, `list_saved_feeds`, `get_notifications`, `get_profile`, `get_author_feed`, `search_posts`, `search_actors`, `start_following_stream`, `stop_following_stream`.
 
 > **Storage note:** OAuth sessions and DPoP keys for every saved account are stored in one encrypted keychain entry (macOS Keychain / Windows Credential Manager / Linux Secret Service) under service `com.rmc8.desktop.urara`, together with profile summaries and the last active DID. `src-tauri/src/session_store.rs` wraps `keyring`; the previous single-account entry is migrated on read. `remove_account` clears the account locally even if server-side revocation fails. App-password sessions are never written to the keychain. When the keychain refuses access (locked keychain or an unbundled dev binary), accounts stay in memory for the current run and a warning is logged instead of failing login.
 
@@ -68,6 +69,10 @@ src/                     SvelteKit frontend
   lib/deck.svelte.ts     Persisted deck column model (urara-desktop.deck)
   lib/timeline.svelte.ts Per-slot feed state for single tabs and deck columns
   lib/timelineLifecycle.svelte.ts Account-driven loading, stream, and refresh effects
+  lib/navigation.svelte.ts  View stack for home, notifications, search, and profiles
+  lib/notifications.svelte.ts Notifications pagination state
+  lib/profile.svelte.ts    Profile header and author feed state
+  lib/search.svelte.ts     Post and actor search state
   lib/savedFeeds.svelte.ts Saved custom feed list from list_saved_feeds
 src-tauri/               Tauri + Rust backend
   src/lib.rs             Tauri commands and app setup
@@ -75,6 +80,7 @@ src-tauri/               Tauri + Rust backend
   src/viewer.rs          ViewerAgent wrapping OAuth and app-password ATrium agents
   src/session_store.rs   Multi-account OS keychain session store (`keyring`)
   src/timeline.rs        Timeline feed fetch (following/discover/bookmarks/custom) and DTO mapping
+  src/social.rs          Notifications, profile, author feed, and search read layer
   src/stream.rs          Jetstream live following-feed stream
   src/error.rs           Typed command errors
   capabilities/          Tauri permissions (default window + opener/event)
@@ -90,7 +96,8 @@ src-tauri/               Tauri + Rust backend
 - [x] Rust read layer for the home timeline (ATrium / `atrium-api`) with pagination
 - [x] Live Following feed updates over Jetstream with reconnect/backoff
 - [x] Configurable deck columns persisted locally (Following, Discover, Bookmarks, saved custom feeds)
-- [ ] Rust commands for notifications, chat, search, and posting
+- [x] Notifications, profiles, and post/actor search read views
+- [ ] Rust commands for chat and posting
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Composer with RichText facets and image/ALT upload
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)

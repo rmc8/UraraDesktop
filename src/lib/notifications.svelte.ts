@@ -1,0 +1,125 @@
+import { invoke } from "@tauri-apps/api/core";
+import { auth, isTauriRuntime } from "$lib/auth.svelte";
+import { toAppError, type AppError } from "$lib/errors";
+import { mapWireAuthor, type WireAuthor } from "$lib/feedWire";
+import type { PostAuthor } from "$lib/post";
+
+interface WireNotification {
+  id: string;
+  reason: string;
+  author: WireAuthor;
+  text: string;
+  indexedAt: string;
+  isRead: boolean;
+}
+
+interface WireNotificationPage {
+  notifications: WireNotification[];
+  cursor?: string | null;
+}
+
+export interface NotificationItem {
+  id: string;
+  reason: string;
+  author: PostAuthor;
+  text: string;
+  indexedAt: string;
+  isRead: boolean;
+}
+
+export type NotificationsStatus = "idle" | "loading" | "ready" | "error";
+
+export const notificationsState = $state<{
+  status: NotificationsStatus;
+  items: NotificationItem[];
+  cursor: string | null;
+  loadingMore: boolean;
+  error: AppError | null;
+  loadMoreError: AppError | null;
+}>({
+  status: "idle",
+  items: [],
+  cursor: null,
+  loadingMore: false,
+  error: null,
+  loadMoreError: null,
+});
+
+function mapNotification(item: WireNotification): NotificationItem {
+  return {
+    id: item.id,
+    reason: item.reason,
+    author: mapWireAuthor(item.author),
+    text: item.text,
+    indexedAt: item.indexedAt,
+    isRead: item.isRead,
+  };
+}
+
+export async function loadNotifications(force = false): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  if (notificationsState.status === "loading") return;
+  if (notificationsState.status === "ready" && !force) return;
+
+  const selection = auth.selection;
+  notificationsState.status = "loading";
+  notificationsState.error = null;
+  notificationsState.loadMoreError = null;
+
+  try {
+    const page = await invoke<WireNotificationPage>("get_notifications", {
+      cursor: null,
+    });
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    notificationsState.items = page.notifications.map(mapNotification);
+    notificationsState.cursor = page.cursor ?? null;
+    notificationsState.status = "ready";
+  } catch (error) {
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    notificationsState.error = toAppError(error, "notifications");
+    notificationsState.status = "error";
+  }
+}
+
+export async function loadMoreNotifications(): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  if (
+    notificationsState.status !== "ready" ||
+    notificationsState.loadingMore ||
+    !notificationsState.cursor
+  ) {
+    return;
+  }
+
+  const selection = auth.selection;
+  notificationsState.loadingMore = true;
+  notificationsState.loadMoreError = null;
+
+  try {
+    const page = await invoke<WireNotificationPage>("get_notifications", {
+      cursor: notificationsState.cursor,
+    });
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    const existing = new Set(notificationsState.items.map((item) => item.id));
+    const next = page.notifications
+      .map(mapNotification)
+      .filter((item) => !existing.has(item.id));
+    notificationsState.items = [...notificationsState.items, ...next];
+    notificationsState.cursor = page.cursor ?? null;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      notificationsState.loadMoreError = toAppError(error, "notifications");
+    }
+  } finally {
+    notificationsState.loadingMore = false;
+  }
+}
+
+export function clearNotifications(): void {
+  notificationsState.status = "idle";
+  notificationsState.items = [];
+  notificationsState.cursor = null;
+  notificationsState.loadingMore = false;
+  notificationsState.error = null;
+  notificationsState.loadMoreError = null;
+}

@@ -2,25 +2,21 @@
   import type { Component } from "svelte";
   import type { LucideIcon } from "@lucide/svelte";
   import Bell from "@lucide/svelte/icons/bell";
-  import Bookmark from "@lucide/svelte/icons/bookmark";
   import Globe from "@lucide/svelte/icons/globe";
   import House from "@lucide/svelte/icons/house";
-  import Layers from "@lucide/svelte/icons/layers";
-  import List from "@lucide/svelte/icons/list";
-  import Mail from "@lucide/svelte/icons/mail";
   import Moon from "@lucide/svelte/icons/moon";
   import Pen from "@lucide/svelte/icons/pen";
   import Search from "@lucide/svelte/icons/search";
   import Sun from "@lucide/svelte/icons/sun";
   import LayoutToggle from "./LayoutToggle.svelte";
   import LoginPanel from "./LoginPanel.svelte";
-  import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import UraraLogo from "./UraraLogo.svelte";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/auth.svelte";
+  import { nav, selectView, type AppView } from "$lib/navigation.svelte";
   import { theme, toggleTheme } from "$lib/theme.svelte";
   import {
     i18n,
@@ -36,26 +32,29 @@
     id: string;
     labelKey: string;
     icon: LucideIcon | Component<any>;
-    badge?: number;
-    accentDot?: boolean;
+    view: AppView;
   }
 
-  const groups: NavItem[][] = [
-    [
-      { id: "home", labelKey: "nav.home", icon: House },
-      { id: "search", labelKey: "nav.search", icon: Search },
-      { id: "notifications", labelKey: "nav.notifications", icon: Bell, badge: 3 },
-      { id: "chat", labelKey: "nav.messages", icon: Mail, accentDot: true },
-    ],
-    [
-      { id: "feeds", labelKey: "nav.feeds", icon: Layers },
-      { id: "lists", labelKey: "nav.lists", icon: List },
-      { id: "bookmarks", labelKey: "nav.bookmarks", icon: Bookmark },
-      { id: "standard", labelKey: "nav.standard", icon: StandardSiteLogo },
-    ],
+  const navItems: NavItem[] = [
+    { id: "home", labelKey: "nav.home", icon: House, view: { kind: "home" } },
+    {
+      id: "search",
+      labelKey: "nav.search",
+      icon: Search,
+      view: { kind: "search" },
+    },
+    {
+      id: "notifications",
+      labelKey: "nav.notifications",
+      icon: Bell,
+      view: { kind: "notifications" },
+    },
   ];
 
-  let active = $state("home");
+  function isActive(item: NavItem): boolean {
+    return nav.view.kind === item.view.kind;
+  }
+
   let accountOpen = $state(false);
   let { onCompose }: { onCompose?: () => void } = $props();
 
@@ -97,38 +96,25 @@
     {t("sidebar.compose")}
   </Button>
 
-  <nav class="mt-5 flex flex-1 flex-col gap-6 overflow-y-auto">
-    {#each groups as group}
-      <div class="flex flex-col gap-1">
-        {#each group as item}
-          {@const NavIcon = item.icon}
-          <Button
-            variant="ghost"
-            onclick={() => (active = item.id)}
-            class={cn(
-              "h-9 w-full justify-start gap-2.5 rounded-lg border border-transparent px-3 text-left text-sm font-normal transition-colors",
-              active === item.id
-                ? "border-line bg-panel-2 font-medium text-ink hover:bg-panel-2 hover:text-ink"
-                : "text-ink-muted hover:bg-panel-2 hover:text-ink",
-            )}
-          >
-            <span class="relative grid size-4 shrink-0 place-items-center">
-              <NavIcon />
-              {#if item.accentDot}
-                <span
-                  class="absolute -right-1 -top-1 size-1.5 rounded-full bg-sun ring-2 ring-panel"
-                ></span>
-              {/if}
-            </span>
-            <span class="flex-1">{t(item.labelKey)}</span>
-            {#if item.badge}
-              <span class="font-mono text-xs tabular-nums text-ink-muted">
-                {item.badge}
-              </span>
-            {/if}
-          </Button>
-        {/each}
-      </div>
+  <nav class="mt-5 flex flex-1 flex-col gap-1 overflow-y-auto">
+    {#each navItems as item}
+      {@const NavIcon = item.icon}
+      <Button
+        variant="ghost"
+        aria-current={isActive(item) ? "page" : undefined}
+        onclick={() => selectView(item.view)}
+        class={cn(
+          "h-9 w-full justify-start gap-2.5 rounded-lg border border-transparent px-3 text-left text-sm font-normal transition-colors",
+          isActive(item)
+            ? "border-line bg-panel-2 font-medium text-ink hover:bg-panel-2 hover:text-ink"
+            : "text-ink-muted hover:bg-panel-2 hover:text-ink",
+        )}
+      >
+        <span class="relative grid size-4 shrink-0 place-items-center">
+          <NavIcon />
+        </span>
+        <span class="flex-1">{t(item.labelKey)}</span>
+      </Button>
     {/each}
   </nav>
 

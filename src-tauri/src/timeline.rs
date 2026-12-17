@@ -185,7 +185,7 @@ async fn fetch_generator_page(
     Ok(page_from_feed(output.feed, output.cursor))
 }
 
-fn page_from_feed(feed: Vec<FeedViewPost>, cursor: Option<String>) -> TimelinePage {
+pub(crate) fn page_from_feed(feed: Vec<FeedViewPost>, cursor: Option<String>) -> TimelinePage {
     TimelinePage {
         posts: feed.into_iter().filter_map(map_feed_post).collect(),
         cursor,
@@ -314,7 +314,7 @@ fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
     map_post_view(feed_item.post)
 }
 
-fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
+pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
     let Object { data: post, .. } = post_view;
 
     let record = match post::RecordData::try_from_unknown(post.record) {
@@ -431,7 +431,7 @@ fn map_embed(embed: Option<Union<PostViewEmbedRefs>>) -> Option<PostEmbed> {
     }
 }
 
-fn is_http_url(uri: &str) -> bool {
+pub(crate) fn is_http_url(uri: &str) -> bool {
     Url::parse(uri).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
 }
 

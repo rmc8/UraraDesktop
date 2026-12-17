@@ -2,8 +2,11 @@
   import Composer from "$lib/components/Composer.svelte";
   import ComposerDialog from "$lib/components/ComposerDialog.svelte";
   import DeckView from "$lib/components/DeckView.svelte";
+  import NotificationsView from "$lib/components/NotificationsView.svelte";
   import PostCard from "$lib/components/PostCard.svelte";
+  import ProfileView from "$lib/components/ProfileView.svelte";
   import RightRail from "$lib/components/RightRail.svelte";
+  import SearchView from "$lib/components/SearchView.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
   import TimelineLoadMore from "$lib/components/TimelineLoadMore.svelte";
   import TimelineState from "$lib/components/TimelineState.svelte";
@@ -12,6 +15,7 @@
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import { layout } from "$lib/layout.svelte";
+  import { nav } from "$lib/navigation.svelte";
   import { initTimelineLifecycle } from "$lib/timelineLifecycle.svelte";
   import {
     loadTimeline,
@@ -54,7 +58,13 @@
 <div class="flex h-screen overflow-hidden">
   <Sidebar onCompose={() => (composerOpen = true)} />
 
-  {#if layout.mode === "deck"}
+  {#if nav.view.kind === "notifications"}
+    <NotificationsView />
+  {:else if nav.view.kind === "search"}
+    <SearchView />
+  {:else if nav.view.kind === "profile"}
+    <ProfileView actor={nav.view.actor} />
+  {:else if layout.mode === "deck"}
     <main class="flex min-w-0 flex-1">
       {#if preview || auth.status === "ready"}
         <DeckView {preview} />

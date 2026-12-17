@@ -1,7 +1,10 @@
 import { untrack } from "svelte";
 import { auth, isAuthInProgress, refreshSession } from "$lib/auth.svelte";
 import { deck } from "$lib/deck.svelte";
+import { clearNotifications } from "$lib/notifications.svelte";
+import { clearProfile } from "$lib/profile.svelte";
 import { clearSavedFeeds } from "$lib/savedFeeds.svelte";
+import { clearSearch } from "$lib/search.svelte";
 import {
   clearTimeline,
   loadColumnTimeline,
@@ -43,6 +46,9 @@ export function initTimelineLifecycle(preview: boolean): void {
         loadedSelection = selection;
         untrack(() => {
           clearSavedFeeds();
+          clearNotifications();
+          clearProfile();
+          clearSearch();
           clearTimeline();
           loadAllFeeds();
         });
@@ -51,6 +57,9 @@ export function initTimelineLifecycle(preview: boolean): void {
       loadedSelection = null;
       untrack(() => {
         clearSavedFeeds();
+        clearNotifications();
+        clearProfile();
+        clearSearch();
         clearTimeline();
       });
     }

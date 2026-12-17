@@ -1,0 +1,105 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
+
+import { auth } from "$lib/auth.svelte";
+import {
+  clearProfile,
+  loadMoreProfile,
+  loadProfile,
+  profileState,
+} from "$lib/profile.svelte";
+
+const profile = {
+  did: "did:plc:alice",
+  handle: "alice.test",
+  displayName: "Alice",
+  followers: 10,
+  follows: 20,
+  posts: 30,
+};
+
+function wirePost(id: string) {
+  return {
+    id,
+    author: { did: "did:plc:alice", handle: "alice.test", displayName: "Alice" },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    text: "Post",
+    stats: { replies: 0, reposts: 0, likes: 0 },
+    liked: false,
+    reposted: false,
+    bookmarked: false,
+  };
+}
+
+describe("profile state", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    clearProfile();
+    Reflect.set(window, "__TAURI_INTERNALS__", {});
+    auth.status = "ready";
+    auth.selection = 1;
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
+    auth.status = "idle";
+    auth.selection = 0;
+    clearProfile();
+  });
+
+  it("loads the profile header and first page together", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      return Promise.resolve({
+        posts: [wirePost("p1")],
+        cursor: "next",
+      });
+    });
+
+    await loadProfile("did:plc:alice");
+
+    expect(profileState.status).toBe("ready");
+    expect(profileState.profile?.handle).toBe("alice.test");
+    expect(profileState.posts).toHaveLength(1);
+    expect(profileState.cursor).toBe("next");
+  });
+
+  it("appends paginated posts without duplicates", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      return Promise.resolve({ posts: [wirePost("p1")], cursor: "next" });
+    });
+    await loadProfile("did:plc:alice");
+
+    invokeMock.mockResolvedValueOnce({
+      posts: [wirePost("p1"), wirePost("p2")],
+      cursor: null,
+    });
+    await loadMoreProfile();
+
+    expect(profileState.posts.map((post) => post.id)).toEqual(["p1", "p2"]);
+    expect(profileState.cursor).toBeNull();
+  });
+
+  it("ignores a stale profile when the actor changes", async () => {
+    let resolveProfile!: (value: unknown) => void;
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") {
+        return new Promise((done) => {
+          resolveProfile = done;
+        });
+      }
+      return Promise.resolve({ posts: [], cursor: null });
+    });
+
+    const pending = loadProfile("did:plc:alice");
+    profileState.actor = "did:plc:bob";
+    resolveProfile(profile);
+    await pending;
+
+    expect(profileState.status).toBe("loading");
+    expect(profileState.profile).toBeNull();
+  });
+});
