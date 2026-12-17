@@ -21,18 +21,17 @@
       (node) => node.dataset.columnId === id,
     );
     if (!target) return;
-    target.scrollIntoView({
-      behavior: "smooth",
-      inline: "nearest",
-      block: "nearest",
-    });
+    target.scrollIntoView({ inline: "nearest", block: "nearest" });
     untrack(() => {
       deckUi.focusColumnId = null;
     });
   });
 </script>
 
-<section bind:this={scroller} class="flex min-w-0 flex-1 overflow-x-auto">
+<section
+  bind:this={scroller}
+  class="flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
+>
   {#each deck.columns as column, index (column.id)}
     {#if column.kind === "profile"}
       <ProfileColumn {column} {index} {preview} />

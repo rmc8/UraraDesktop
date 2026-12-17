@@ -49,7 +49,7 @@
 
 <p
   class={cn(
-    "whitespace-pre-wrap text-sm leading-relaxed text-ink",
+    "whitespace-pre-wrap break-words text-sm leading-relaxed text-ink",
     className,
   )}
 >

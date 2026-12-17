@@ -199,7 +199,7 @@
     </DropdownMenu.Root>
   </header>
 
-  <div class="flex-1 overflow-y-auto">
+  <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
     {#if preview ||
       !isTauriRuntime() ||
       (auth.status !== "ready" && !isAuthInProgress())}
@@ -313,7 +313,7 @@
 
           {#if profile.description}
             <p
-              class="mt-3 line-clamp-4 whitespace-pre-wrap text-sm leading-relaxed text-ink-muted"
+              class="mt-3 line-clamp-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-muted"
             >
               {profile.description}
             </p>

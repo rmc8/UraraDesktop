@@ -261,6 +261,7 @@ export function loadColumnTimelinesIfIdle(
   columns: readonly DeckColumn[],
 ): void {
   for (const column of columns) {
+    if (column.kind === "profile") continue;
     const state = timelineForColumn(column.id);
     if (state.status === "idle") {
       void loadColumnTimeline(column.id);

@@ -125,10 +125,9 @@ async function fetchProfileInto(
       "list_standard_site_articles",
       { actor },
     ).catch(() => []);
-    const [profile, page, articles] = await Promise.all([
+    const [profile, page] = await Promise.all([
       invoke<ProfileSummary>("get_profile", { actor }),
       invoke<WireTimelinePage>("get_author_feed", { actor, cursor: null }),
-      articlesPromise,
     ]);
     if (
       auth.status !== "ready" ||
@@ -138,10 +137,19 @@ async function fetchProfileInto(
       return;
     }
     state.profile = profile;
-    state.standardSite = Array.isArray(articles) ? articles : [];
     state.posts = page.posts.map(mapWirePost);
     state.cursor = page.cursor ?? null;
     state.status = "ready";
+
+    const articles = await articlesPromise;
+    if (
+      auth.status !== "ready" ||
+      auth.selection !== selection ||
+      state.actor !== actor
+    ) {
+      return;
+    }
+    state.standardSite = Array.isArray(articles) ? articles : [];
   } catch (error) {
     if (
       auth.status !== "ready" ||

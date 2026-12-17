@@ -136,7 +136,7 @@
     </DropdownMenu.Root>
   </header>
 
-  <div class="flex-1 overflow-y-auto">
+  <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
     {#if !preview && state && (state.status === "idle" || state.status === "loading")}
       <TimelineState loading message={t("timeline.loading")} />
     {:else if !preview && state && state.status === "error"}
