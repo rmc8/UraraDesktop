@@ -72,6 +72,6 @@ export const ja = {
   "timeline.retry": "再試行",
   "post.articleMeta": "記事 · 読了 {n}分",
   "post.article": "記事",
-  "timeline.loadMore": "さらに読み込む",
+
   "timeline.loadingMore": "さらに読み込んでいます…",
 } as const;

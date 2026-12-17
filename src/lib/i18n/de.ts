@@ -72,6 +72,6 @@ export const de = {
   "timeline.retry": "Erneut versuchen",
   "post.articleMeta": "Artikel · {n} Min. Lesezeit",
   "post.article": "Artikel",
-  "timeline.loadMore": "Mehr laden",
+
   "timeline.loadingMore": "Weitere Beiträge werden geladen…",
 } as const;

@@ -142,6 +142,41 @@ export async function loadMoreTimeline(feed: FeedKind): Promise<void> {
   }
 }
 
+const refreshing = new Set<FeedKind>();
+
+// Fetch the newest page and prepend unseen posts without touching the
+// pagination cursor, so older pages loaded below stay intact.
+export async function refreshTimeline(feed: FeedKind): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const state = feedStates[feed];
+  if (state.status !== "ready" || refreshing.has(feed)) return;
+  refreshing.add(feed);
+
+  try {
+    const page = await invoke<WireTimelinePage>("get_timeline", {
+      feed,
+      cursor: null,
+    });
+    if (auth.status !== "ready") return;
+    const current = state.posts;
+    const seen = new Set(current.map((post) => post.id));
+    const fresh: TimelinePost[] = [];
+    for (const post of page.posts) {
+      const mapped = mapPost(post);
+      if (seen.has(mapped.id)) continue;
+      seen.add(mapped.id);
+      fresh.push(mapped);
+    }
+    if (fresh.length > 0) {
+      state.posts = [...fresh, ...current];
+    }
+  } catch {
+    // Background refresh; keep the current timeline on transient errors.
+  } finally {
+    refreshing.delete(feed);
+  }
+}
+
 export function clearTimeline(): void {
   for (const state of Object.values(feedStates)) {
     state.status = "idle";

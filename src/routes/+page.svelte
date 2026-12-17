@@ -16,6 +16,7 @@
   import {
     clearTimeline,
     loadTimeline,
+    refreshTimeline,
     timelineFor,
     type FeedKind,
   } from "$lib/timeline.svelte";
@@ -101,6 +102,26 @@
     ) {
       untrack(() => clearTimeline());
     }
+  });
+
+  const REFRESH_INTERVAL_MS = 20_000;
+
+  $effect(() => {
+    if (preview || auth.status !== "ready") return;
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshTimeline("following");
+        void refreshTimeline("discover");
+      }
+    };
+    const interval = window.setInterval(refreshVisible, REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshVisible);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
   });
 </script>
 

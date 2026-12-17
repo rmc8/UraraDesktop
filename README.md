@@ -4,7 +4,7 @@ A desktop client for Bluesky / AT Protocol built with Tauri 2, SvelteKit, and an
 
 ## Status
 
-Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, and the live Following and Discover feeds with cursor pagination are implemented. Other domain APIs still use demo data.
+Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, and the live Following and Discover feeds with cursor pagination, infinite scroll, and periodic latest-post refresh are implemented. Other domain APIs still use demo data.
 
 ## Stack
 

@@ -72,6 +72,6 @@ export const ko = {
   "timeline.retry": "다시 시도",
   "post.articleMeta": "글 · 읽는 시간 {n}분",
   "post.article": "글",
-  "timeline.loadMore": "더 불러오기",
+
   "timeline.loadingMore": "더 불러오는 중…",
 } as const;
