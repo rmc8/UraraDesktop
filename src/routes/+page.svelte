@@ -8,6 +8,7 @@
   import RightRail from "$lib/components/RightRail.svelte";
   import SearchView from "$lib/components/SearchView.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
+  import ThreadDetailView from "$lib/components/ThreadDetailView.svelte";
   import TimelineLoadMore from "$lib/components/TimelineLoadMore.svelte";
   import TimelineState from "$lib/components/TimelineState.svelte";
   import * as Tabs from "$lib/components/ui/tabs";
@@ -64,6 +65,8 @@
     <SearchView />
   {:else if nav.view.kind === "profile"}
     <ProfileView actor={nav.view.actor} />
+  {:else if nav.view.kind === "thread"}
+    <ThreadDetailView uri={nav.view.uri} />
   {:else if layout.mode === "deck"}
     <main class="flex min-w-0 flex-1">
       {#if preview || auth.status === "ready"}

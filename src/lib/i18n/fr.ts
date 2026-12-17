@@ -126,4 +126,10 @@ export const fr = {
   "search.error": "La recherche a échoué : {detail}",
   "search.tabPosts": "Publications",
   "search.tabPeople": "Personnes",
+  "action.error": "Impossible de mettre à jour la publication : {detail}",
+  "thread.title": "Fil",
+  "thread.open": "Ouvrir le fil",
+  "thread.loading": "Chargement du fil…",
+  "thread.replies": "Réponses",
+  "thread.error": "Impossible de charger le fil : {detail}",
 } as const;

@@ -2,9 +2,11 @@ import { untrack } from "svelte";
 import { auth, isAuthInProgress, refreshSession } from "$lib/auth.svelte";
 import { deck } from "$lib/deck.svelte";
 import { clearNotifications } from "$lib/notifications.svelte";
+import { clearPostActions } from "$lib/postActions.svelte";
 import { clearProfile } from "$lib/profile.svelte";
 import { clearSavedFeeds } from "$lib/savedFeeds.svelte";
 import { clearSearch } from "$lib/search.svelte";
+import { clearThread } from "$lib/thread.svelte";
 import {
   clearTimeline,
   loadColumnTimeline,
@@ -49,6 +51,8 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearNotifications();
           clearProfile();
           clearSearch();
+          clearThread();
+          clearPostActions();
           clearTimeline();
           loadAllFeeds();
         });
@@ -60,6 +64,8 @@ export function initTimelineLifecycle(preview: boolean): void {
         clearNotifications();
         clearProfile();
         clearSearch();
+        clearThread();
+        clearPostActions();
         clearTimeline();
       });
     }

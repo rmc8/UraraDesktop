@@ -41,6 +41,7 @@ export interface PostStats {
 
 export interface TimelinePost {
   id: string;
+  cid?: string;
   author: PostAuthor;
   createdAt: string;
   text: string;
@@ -49,6 +50,8 @@ export interface TimelinePost {
   liked?: boolean;
   reposted?: boolean;
   bookmarked?: boolean;
+  likeUri?: string | null;
+  repostUri?: string | null;
 }
 
 const tones: AuthorTone[] = ["teal", "amber", "rose", "ink"];

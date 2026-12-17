@@ -126,4 +126,10 @@ export const pt = {
   "search.error": "Falha na pesquisa: {detail}",
   "search.tabPosts": "Publicações",
   "search.tabPeople": "Pessoas",
+  "action.error": "Não foi possível atualizar a publicação: {detail}",
+  "thread.title": "Conversa",
+  "thread.open": "Abrir conversa",
+  "thread.loading": "Carregando conversa…",
+  "thread.replies": "Respostas",
+  "thread.error": "Não foi possível carregar a conversa: {detail}",
 } as const;

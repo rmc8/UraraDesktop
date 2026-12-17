@@ -14,6 +14,12 @@
   import { t } from "$lib/i18n.svelte";
   import { navigate } from "$lib/navigation.svelte";
   import { hostOf, type TimelinePost } from "$lib/post";
+  import {
+    actionFor,
+    toggleBookmark,
+    toggleLike,
+    toggleRepost,
+  } from "$lib/postActions.svelte";
   import { formatRelativeTime } from "$lib/time";
   import { cn } from "$lib/utils";
 
@@ -27,17 +33,19 @@
     ink: "#454b57",
   };
 
-  let likedOverride = $state<boolean | null>(null);
-  let repostedOverride = $state<boolean | null>(null);
-  let bookmarkedOverride = $state<boolean | null>(null);
-  let likesDelta = $state(0);
-  let repostsDelta = $state(0);
-
-  const liked = $derived(likedOverride ?? post.liked ?? false);
-  const reposted = $derived(repostedOverride ?? post.reposted ?? false);
-  const bookmarked = $derived(bookmarkedOverride ?? post.bookmarked ?? false);
-  const likes = $derived(Math.max(0, post.stats.likes + likesDelta));
-  const reposts = $derived(Math.max(0, post.stats.reposts + repostsDelta));
+  const action = $derived(actionFor(post));
+  const liked = $derived(action.liked);
+  const reposted = $derived(action.reposted);
+  const bookmarked = $derived(action.bookmarked);
+  const likes = $derived(
+    Math.max(0, post.stats.likes + (liked ? 1 : 0) - (post.liked ? 1 : 0)),
+  );
+  const reposts = $derived(
+    Math.max(
+      0,
+      post.stats.reposts + (reposted ? 1 : 0) - (post.reposted ? 1 : 0),
+    ),
+  );
 
   const externalEmbed = $derived(
     post.embed?.kind === "external" ? post.embed : null,
@@ -62,16 +70,8 @@
       : "",
   );
 
-  function toggleLike() {
-    const next = !liked;
-    likedOverride = next;
-    likesDelta += next ? 1 : -1;
-  }
-
-  function toggleRepost() {
-    const next = !reposted;
-    repostedOverride = next;
-    repostsDelta += next ? 1 : -1;
+  function openThread() {
+    navigate({ kind: "thread", uri: post.id });
   }
 
   function openProfile() {
@@ -137,9 +137,13 @@
             @{post.author.handle}
           </span>
         </button>
-        <span class="shrink-0 text-xs tabular-nums text-ink-faint">
+        <button
+          type="button"
+          onclick={openThread}
+          class="shrink-0 text-xs tabular-nums text-ink-faint hover:underline"
+        >
           · {formatRelativeTime(post.createdAt)}
-        </span>
+        </button>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -226,6 +230,8 @@
         <Button
           variant="ghost"
           size="sm"
+          aria-label={t("thread.open")}
+          onclick={openThread}
           class="h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums text-ink-faint hover:bg-panel-2 hover:text-ink"
         >
           <MessageSquare data-icon="inline-start" />
@@ -234,7 +240,8 @@
         <Button
           variant="ghost"
           size="sm"
-          onclick={toggleRepost}
+          disabled={action.pendingRepost}
+          onclick={() => void toggleRepost(post)}
           class={cn(
             "h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums transition-colors",
             reposted
@@ -248,7 +255,8 @@
         <Button
           variant="ghost"
           size="sm"
-          onclick={toggleLike}
+          disabled={action.pendingLike}
+          onclick={() => void toggleLike(post)}
           class={cn(
             "h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums transition-colors",
             liked
@@ -270,7 +278,8 @@
         <Button
           variant="ghost"
           size="icon-sm"
-          onclick={() => (bookmarkedOverride = !bookmarked)}
+          disabled={action.pendingBookmark}
+          onclick={() => void toggleBookmark(post)}
           class={cn(
             "ml-auto size-8 rounded-lg transition-colors",
             bookmarked
@@ -282,6 +291,11 @@
           <Bookmark />
         </Button>
       </div>
+      {#if action.error}
+        <p class="mt-1 text-xs leading-relaxed text-danger">
+          {t("action.error", { detail: action.error.detail ?? "" })}
+        </p>
+      {/if}
     </div>
   </div>
 </article>

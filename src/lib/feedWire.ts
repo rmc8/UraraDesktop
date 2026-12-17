@@ -15,6 +15,7 @@ export interface WireAuthor {
 
 export interface WirePost {
   id: string;
+  cid?: string;
   author: WireAuthor;
   createdAt: string;
   text: string;
@@ -23,6 +24,8 @@ export interface WirePost {
   liked: boolean;
   reposted: boolean;
   bookmarked: boolean;
+  likeUri?: string | null;
+  repostUri?: string | null;
 }
 
 export interface WireTimelinePage {
@@ -45,6 +48,7 @@ export function mapWireAuthor(author: WireAuthor): PostAuthor {
 export function mapWirePost(post: WirePost): TimelinePost {
   return {
     id: post.id,
+    cid: post.cid,
     author: mapWireAuthor(post.author),
     createdAt: post.createdAt,
     text: post.text,
@@ -53,5 +57,7 @@ export function mapWirePost(post: WirePost): TimelinePost {
     liked: post.liked,
     reposted: post.reposted,
     bookmarked: post.bookmarked,
+    likeUri: post.likeUri,
+    repostUri: post.repostUri,
   };
 }

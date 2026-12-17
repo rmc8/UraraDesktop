@@ -51,6 +51,7 @@ pub struct TimelinePage {
 #[serde(rename_all = "camelCase")]
 pub struct TimelinePost {
     pub id: String,
+    pub cid: String,
     pub author: PostAuthor,
     pub created_at: String,
     pub text: String,
@@ -60,6 +61,10 @@ pub struct TimelinePost {
     pub liked: bool,
     pub reposted: bool,
     pub bookmarked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub like_uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repost_uri: Option<String>,
 }
 
 /// Author fields shown on a timeline post.
@@ -328,13 +333,16 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
     let created_at = record.created_at.as_str().to_string();
     let text = record.text;
 
-    let (liked, reposted, bookmarked) = post.viewer.map_or((false, false, false), |viewer| {
-        (
-            viewer.like.is_some(),
-            viewer.repost.is_some(),
-            viewer.bookmarked.unwrap_or(false),
-        )
-    });
+    let (liked, reposted, bookmarked, like_uri, repost_uri) = match post.viewer {
+        Some(viewer) => {
+            let Object { data: viewer, .. } = viewer;
+            let liked = viewer.like.is_some();
+            let reposted = viewer.repost.is_some();
+            let bookmarked = viewer.bookmarked.unwrap_or(false);
+            (liked, reposted, bookmarked, viewer.like, viewer.repost)
+        }
+        None => (false, false, false, None, None),
+    };
 
     let Object { data: author, .. } = post.author;
     let stats = PostStats {
@@ -346,6 +354,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
 
     Some(TimelinePost {
         id: post.uri,
+        cid: post.cid.as_ref().to_string(),
         author: PostAuthor {
             did: author.did.into(),
             display_name: author.display_name,
@@ -359,6 +368,8 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         liked,
         reposted,
         bookmarked,
+        like_uri,
+        repost_uri,
     })
 }
 

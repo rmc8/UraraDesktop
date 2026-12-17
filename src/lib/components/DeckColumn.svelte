@@ -18,6 +18,7 @@
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import type { TimelinePost } from "$lib/post";
+  import { actionFor } from "$lib/postActions.svelte";
   import { savedFeeds } from "$lib/savedFeeds.svelte";
   import {
     loadColumnTimeline,
@@ -53,10 +54,15 @@
   });
 
   function postsFor(column: DeckColumn): TimelinePost[] {
-    if (!preview) return timelineForColumn(column.id).posts;
+    if (!preview) {
+      const posts = timelineForColumn(column.id).posts;
+      return column.kind === "bookmarks"
+        ? posts.filter((post) => actionFor(post).bookmarked)
+        : posts;
+    }
     const demo = getDemoPosts();
     if (column.kind === "bookmarks") {
-      return demo.filter((post) => post.bookmarked);
+      return demo.filter((post) => actionFor(post).bookmarked);
     }
     return demo;
   }

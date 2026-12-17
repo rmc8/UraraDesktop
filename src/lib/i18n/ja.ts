@@ -126,4 +126,10 @@ export const ja = {
   "search.error": "検索できませんでした: {detail}",
   "search.tabPosts": "投稿",
   "search.tabPeople": "ユーザー",
+  "action.error": "投稿を更新できませんでした: {detail}",
+  "thread.title": "スレッド",
+  "thread.open": "スレッドを開く",
+  "thread.loading": "スレッドを読み込んでいます…",
+  "thread.replies": "返信",
+  "thread.error": "スレッドを読み込めませんでした: {detail}",
 } as const;

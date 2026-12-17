@@ -2,7 +2,8 @@ export type AppView =
   | { kind: "home" }
   | { kind: "notifications" }
   | { kind: "search" }
-  | { kind: "profile"; actor: string };
+  | { kind: "profile"; actor: string }
+  | { kind: "thread"; uri: string };
 
 export const nav = $state<{ view: AppView; stack: AppView[] }>({
   view: { kind: "home" },
@@ -11,7 +12,11 @@ export const nav = $state<{ view: AppView; stack: AppView[] }>({
 
 function sameView(a: AppView, b: AppView): boolean {
   if (a.kind !== b.kind) return false;
-  return a.kind !== "profile" || b.kind !== "profile" || a.actor === b.actor;
+  if (a.kind === "profile" && b.kind === "profile") {
+    return a.actor === b.actor;
+  }
+  if (a.kind === "thread" && b.kind === "thread") return a.uri === b.uri;
+  return true;
 }
 
 export function navigate(view: AppView): void {

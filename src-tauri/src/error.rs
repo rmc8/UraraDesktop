@@ -33,6 +33,10 @@ pub enum AppError {
     Notifications(String),
     #[error("Search failed: {0}")]
     Search(String),
+    #[error("Failed to load thread: {0}")]
+    Thread(String),
+    #[error("Failed to update post: {0}")]
+    PostAction(String),
 }
 
 impl AppError {
@@ -51,6 +55,8 @@ impl AppError {
             Self::Timeline(_) => "timeline",
             Self::Notifications(_) => "notifications",
             Self::Search(_) => "search",
+            Self::Thread(_) => "thread",
+            Self::PostAction(_) => "postAction",
         }
     }
 
@@ -64,7 +70,9 @@ impl AppError {
             | Self::SessionRefresh(detail)
             | Self::Timeline(detail)
             | Self::Notifications(detail)
-            | Self::Search(detail) => Some(detail),
+            | Self::Search(detail)
+            | Self::Thread(detail)
+            | Self::PostAction(detail) => Some(detail),
             Self::IncompleteCallback
             | Self::NotAuthenticated
             | Self::OAuthNotStarted

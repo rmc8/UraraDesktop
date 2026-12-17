@@ -126,4 +126,10 @@ export const ko = {
   "search.error": "검색하지 못했습니다: {detail}",
   "search.tabPosts": "게시물",
   "search.tabPeople": "사용자",
+  "action.error": "게시물을 업데이트하지 못했습니다: {detail}",
+  "thread.title": "스레드",
+  "thread.open": "스레드 열기",
+  "thread.loading": "스레드를 불러오는 중…",
+  "thread.replies": "답글",
+  "thread.error": "스레드를 불러오지 못했습니다: {detail}",
 } as const;

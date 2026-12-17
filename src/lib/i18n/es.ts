@@ -126,4 +126,10 @@ export const es = {
   "search.error": "No se pudo completar la búsqueda: {detail}",
   "search.tabPosts": "Publicaciones",
   "search.tabPeople": "Personas",
+  "action.error": "No se pudo actualizar la publicación: {detail}",
+  "thread.title": "Hilo",
+  "thread.open": "Abrir hilo",
+  "thread.loading": "Cargando hilo…",
+  "thread.replies": "Respuestas",
+  "thread.error": "No se pudo cargar el hilo: {detail}",
 } as const;

@@ -1,0 +1,109 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
+
+import { auth } from "$lib/auth.svelte";
+import type { TimelinePost } from "$lib/post";
+import {
+  actionFor,
+  clearPostActions,
+  toggleBookmark,
+  toggleLike,
+  toggleRepost,
+} from "$lib/postActions.svelte";
+
+const post: TimelinePost = {
+  id: "at://did:plc:alice/app.bsky.feed.post/1",
+  cid: "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+  author: {
+    did: "did:plc:alice",
+    name: "Alice",
+    handle: "alice.test",
+    initial: "A",
+    tone: "teal",
+  },
+  createdAt: "2026-01-01T00:00:00.000Z",
+  text: "Hello",
+  stats: { replies: 0, reposts: 0, likes: 0 },
+  liked: false,
+  reposted: false,
+  bookmarked: false,
+};
+
+describe("post actions", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    clearPostActions();
+    Reflect.set(window, "__TAURI_INTERNALS__", {});
+    auth.status = "ready";
+    auth.selection = 1;
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
+    auth.status = "idle";
+    auth.selection = 0;
+    clearPostActions();
+  });
+
+  it("likes and unlikes via record commands", async () => {
+    invokeMock.mockResolvedValueOnce("at://did:plc:alice/app.bsky.feed.like/l1");
+
+    await toggleLike(post);
+    expect(invokeMock).toHaveBeenLastCalledWith("like_post", {
+      uri: post.id,
+      cid: post.cid,
+    });
+    expect(actionFor(post).liked).toBe(true);
+    expect(actionFor(post).likeUri).toBe(
+      "at://did:plc:alice/app.bsky.feed.like/l1",
+    );
+
+    invokeMock.mockResolvedValueOnce(undefined);
+    await toggleLike(post);
+    expect(invokeMock).toHaveBeenLastCalledWith("unlike_post", {
+      uri: "at://did:plc:alice/app.bsky.feed.like/l1",
+    });
+    expect(actionFor(post).liked).toBe(false);
+    expect(actionFor(post).likeUri).toBeNull();
+  });
+
+  it("rolls back and records an error when an action fails", async () => {
+    invokeMock.mockRejectedValueOnce(new Error("offline"));
+
+    await toggleRepost(post);
+
+    expect(actionFor(post).reposted).toBe(false);
+    expect(actionFor(post).pendingRepost).toBe(false);
+    expect(actionFor(post).error?.detail).toBe("offline");
+  });
+
+  it("toggles bookmarks with the post subject", async () => {
+    invokeMock.mockResolvedValueOnce(undefined);
+    await toggleBookmark(post);
+    expect(invokeMock).toHaveBeenLastCalledWith("bookmark_post", {
+      uri: post.id,
+      cid: post.cid,
+    });
+    expect(actionFor(post).bookmarked).toBe(true);
+
+    invokeMock.mockResolvedValueOnce(undefined);
+    await toggleBookmark(post);
+    expect(invokeMock).toHaveBeenLastCalledWith("unbookmark_post", {
+      uri: post.id,
+    });
+    expect(actionFor(post).bookmarked).toBe(false);
+  });
+
+  it("toggles locally in the browser preview", async () => {
+    Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
+
+    await toggleLike(post);
+    await toggleBookmark(post);
+
+    expect(actionFor(post).liked).toBe(true);
+    expect(actionFor(post).bookmarked).toBe(true);
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+});

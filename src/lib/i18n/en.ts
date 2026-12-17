@@ -126,4 +126,10 @@ export const en = {
   "search.error": "Search failed: {detail}",
   "search.tabPosts": "Posts",
   "search.tabPeople": "People",
+  "action.error": "Couldn't update the post: {detail}",
+  "thread.title": "Thread",
+  "thread.open": "Open thread",
+  "thread.loading": "Loading thread…",
+  "thread.replies": "Replies",
+  "thread.error": "Couldn't load the thread: {detail}",
 } as const;

@@ -1,3 +1,4 @@
+mod actions;
 mod auth;
 mod error;
 mod session_store;
@@ -10,7 +11,7 @@ use std::sync::Arc;
 
 use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
 use error::AppError;
-use social::{ActorSearchPage, NotificationPage, ProfileSummary};
+use social::{ActorSearchPage, NotificationPage, ProfileSummary, ThreadView};
 use stream::StreamControl;
 use tauri::State;
 use timeline::{SavedFeedSummary, TimelineFeed, TimelinePage};
@@ -198,6 +199,67 @@ async fn search_actors(
 }
 
 #[tauri::command]
+async fn get_post_thread(uri: String, state: State<'_, AppState>) -> Result<ThreadView, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_thread(&agent, &uri).await
+}
+
+#[tauri::command]
+async fn like_post(
+    uri: String,
+    cid: String,
+    state: State<'_, AppState>,
+) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::like_post(&agent, &uri, &cid).await
+}
+
+#[tauri::command]
+async fn unlike_post(uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::unlike_post(&agent, &uri).await
+}
+
+#[tauri::command]
+async fn repost_post(
+    uri: String,
+    cid: String,
+    state: State<'_, AppState>,
+) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::repost_post(&agent, &uri, &cid).await
+}
+
+#[tauri::command]
+async fn unrepost_post(uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::unrepost_post(&agent, &uri).await
+}
+
+#[tauri::command]
+async fn bookmark_post(
+    uri: String,
+    cid: String,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::bookmark_post(&agent, &uri, &cid).await
+}
+
+#[tauri::command]
+async fn unbookmark_post(uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::unbookmark_post(&agent, &uri).await
+}
+
+#[tauri::command]
 async fn start_following_stream(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
@@ -236,6 +298,13 @@ pub fn run() {
             get_author_feed,
             search_posts,
             search_actors,
+            get_post_thread,
+            like_post,
+            unlike_post,
+            repost_post,
+            unrepost_post,
+            bookmark_post,
+            unbookmark_post,
             start_following_stream,
             stop_following_stream
         ])

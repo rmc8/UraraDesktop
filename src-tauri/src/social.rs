@@ -1,13 +1,16 @@
 use atrium_api::app::bsky::actor::defs::ProfileView;
 use atrium_api::app::bsky::actor::{get_profile, search_actors};
-use atrium_api::app::bsky::feed::{get_author_feed, post, search_posts};
+use atrium_api::app::bsky::feed::defs::{ThreadViewPostParentRefs, ThreadViewPostRepliesItem};
+use atrium_api::app::bsky::feed::{get_author_feed, get_post_thread, post, search_posts};
 use atrium_api::app::bsky::notification::list_notifications;
 use atrium_api::types::string::AtIdentifier;
-use atrium_api::types::{Object, TryFromUnknown};
+use atrium_api::types::{LimitedU16, Object, TryFromUnknown, Union};
 use serde::Serialize;
 
 use crate::error::AppError;
-use crate::timeline::{PostAuthor, TimelinePage, is_http_url, map_post_view, page_from_feed};
+use crate::timeline::{
+    PostAuthor, TimelinePage, TimelinePost, is_http_url, map_post_view, page_from_feed,
+};
 use crate::viewer::ViewerAgent;
 
 /// One notification flattened for the frontend.
@@ -73,6 +76,23 @@ pub struct ActorSearchPage {
     pub cursor: Option<String>,
 }
 
+/// A reply and its nested replies in a thread.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadReply {
+    pub post: TimelinePost,
+    pub replies: Vec<ThreadReply>,
+}
+
+/// Focused post with its parent chain and replies.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadView {
+    pub focus: TimelinePost,
+    pub parents: Vec<TimelinePost>,
+    pub replies: Vec<ThreadReply>,
+}
+
 fn parse_actor(actor: &str) -> Result<AtIdentifier, String> {
     let actor = actor.trim();
     if actor.is_empty() {
@@ -81,6 +101,17 @@ fn parse_actor(actor: &str) -> Result<AtIdentifier, String> {
     actor
         .parse::<AtIdentifier>()
         .map_err(|_| "invalid actor identifier".into())
+}
+
+fn validate_at_uri(uri: &str) -> Result<(), String> {
+    let rest = uri.strip_prefix("at://").ok_or("invalid AT URI")?;
+    if rest.len() > 2048 || rest.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("invalid AT URI".into());
+    }
+    if rest.split('/').count() != 3 || rest.split('/').any(str::is_empty) {
+        return Err("invalid AT URI".into());
+    }
+    Ok(())
 }
 
 fn map_profile_author(profile: ProfileView) -> PostAuthor {
@@ -276,6 +307,82 @@ pub async fn search_actors(
     })
 }
 
+fn map_replies(
+    replies: Option<Vec<Union<ThreadViewPostRepliesItem>>>,
+    depth: u8,
+) -> Vec<ThreadReply> {
+    if depth == 0 {
+        return Vec::new();
+    }
+    replies
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|child| {
+            let Union::Refs(ThreadViewPostRepliesItem::ThreadViewPost(node)) = child else {
+                return None;
+            };
+            let Object { data, .. } = *node;
+            let post = map_post_view(data.post)?;
+            let replies = map_replies(data.replies, depth - 1);
+            Some(ThreadReply { post, replies })
+        })
+        .collect()
+}
+
+fn map_thread(thread: Union<get_post_thread::OutputThreadRefs>) -> Result<ThreadView, AppError> {
+    let Union::Refs(get_post_thread::OutputThreadRefs::AppBskyFeedDefsThreadViewPost(node)) =
+        thread
+    else {
+        return Err(AppError::Thread("post not found".into()));
+    };
+    let Object { data, .. } = *node;
+    let focus =
+        map_post_view(data.post).ok_or_else(|| AppError::Thread("invalid post record".into()))?;
+
+    let mut parents = Vec::new();
+    let mut parent = data.parent;
+    while let Some(Union::Refs(refs)) = parent {
+        match refs {
+            ThreadViewPostParentRefs::ThreadViewPost(node) => {
+                let Object { data, .. } = *node;
+                if let Some(post) = map_post_view(data.post) {
+                    parents.push(post);
+                }
+                parent = data.parent;
+            }
+            _ => break,
+        }
+    }
+    parents.reverse();
+
+    Ok(ThreadView {
+        focus,
+        parents,
+        replies: map_replies(data.replies, 3),
+    })
+}
+
+/// Fetch a post thread with its parents and replies.
+///
+/// # Errors
+///
+/// Returns [`AppError::Thread`] when the post cannot be found or parsed.
+pub async fn fetch_thread(agent: &ViewerAgent, uri: &str) -> Result<ThreadView, AppError> {
+    validate_at_uri(uri).map_err(AppError::Thread)?;
+    let depth = LimitedU16::try_from(2u16).map_err(AppError::Thread)?;
+    let parent_height = LimitedU16::try_from(10u16).map_err(AppError::Thread)?;
+    let params = get_post_thread::ParametersData {
+        depth: Some(depth),
+        parent_height: Some(parent_height),
+        uri: uri.to_string(),
+    };
+    let output = agent
+        .get_post_thread(params.into())
+        .await
+        .map_err(AppError::Thread)?;
+    map_thread(output.thread)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,5 +481,58 @@ mod tests {
         );
         assert_eq!(actor.handle, "alice.test");
         assert_eq!(actor.description.as_deref(), Some("Hello"));
+    }
+
+    fn post_view_json(uri: &str, text: &str) -> serde_json::Value {
+        serde_json::json!({
+            "uri": uri,
+            "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+            "author": { "did": "did:plc:alice", "handle": "alice.test" },
+            "record": {
+                "$type": "app.bsky.feed.post",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "text": text
+            },
+            "indexedAt": "2026-01-01T00:00:01.000Z"
+        })
+    }
+
+    #[test]
+    fn maps_thread_parents_focus_and_replies() {
+        let thread: Union<get_post_thread::OutputThreadRefs> =
+            serde_json::from_value(serde_json::json!({
+                "$type": "app.bsky.feed.defs#threadViewPost",
+                "post": post_view_json("at://did:plc:alice/app.bsky.feed.post/focus", "focus"),
+                "parent": {
+                    "$type": "app.bsky.feed.defs#threadViewPost",
+                    "post": post_view_json("at://did:plc:alice/app.bsky.feed.post/parent", "parent"),
+                    "parent": {
+                        "$type": "app.bsky.feed.defs#threadViewPost",
+                        "post": post_view_json("at://did:plc:alice/app.bsky.feed.post/root", "root")
+                    }
+                },
+                "replies": [{
+                    "$type": "app.bsky.feed.defs#threadViewPost",
+                    "post": post_view_json("at://did:plc:alice/app.bsky.feed.post/r1", "reply"),
+                    "replies": [{
+                        "$type": "app.bsky.feed.defs#threadViewPost",
+                        "post": post_view_json("at://did:plc:alice/app.bsky.feed.post/r2", "nested")
+                    }]
+                }]
+            }))
+            .unwrap();
+
+        let view = map_thread(thread).unwrap();
+        assert_eq!(view.focus.text, "focus");
+        assert_eq!(
+            view.parents
+                .iter()
+                .map(|p| p.text.as_str())
+                .collect::<Vec<_>>(),
+            vec!["root", "parent"]
+        );
+        assert_eq!(view.replies.len(), 1);
+        assert_eq!(view.replies[0].post.text, "reply");
+        assert_eq!(view.replies[0].replies[0].post.text, "nested");
     }
 }

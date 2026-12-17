@@ -5,12 +5,14 @@ use atrium_common::store::Store;
 use atrium_api::agent::Agent;
 use atrium_api::agent::atp_agent::{CredentialSession, store::MemorySessionStore};
 use atrium_api::app::bsky::actor::{get_preferences, get_profile, search_actors};
-use atrium_api::app::bsky::bookmark::get_bookmarks;
+use atrium_api::app::bsky::bookmark::{create_bookmark, delete_bookmark, get_bookmarks};
 use atrium_api::app::bsky::feed::{
-    get_author_feed, get_feed, get_feed_generators, get_posts, get_timeline, search_posts,
+    get_author_feed, get_feed, get_feed_generators, get_post_thread, get_posts, get_timeline,
+    search_posts,
 };
 use atrium_api::app::bsky::graph::get_follows;
 use atrium_api::app::bsky::notification::list_notifications;
+use atrium_api::com::atproto::repo::{create_record, delete_record};
 use atrium_api::com::atproto::server::get_session;
 use atrium_api::types::string::Did;
 use atrium_identity::did::CommonDidResolver;
@@ -264,5 +266,68 @@ impl ViewerAgent {
         params: search_actors::Parameters,
     ) -> Result<search_actors::OutputData, String> {
         viewer_call!(self, params, actor, search_actors)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_post_thread(
+        &self,
+        params: get_post_thread::Parameters,
+    ) -> Result<get_post_thread::OutputData, String> {
+        viewer_call!(self, params, feed, get_post_thread)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn create_bookmark(&self, input: create_bookmark::Input) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.app.bsky.bookmark.create_bookmark(input).await,
+            Self::Password { agent, .. } => {
+                agent.api.app.bsky.bookmark.create_bookmark(input).await
+            }
+        };
+        result.map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn delete_bookmark(&self, input: delete_bookmark::Input) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.app.bsky.bookmark.delete_bookmark(input).await,
+            Self::Password { agent, .. } => {
+                agent.api.app.bsky.bookmark.delete_bookmark(input).await
+            }
+        };
+        result.map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn create_record(
+        &self,
+        input: create_record::Input,
+    ) -> Result<create_record::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.repo.create_record(input).await,
+            Self::Password { agent, .. } => agent.api.com.atproto.repo.create_record(input).await,
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn delete_record(&self, input: delete_record::Input) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.repo.delete_record(input).await,
+            Self::Password { agent, .. } => agent.api.com.atproto.repo.delete_record(input).await,
+        };
+        result.map(|_| ()).map_err(|error| error.to_string())
     }
 }

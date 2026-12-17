@@ -126,4 +126,10 @@ export const de = {
   "search.error": "Suche fehlgeschlagen: {detail}",
   "search.tabPosts": "Beiträge",
   "search.tabPeople": "Personen",
+  "action.error": "Beitrag konnte nicht aktualisiert werden: {detail}",
+  "thread.title": "Thread",
+  "thread.open": "Thread öffnen",
+  "thread.loading": "Thread wird geladen…",
+  "thread.replies": "Antworten",
+  "thread.error": "Thread konnte nicht geladen werden: {detail}",
 } as const;
