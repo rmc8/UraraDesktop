@@ -36,6 +36,20 @@
     });
   });
 
+  $effect(() => {
+    const columns = deck.columns;
+    if (columns.length === 0) {
+      if (deckUi.activeColumnId !== null) deckUi.activeColumnId = null;
+      return;
+    }
+    if (
+      !deckUi.activeColumnId ||
+      !columns.some((column) => column.id === deckUi.activeColumnId)
+    ) {
+      deckUi.activeColumnId = columns[0]!.id;
+    }
+  });
+
   function selectColumnFromEvent(event: PointerEvent | FocusEvent): void {
     const target = event.target;
     if (!(target instanceof Element)) return;

@@ -26,6 +26,7 @@
   import { layout } from "$lib/layout.svelte";
   import { nav } from "$lib/navigation.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
+  import { singleView } from "$lib/singleView.svelte";
   import { initTimelineLifecycle } from "$lib/timelineLifecycle.svelte";
   import {
     loadTimeline,
@@ -33,7 +34,7 @@
     type FeedKind,
   } from "$lib/timeline.svelte";
 
-  let activeTab = $state<FeedKind>("following");
+  const activeTab = $derived(singleView.feed);
 
   const preview = !isTauriRuntime();
   const demoPosts = $derived(preview ? getDemoPosts() : []);
@@ -109,7 +110,7 @@
           <div class="mx-auto w-full max-w-[720px] px-6">
             <Tabs.Root
               value={activeTab}
-              onValueChange={(value) => (activeTab = value as FeedKind)}
+              onValueChange={(value) => (singleView.feed = value as FeedKind)}
             >
               <Tabs.List
                 variant="line"
