@@ -17,7 +17,7 @@
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
   import { openConvoWithMember } from "$lib/chat.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
-  import { goBack, navigate } from "$lib/navigation.svelte";
+  import { goBack, openMessagesView } from "$lib/navigation.svelte";
   import { openFollowList } from "$lib/followList.svelte";
   import { hostOf } from "$lib/post";
   import {
@@ -41,7 +41,7 @@
     const ok = await openConvoWithMember(profile.did);
     startingConvo = false;
     if (ok) {
-      navigate({ kind: "messages" });
+      openMessagesView();
     } else {
       messageError = t("messages.startError", {
         detail: chatState.error?.detail ?? "",

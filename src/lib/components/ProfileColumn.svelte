@@ -1,33 +1,23 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
-  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
-  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Mail from "@lucide/svelte/icons/mail";
-  import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
-  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Tag from "@lucide/svelte/icons/tag";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import { openUrl } from "@tauri-apps/plugin-opener";
+  import DeckColumnHeader from "./DeckColumnHeader.svelte";
   import PostCard from "./PostCard.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import TimelineState from "./TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
-  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
   import { chatState, openConvoWithMember } from "$lib/chat.svelte";
-  import {
-    deck,
-    moveColumn,
-    removeColumn,
-    type DeckProfileColumn,
-  } from "$lib/deck.svelte";
+  import type { DeckProfileColumn } from "$lib/deck.svelte";
   import { openFollowList } from "$lib/followList.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
-  import { navigate } from "$lib/navigation.svelte";
+  import { openMessagesView } from "$lib/navigation.svelte";
   import {
     loadMoreProfileColumn,
     loadProfileColumn,
@@ -106,7 +96,7 @@
     const ok = await openConvoWithMember(current.did);
     startingConvo = false;
     if (ok) {
-      navigate({ kind: "messages" });
+      openMessagesView();
     } else {
       messageError = t("messages.startError", {
         detail: chatState.error?.detail ?? "",
@@ -141,63 +131,15 @@
   data-column-id={column.id}
   class="flex w-[340px] min-w-[340px] shrink-0 flex-col border-r border-line last:border-r-0"
 >
-  <header
-    class="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-canvas pl-4 pr-2"
-  >
-    <h2 class="min-w-0 flex-1 truncate text-sm font-medium">{title}</h2>
-    {#if profile}
-      <span class="font-mono text-xs tabular-nums text-ink-faint">
-        {count(profile.posts)}
-      </span>
-    {/if}
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger>
-        {#snippet child({ props })}
-          <Button
-            {...props}
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("deck.columnMenu")}
-            title={t("deck.columnMenu")}
-            class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-          >
-            <MoreHorizontal />
-          </Button>
-        {/snippet}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end" class="w-44">
-        <DropdownMenu.Item
-          disabled={preview || profileSlot.status === "loading"}
-          onSelect={refresh}
-        >
-          <RefreshCw data-icon="inline-start" />
-          {t("common.refresh")}
-        </DropdownMenu.Item>
-        <DropdownMenu.Item
-          disabled={index === 0}
-          onSelect={() => moveColumn(column.id, -1)}
-        >
-          <ChevronLeft data-icon="inline-start" />
-          {t("deck.moveLeft")}
-        </DropdownMenu.Item>
-        <DropdownMenu.Item
-          disabled={index === deck.columns.length - 1}
-          onSelect={() => moveColumn(column.id, 1)}
-        >
-          <ChevronRight data-icon="inline-start" />
-          {t("deck.moveRight")}
-        </DropdownMenu.Item>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Item
-          variant="destructive"
-          onSelect={() => removeColumn(column.id)}
-        >
-          <Trash2 data-icon="inline-start" />
-          {t("deck.remove")}
-        </DropdownMenu.Item>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-  </header>
+  <DeckColumnHeader
+    {column}
+    {index}
+    {title}
+    count={profile ? count(profile.posts) : null}
+    {preview}
+    refresh={refresh}
+    refreshing={profileSlot.status === "loading"}
+  />
 
   <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
     {#if preview ||

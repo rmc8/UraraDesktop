@@ -1,7 +1,7 @@
 <script lang="ts">
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { isTauriRuntime } from "$lib/auth.svelte";
-  import { navigate, openProfileView } from "$lib/navigation.svelte";
+  import { openProfileView, openSearchView } from "$lib/navigation.svelte";
   import type { PostFacet } from "$lib/post";
   import { splitRichText } from "$lib/richText";
   import { runSearch } from "$lib/search.svelte";
@@ -42,7 +42,7 @@
   function openTag(event: MouseEvent, tag: string) {
     event.preventDefault();
     event.stopPropagation();
-    navigate({ kind: "search" });
+    openSearchView();
     void runSearch(`#${tag}`);
   }
 </script>

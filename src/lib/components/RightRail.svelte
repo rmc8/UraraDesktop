@@ -10,7 +10,7 @@
   import { Input } from "$lib/components/ui/input";
   import { getRailShortcuts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
-  import { selectView } from "$lib/navigation.svelte";
+  import { openSearchView } from "$lib/navigation.svelte";
   import { runSearch, searchState } from "$lib/search.svelte";
 
   const shortcuts = $derived(getRailShortcuts());
@@ -18,7 +18,7 @@
   function submitSearch(event: SubmitEvent) {
     event.preventDefault();
     if (!searchState.query.trim()) return;
-    selectView({ kind: "search" });
+    openSearchView();
     void runSearch();
   }
 </script>

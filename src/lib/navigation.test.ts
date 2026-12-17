@@ -5,7 +5,10 @@ import {
   goBack,
   nav,
   navigate,
+  openMessagesView,
+  openPrimaryView,
   openProfileView,
+  openSearchView,
   selectView,
 } from "$lib/navigation.svelte";
 
@@ -63,6 +66,26 @@ describe("navigation", () => {
     selectView({ kind: "home" });
     openProfileView("did:plc:bob");
     expect(nav.view).toEqual({ kind: "profile", actor: "did:plc:bob" });
+  });
+
+  it("opens utility destinations as deck columns in deck layout", () => {
+    setLayout("deck");
+    openPrimaryView({ kind: "notifications" });
+    expect(nav.view).toEqual({ kind: "home" });
+    expect(deck.columns.map((column) => column.kind)).toContain(
+      "notifications",
+    );
+
+    openSearchView();
+    expect(deck.columns.map((column) => column.kind)).toContain("search");
+
+    openMessagesView();
+    expect(nav.view).toEqual({ kind: "home" });
+    expect(deck.columns.map((column) => column.kind)).toContain("messages");
+
+    setLayout("single");
+    openSearchView();
+    expect(nav.view).toEqual({ kind: "search" });
   });
 
   it("clears history for top-level navigation", () => {

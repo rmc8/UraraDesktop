@@ -3,9 +3,12 @@
   import Plus from "@lucide/svelte/icons/plus";
   import DeckAddColumnDialog from "./DeckAddColumnDialog.svelte";
   import DeckColumn from "./DeckColumn.svelte";
+  import MessagesColumn from "./MessagesColumn.svelte";
+  import NotificationsColumn from "./NotificationsColumn.svelte";
   import ProfileColumn from "./ProfileColumn.svelte";
+  import SearchColumn from "./SearchColumn.svelte";
   import { Button } from "$lib/components/ui/button";
-  import { deck, deckUi } from "$lib/deck.svelte";
+  import { deck, deckUi, isDeckFeedColumn } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
 
   let { preview = false }: { preview?: boolean } = $props();
@@ -35,7 +38,13 @@
   {#each deck.columns as column, index (column.id)}
     {#if column.kind === "profile"}
       <ProfileColumn {column} {index} {preview} />
-    {:else}
+    {:else if column.kind === "notifications"}
+      <NotificationsColumn {column} {index} {preview} />
+    {:else if column.kind === "messages"}
+      <MessagesColumn {column} {index} {preview} />
+    {:else if column.kind === "search"}
+      <SearchColumn {column} {index} {preview} />
+    {:else if isDeckFeedColumn(column)}
       <DeckColumn {column} {index} {preview} />
     {/if}
   {/each}

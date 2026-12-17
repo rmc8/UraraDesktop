@@ -1,7 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
-import type { DeckColumn, DeckFeedColumn } from "$lib/deck.svelte";
+import {
+  isDeckFeedColumn,
+  type DeckColumn,
+  type DeckFeedColumn,
+} from "$lib/deck.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import {
   mapWirePost,
@@ -106,7 +110,7 @@ export function columnTimelineFeed(column: DeckFeedColumn): TimelineFeed {
 export function syncDeckColumns(columns: readonly DeckColumn[]): void {
   const active = new Set<string>();
   for (const column of columns) {
-    if (column.kind === "profile") continue;
+    if (!isDeckFeedColumn(column)) continue;
     const key = columnKey(column.id);
     active.add(key);
     slotFor(key, columnTimelineFeed(column));
@@ -261,7 +265,7 @@ export function loadColumnTimelinesIfIdle(
   columns: readonly DeckColumn[],
 ): void {
   for (const column of columns) {
-    if (column.kind === "profile") continue;
+    if (!isDeckFeedColumn(column)) continue;
     const state = timelineForColumn(column.id);
     if (state.status === "idle") {
       void loadColumnTimeline(column.id);

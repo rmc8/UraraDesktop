@@ -1,4 +1,4 @@
-import { openProfileColumn } from "$lib/deck.svelte";
+import { ensureColumn, openProfileColumn } from "$lib/deck.svelte";
 import { layout } from "$lib/layout.svelte";
 
 export type AppView =
@@ -32,6 +32,41 @@ export function navigate(view: AppView): void {
 export function selectView(view: AppView): void {
   nav.stack = [];
   nav.view = view;
+}
+
+function openDeckColumn(kind: "notifications" | "messages" | "search"): void {
+  if (nav.view.kind !== "home") selectView({ kind: "home" });
+  ensureColumn(kind);
+}
+
+/** Open a sidebar destination in a deck column while in deck layout. */
+export function openPrimaryView(view: AppView): void {
+  if (
+    layout.mode === "deck" &&
+    (view.kind === "notifications" ||
+      view.kind === "messages" ||
+      view.kind === "search")
+  ) {
+    openDeckColumn(view.kind);
+    return;
+  }
+  selectView(view);
+}
+
+export function openSearchView(): void {
+  if (layout.mode === "deck") {
+    openDeckColumn("search");
+    return;
+  }
+  navigate({ kind: "search" });
+}
+
+export function openMessagesView(): void {
+  if (layout.mode === "deck") {
+    openDeckColumn("messages");
+    return;
+  }
+  navigate({ kind: "messages" });
 }
 
 /** Open a profile in a deck column when viewing the deck, else as a page. */

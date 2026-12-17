@@ -1,9 +1,12 @@
 <script lang="ts">
   import type { Component } from "svelte";
+  import Bell from "@lucide/svelte/icons/bell";
   import Bookmark from "@lucide/svelte/icons/bookmark";
   import Globe from "@lucide/svelte/icons/globe";
   import House from "@lucide/svelte/icons/house";
   import Layers from "@lucide/svelte/icons/layers";
+  import Mail from "@lucide/svelte/icons/mail";
+  import Search from "@lucide/svelte/icons/search";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
@@ -33,6 +36,9 @@
     { kind: "following", labelKey: "tabs.following", icon: House },
     { kind: "discover", labelKey: "tabs.discover", icon: Globe },
     { kind: "bookmarks", labelKey: "nav.bookmarks", icon: Bookmark },
+    { kind: "notifications", labelKey: "nav.notifications", icon: Bell },
+    { kind: "search", labelKey: "nav.search", icon: Search },
+    { kind: "messages", labelKey: "nav.messages", icon: Mail },
   ];
 
   const availableBuiltIns = $derived(

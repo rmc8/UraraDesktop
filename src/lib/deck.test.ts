@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   addColumn,
   deck,
+  ensureColumn,
   hasColumnKind,
   hasFeedColumn,
   initDeck,
@@ -121,6 +122,36 @@ describe("deck columns", () => {
       "discover",
       "bookmarks",
     ]);
+  });
+
+  it("adds persistent utility columns once and focuses them", () => {
+    const notifications = ensureColumn("notifications");
+    expect(notifications).toEqual(expect.any(String));
+    expect(deck.columns.at(-1)).toMatchObject({
+      id: notifications,
+      kind: "notifications",
+    });
+    expect(ensureColumn("notifications")).toBe(notifications);
+
+    expect(addColumn("search")).toEqual(expect.any(String));
+    expect(addColumn("messages")).toEqual(expect.any(String));
+    expect(deck.columns.filter((column) => column.kind === "search")).toHaveLength(1);
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    expect(stored.map((column: { kind: string }) => column.kind)).toEqual([
+      "following",
+      "discover",
+      "bookmarks",
+      "notifications",
+      "search",
+      "messages",
+    ]);
+
+    initDeck();
+    expect(deck.columns.map((column) => column.kind)).toContain(
+      "notifications",
+    );
+    expect(deck.columns.map((column) => column.kind)).toContain("messages");
   });
 
   it("opens ephemeral profile columns without persisting them", () => {

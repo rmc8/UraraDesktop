@@ -350,6 +350,17 @@ export async function refreshChatUnread(): Promise<void> {
   }
 }
 
+export function clearActiveConvo(): void {
+  chatState.activeConvoId = null;
+  chatState.messagesStatus = "idle";
+  chatState.messages = [];
+  chatState.messagesCursor = null;
+  chatState.messagesError = null;
+  chatState.messagesLoadMoreError = null;
+  chatState.loadingMessagesMore = false;
+  chatState.sendError = null;
+}
+
 export function clearChat(): void {
   chatState.status = "idle";
   chatState.convos = [];

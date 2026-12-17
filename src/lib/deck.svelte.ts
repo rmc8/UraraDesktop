@@ -3,9 +3,11 @@ import {
   removeProfileColumnState,
 } from "$lib/profile.svelte";
 
-export type DeckBuiltInKind = "following" | "discover" | "bookmarks";
-export type DeckFeedKind = DeckBuiltInKind | "feed";
-export type DeckColumnKind = DeckFeedKind | "profile";
+export type DeckFeedBuiltInKind = "following" | "discover" | "bookmarks";
+export type DeckUtilityKind = "notifications" | "messages" | "search";
+export type DeckBuiltInKind = DeckFeedBuiltInKind | DeckUtilityKind;
+export type DeckFeedKind = DeckFeedBuiltInKind | "feed";
+export type DeckColumnKind = DeckFeedKind | DeckUtilityKind | "profile";
 
 interface DeckColumnBase {
   id: string;
@@ -13,12 +15,23 @@ interface DeckColumnBase {
 }
 
 export type DeckColumn =
-  | (DeckColumnBase & { kind: DeckBuiltInKind })
+  | (DeckColumnBase & { kind: DeckFeedBuiltInKind })
   | (DeckColumnBase & { kind: "feed"; target: string })
+  | (DeckColumnBase & { kind: DeckUtilityKind })
   | (DeckColumnBase & { kind: "profile"; target: string });
 
-export type DeckFeedColumn = Exclude<DeckColumn, { kind: "profile" }>;
+export type DeckFeedColumn = Extract<DeckColumn, { kind: DeckFeedKind }>;
+export type DeckUtilityColumn = Extract<DeckColumn, { kind: DeckUtilityKind }>;
 export type DeckProfileColumn = Extract<DeckColumn, { kind: "profile" }>;
+
+export function isDeckFeedColumn(column: DeckColumn): column is DeckFeedColumn {
+  return (
+    column.kind === "following" ||
+    column.kind === "discover" ||
+    column.kind === "bookmarks" ||
+    column.kind === "feed"
+  );
+}
 
 /** One-shot request for DeckView to reveal a column after it is added. */
 export const deckUi = $state<{ focusColumnId: string | null }>({
@@ -35,12 +48,17 @@ function defaultColumns(): DeckColumn[] {
   ];
 }
 
-function isPersistedKind(value: string): value is DeckFeedKind {
+function isPersistedKind(
+  value: string,
+): value is Exclude<DeckColumnKind, "profile"> {
   return (
     value === "following" ||
     value === "discover" ||
     value === "bookmarks" ||
-    value === "feed"
+    value === "feed" ||
+    value === "notifications" ||
+    value === "messages" ||
+    value === "search"
   );
 }
 
@@ -108,6 +126,18 @@ export function hasColumnKind(kind: DeckBuiltInKind): boolean {
   return deck.columns.some((column) => column.kind === kind);
 }
 
+/** Focus an existing built-in column, or add it at the end of the deck. */
+export function ensureColumn(kind: DeckBuiltInKind): string | null {
+  const existing = deck.columns.find((column) => column.kind === kind);
+  if (existing) {
+    deckUi.focusColumnId = existing.id;
+    return existing.id;
+  }
+  const id = addColumn(kind);
+  if (id) deckUi.focusColumnId = id;
+  return id;
+}
+
 export function hasFeedColumn(uri: string): boolean {
   return deck.columns.some(
     (column) => column.kind === "feed" && column.target === uri,
@@ -121,7 +151,7 @@ export function addColumn(
   title?: string,
 ): string | null;
 export function addColumn(
-  kind: DeckFeedKind,
+  kind: DeckBuiltInKind | "feed",
   target?: string,
   title?: string,
 ): string | null {

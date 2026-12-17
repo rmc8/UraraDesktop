@@ -18,7 +18,7 @@
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/auth.svelte";
   import { chatUnread } from "$lib/chat.svelte";
-  import { nav, selectView, type AppView } from "$lib/navigation.svelte";
+  import { nav, openPrimaryView, type AppView } from "$lib/navigation.svelte";
   import { notificationUnread } from "$lib/notifications.svelte";
   import { theme, toggleTheme } from "$lib/theme.svelte";
   import {
@@ -111,7 +111,7 @@
       <Button
         variant="ghost"
         aria-current={isActive(item) ? "page" : undefined}
-        onclick={() => selectView(item.view)}
+        onclick={() => openPrimaryView(item.view)}
         class={cn(
           "h-9 w-full justify-start gap-2.5 rounded-lg border border-transparent px-3 text-left text-sm font-normal transition-colors",
           isActive(item)
