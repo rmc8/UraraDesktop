@@ -17,6 +17,7 @@
   import {
     accountList,
     auth,
+    isAuthInProgress,
     isTauriRuntime,
     loadAccounts,
     refreshSession,
@@ -41,12 +42,7 @@
     void loadAccounts();
   });
 
-  const inProgress = $derived(
-    auth.status === "starting" ||
-      auth.status === "waiting" ||
-      auth.status === "exchanging" ||
-      auth.status === "signingIn",
-  );
+  const inProgress = $derived(isAuthInProgress());
 
   const profileName = $derived(
     auth.account?.displayName?.trim() || auth.account?.handle || "",

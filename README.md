@@ -28,6 +28,7 @@ Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAu
 | Install dependencies | `pnpm install` |
 | Run desktop app in development | `pnpm tauri dev` |
 | Check frontend types | `pnpm check` |
+| Run frontend tests | `pnpm test` |
 | Build frontend | `pnpm build` |
 | Build desktop bundle | `pnpm tauri build` |
 | Rust format check | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` |
@@ -61,11 +62,12 @@ The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
 ```
 src/                     SvelteKit frontend
   app.css                Tailwind v4 + shadcn-svelte + Urara design tokens (`--u-*`)
-  lib/components/        App shell components (Sidebar, RightRail, LoginPanel, PostCard, DeckView, Composer, ComposerDialog)
+  lib/components/        App shell components (Sidebar, RightRail, LoginPanel, PostCard, DeckView, DeckColumn, DeckAddColumnDialog, Composer, ComposerDialog)
   lib/components/ui/     shadcn-svelte primitives (button, input, badge, avatar, dialog, dropdown-menu, separator, tabs, tooltip, scroll-area)
   lib/auth.svelte.ts     Thin frontend auth state calling Rust commands
   lib/deck.svelte.ts     Persisted deck column model (urara-desktop.deck)
   lib/timeline.svelte.ts Per-slot feed state for single tabs and deck columns
+  lib/timelineLifecycle.svelte.ts Account-driven loading, stream, and refresh effects
   lib/savedFeeds.svelte.ts Saved custom feed list from list_saved_feeds
 src-tauri/               Tauri + Rust backend
   src/lib.rs             Tauri commands and app setup

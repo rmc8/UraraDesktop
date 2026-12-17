@@ -63,6 +63,16 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+export function isAuthInProgress(status: AuthStatus = auth.status): boolean {
+  return (
+    status === "restoring" ||
+    status === "starting" ||
+    status === "waiting" ||
+    status === "exchanging" ||
+    status === "signingIn"
+  );
+}
+
 function fail(error: unknown, fallbackCode: string): void {
   auth.status = "error";
   auth.error = toAppError(error, fallbackCode);

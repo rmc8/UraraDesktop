@@ -1,0 +1,137 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  addColumn,
+  deck,
+  hasColumnKind,
+  hasFeedColumn,
+  initDeck,
+  moveColumn,
+  removeColumn,
+} from "$lib/deck.svelte";
+
+const STORAGE_KEY = "urara-desktop.deck";
+const FEED_URI = "at://did:plc:example/app.bsky.feed.generator/custom";
+
+describe("deck columns", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    initDeck();
+  });
+
+  it("defaults to following, discover, and bookmarks", () => {
+    expect(deck.columns.map((column) => column.kind)).toEqual([
+      "following",
+      "discover",
+      "bookmarks",
+    ]);
+  });
+
+  it("restores valid saved columns and drops malformed entries", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { id: "a", kind: "following" },
+        { id: "b", kind: "feed" },
+        {
+          id: "c",
+          kind: "feed",
+          target: FEED_URI,
+          title: "Custom",
+        },
+        { id: "c", kind: "discover" },
+        { id: "d", kind: "unknown" },
+        "not-an-object",
+      ]),
+    );
+
+    initDeck();
+
+    expect(deck.columns).toEqual([
+      { id: "a", kind: "following" },
+      { id: "c", kind: "feed", target: FEED_URI, title: "Custom" },
+    ]);
+  });
+
+  it("falls back to defaults when storage is invalid", () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    initDeck();
+
+    expect(deck.columns.map((column) => column.kind)).toEqual([
+      "following",
+      "discover",
+      "bookmarks",
+    ]);
+
+    localStorage.setItem(STORAGE_KEY, "{not json");
+    initDeck();
+
+    expect(deck.columns.map((column) => column.kind)).toEqual([
+      "following",
+      "discover",
+      "bookmarks",
+    ]);
+  });
+
+  it("prevents duplicate built-in and custom feed columns", () => {
+    expect(addColumn("following")).toBeNull();
+
+    const id = addColumn("feed", FEED_URI, "Custom");
+    expect(typeof id).toBe("string");
+    expect(hasColumnKind("following")).toBe(true);
+    expect(hasFeedColumn(FEED_URI)).toBe(true);
+
+    expect(addColumn("feed", FEED_URI)).toBeNull();
+    expect(addColumn("feed", "   ")).toBeNull();
+  });
+
+  it("persists add, move, and remove", () => {
+    const id = addColumn("feed", FEED_URI, "Custom");
+    expect(id).not.toBeNull();
+    expect(deck.columns.at(-1)).toMatchObject({
+      id,
+      kind: "feed",
+      target: FEED_URI,
+      title: "Custom",
+    });
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    expect(stored).toHaveLength(4);
+
+    moveColumn(id!, -1);
+    expect(deck.columns.map((column) => column.kind)).toEqual([
+      "following",
+      "discover",
+      "feed",
+      "bookmarks",
+    ]);
+
+    moveColumn(id!, -1);
+    expect(deck.columns.map((column) => column.kind)).toEqual([
+      "following",
+      "feed",
+      "discover",
+      "bookmarks",
+    ]);
+
+    removeColumn(id!);
+    expect(deck.columns.map((column) => column.kind)).toEqual([
+      "following",
+      "discover",
+      "bookmarks",
+    ]);
+  });
+
+  it("ignores moves beyond the ends", () => {
+    const first = deck.columns[0].id;
+    const last = deck.columns.at(-1)!.id;
+
+    moveColumn(first, -1);
+    moveColumn(last, 1);
+
+    expect(deck.columns.map((column) => column.kind)).toEqual([
+      "following",
+      "discover",
+      "bookmarks",
+    ]);
+  });
+});
