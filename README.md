@@ -4,7 +4,7 @@ A desktop client for Bluesky / AT Protocol built with Tauri 2, SvelteKit, and an
 
 ## Status
 
-Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, and the live Following and Discover feeds with cursor pagination, infinite scroll, and periodic latest-post refresh are implemented. Other domain APIs still use demo data.
+Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, and the live Following and Discover feeds with cursor pagination, infinite scroll, live Jetstream updates for Following, and periodic latest-post refresh are implemented. Other domain APIs still use demo data.
 
 ## Stack
 
@@ -43,7 +43,8 @@ The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
 - The client uses the AT Protocol localhost development metadata (`client_id` derived from `http://localhost`) with scopes `atproto transition:generic transition:chat.bsky`.
 - `OAuthClient::authorize` is called with the Bluesky entryway `https://bsky.social` and performs PAR + PKCE + DPoP; the entryway's sign-in page collects the account handle, so the UI needs no handle/DID input. `OAuthClient::callback` exchanges the code and stores the session via `KeychainSessionStore`. `OAuthSession` refreshes access tokens automatically on API calls. Custom PDS accounts would need an explicit handle/PDS input later.
 - `get_timeline` fetches the Following feed (`app.bsky.feed.getTimeline`) or the Discover feed (`app.bsky.feed.getFeed` with Bluesky's curated Discover feed) based on a `feed` argument; deck columns keep bookmark filtering local for now.
-- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `oauth_complete`, `oauth_refresh_profile`, `oauth_current_account`, `oauth_logout`, `get_timeline`. The account dialog opens from the sidebar account row in every layout.
+- `start_following_stream` opens a Jetstream v2 WebSocket (`wss://jetstream.us-east.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents`) filtered to followed DIDs, hydrates new `app.bsky.feed.post` commits with `getPosts`, and emits `timeline-new-posts`; `stop_following_stream` (and logout) cancels it. Discover still refreshes via the 20s polling fallback.
+- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `oauth_complete`, `oauth_refresh_profile`, `oauth_current_account`, `oauth_logout`, `get_timeline`, `start_following_stream`, `stop_following_stream`. The account dialog opens from the sidebar account row in every layout.
 
 > **Storage note:** sessions and DPoP keys are stored as a single encrypted entry in the OS keychain (macOS Keychain / Windows Credential Manager / Linux Secret Service) under service `com.rmc8.desktop.urara`. `src-tauri/src/session_store.rs` wraps `keyring` and is restored on launch by `oauth_current_account`; sign-out always clears the local entry even if server-side revocation fails. When the keychain refuses access (locked keychain or an unbundled dev binary), the session stays in memory for the current run and a warning is logged instead of failing login.
 
@@ -60,6 +61,7 @@ src-tauri/               Tauri + Rust backend
   src/auth.rs            ATrium OAuth service and loopback callback server
   src/session_store.rs   OS keychain-backed session store (`keyring`)
   src/timeline.rs        Home timeline fetch and DTO mapping
+  src/stream.rs          Jetstream live following-feed stream
   src/error.rs           Typed command errors
   capabilities/          Tauri permissions (default window + opener/event)
   tauri.conf.json        Window/bundle metadata (`com.rmc8.desktop.urara`)
@@ -72,6 +74,7 @@ src-tauri/               Tauri + Rust backend
 - [x] Localize the loopback OAuth callback page (e.g. via `Accept-Language`)
 - [x] Persist OAuth sessions/DPoP keys in the OS keychain; restore accounts on launch
 - [x] Rust read layer for the home timeline (ATrium / `atrium-api`) with pagination
+- [x] Live Following feed updates over Jetstream with reconnect/backoff
 - [ ] Rust commands for notifications, chat, search, bookmarks, and posting
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Composer with RichText facets and image/ALT upload

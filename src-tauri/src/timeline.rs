@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use atrium_api::app::bsky::embed::external::ViewDataRefs as ExternalViewDataRefs;
-use atrium_api::app::bsky::feed::defs::{FeedViewPost, PostViewEmbedRefs};
+use atrium_api::app::bsky::feed::defs::{FeedViewPost, PostView, PostViewEmbedRefs};
 use atrium_api::app::bsky::feed::post;
-use atrium_api::app::bsky::feed::{get_feed, get_timeline};
+use atrium_api::app::bsky::feed::{get_feed, get_posts, get_timeline};
 use atrium_api::types::{Object, TryFromUnknown, Union};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -33,7 +33,7 @@ pub struct TimelinePage {
 }
 
 /// A timeline post flattened for the frontend.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TimelinePost {
     pub id: String,
@@ -49,7 +49,7 @@ pub struct TimelinePost {
 }
 
 /// Author fields shown on a timeline post.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PostAuthor {
     pub did: String,
@@ -61,7 +61,7 @@ pub struct PostAuthor {
 }
 
 /// Engagement counts for a post.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PostStats {
     pub replies: i64,
@@ -70,7 +70,7 @@ pub struct PostStats {
 }
 
 /// Supported post embeds. Unsupported embed types are omitted.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -93,7 +93,7 @@ pub enum PostEmbed {
 }
 
 /// One image inside an images embed.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PostImage {
     pub url: String,
@@ -156,11 +156,44 @@ pub async fn fetch_timeline(
     })
 }
 
+/// Hydrate posts by AT-URI for live timeline updates.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the `getPosts` request fails.
+pub async fn fetch_posts(
+    agent: &Arc<ViewerAgent>,
+    uris: Vec<String>,
+) -> Result<Vec<TimelinePost>, AppError> {
+    if uris.is_empty() {
+        return Ok(Vec::new());
+    }
+    let params = get_posts::ParametersData { uris };
+    let output = agent
+        .api
+        .app
+        .bsky
+        .feed
+        .get_posts(params.into())
+        .await
+        .map_err(|error| AppError::Timeline(error.to_string()))?;
+    Ok(output
+        .data
+        .posts
+        .into_iter()
+        .filter_map(map_post_view)
+        .collect())
+}
+
 fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
     let Object {
         data: feed_item, ..
     } = item;
-    let Object { data: post, .. } = feed_item.post;
+    map_post_view(feed_item.post)
+}
+
+fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
+    let Object { data: post, .. } = post_view;
 
     let record = match post::RecordData::try_from_unknown(post.record) {
         Ok(record) => record,

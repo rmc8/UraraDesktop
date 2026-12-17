@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import {
@@ -31,6 +32,11 @@ interface WirePost {
 interface WireTimelinePage {
   posts: WirePost[];
   cursor?: string | null;
+}
+
+interface WireTimelinePostsEvent {
+  feed?: string;
+  posts: WirePost[];
 }
 
 export type TimelineStatus = "idle" | "loading" | "ready" | "error";
@@ -144,6 +150,20 @@ export async function loadMoreTimeline(feed: FeedKind): Promise<void> {
 
 const refreshing = new Set<FeedKind>();
 
+function prependUnseen(state: FeedState, wirePosts: WirePost[]): void {
+  const seen = new Set(state.posts.map((post) => post.id));
+  const fresh: TimelinePost[] = [];
+  for (const post of wirePosts) {
+    const mapped = mapPost(post);
+    if (seen.has(mapped.id)) continue;
+    seen.add(mapped.id);
+    fresh.push(mapped);
+  }
+  if (fresh.length > 0) {
+    state.posts = [...fresh, ...state.posts];
+  }
+}
+
 // Fetch the newest page and prepend unseen posts without touching the
 // pagination cursor, so older pages loaded below stay intact.
 export async function refreshTimeline(feed: FeedKind): Promise<void> {
@@ -158,22 +178,58 @@ export async function refreshTimeline(feed: FeedKind): Promise<void> {
       cursor: null,
     });
     if (auth.status !== "ready") return;
-    const current = state.posts;
-    const seen = new Set(current.map((post) => post.id));
-    const fresh: TimelinePost[] = [];
-    for (const post of page.posts) {
-      const mapped = mapPost(post);
-      if (seen.has(mapped.id)) continue;
-      seen.add(mapped.id);
-      fresh.push(mapped);
-    }
-    if (fresh.length > 0) {
-      state.posts = [...fresh, ...current];
-    }
+    prependUnseen(state, page.posts);
   } catch {
     // Background refresh; keep the current timeline on transient errors.
   } finally {
     refreshing.delete(feed);
+  }
+}
+
+let streamListener: UnlistenFn | null = null;
+let streamSetup: Promise<void> | null = null;
+let streamWanted = false;
+
+export async function startTimelineStream(): Promise<void> {
+  if (!isTauriRuntime() || streamSetup) return;
+  streamWanted = true;
+  streamSetup = (async () => {
+    try {
+      const unlisten = await listen<WireTimelinePostsEvent>(
+        "timeline-new-posts",
+        (event) => {
+          const feed: FeedKind =
+            event.payload.feed === "discover" ? "discover" : "following";
+          const state = feedStates[feed];
+          if (state.status !== "ready") return;
+          prependUnseen(state, event.payload.posts);
+        },
+      );
+      if (!streamWanted) {
+        unlisten();
+        return;
+      }
+      streamListener = unlisten;
+      await invoke("start_following_stream");
+    } catch (error) {
+      console.error("Failed to start timeline stream", error);
+    }
+  })();
+  await streamSetup;
+}
+
+export async function stopTimelineStream(): Promise<void> {
+  streamWanted = false;
+  const setup = streamSetup;
+  streamSetup = null;
+  if (setup) await setup;
+  streamListener?.();
+  streamListener = null;
+  if (!isTauriRuntime()) return;
+  try {
+    await invoke("stop_following_stream");
+  } catch (error) {
+    console.error("Failed to stop timeline stream", error);
   }
 }
 

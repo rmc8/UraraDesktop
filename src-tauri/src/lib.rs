@@ -1,19 +1,22 @@
 mod auth;
 mod error;
 mod session_store;
+mod stream;
 mod timeline;
 
 use std::sync::Arc;
 
 use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
 use error::AppError;
+use stream::StreamControl;
 use tauri::State;
 use timeline::{TimelineFeed, TimelinePage};
-use tokio::sync::OnceCell;
+use tokio::sync::{Mutex, OnceCell};
 
 #[derive(Default)]
 struct AppState {
     auth: OnceCell<Arc<AuthService>>,
+    stream: Mutex<Option<StreamControl>>,
 }
 
 async fn auth_service(
@@ -61,10 +64,9 @@ async fn oauth_current_account(
 }
 
 #[tauri::command]
-async fn oauth_logout(state: State<'_, AppState>) -> Result<(), AppError> {
-    let Some(service) = state.auth.get() else {
-        return Ok(());
-    };
+async fn oauth_logout(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
+    stream::stop(&state.stream).await;
+    let service = auth_service(app, &state).await?;
     service.sign_out().await
 }
 
@@ -79,6 +81,23 @@ async fn get_timeline(
     timeline::fetch_timeline(&agent, feed, cursor).await
 }
 
+#[tauri::command]
+async fn start_following_stream(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = auth_service(app.clone(), &state).await?;
+    let agent = service.viewer_agent().await?;
+    stream::start(app, &state.stream, agent).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn stop_following_stream(state: State<'_, AppState>) -> Result<(), AppError> {
+    stream::stop(&state.stream).await;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let result = tauri::Builder::default()
@@ -90,7 +109,9 @@ pub fn run() {
             oauth_refresh_profile,
             oauth_current_account,
             oauth_logout,
-            get_timeline
+            get_timeline,
+            start_following_stream,
+            stop_following_stream
         ])
         .run(tauri::generate_context!());
 

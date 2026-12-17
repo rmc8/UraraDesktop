@@ -17,6 +17,8 @@
     clearTimeline,
     loadTimeline,
     refreshTimeline,
+    startTimelineStream,
+    stopTimelineStream,
     timelineFor,
     type FeedKind,
   } from "$lib/timeline.svelte";
@@ -102,6 +104,14 @@
     ) {
       untrack(() => clearTimeline());
     }
+  });
+
+  $effect(() => {
+    if (preview || auth.status !== "ready") return;
+    void startTimelineStream();
+    return () => {
+      void stopTimelineStream();
+    };
   });
 
   const REFRESH_INTERVAL_MS = 20_000;
