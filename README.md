@@ -34,6 +34,10 @@ Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAu
 | Rust lint | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` |
 | Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` |
 
+## Test credentials
+
+Copy `.example.env` to `.env` and fill in throwaway Bluesky test accounts. `.env` is gitignored; never commit real credentials. These values are for manual QA and future integration tests that call XRPC directly — the app itself signs in interactively via OAuth and does not read app passwords.
+
 ## Authentication (ATrium)
 
 The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:

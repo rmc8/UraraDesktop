@@ -12,10 +12,12 @@
 | Need | File |
 |------|------|
 | Setup, stack, auth flow | `README.md` |
+| Test credentials template | `.example.env` |
 | Design tokens | `src/app.css` |
 | Translations | `src/lib/i18n/*.ts` |
 
 ## Key Conventions
+- Never commit `.env` or real credentials; `.example.env` holds placeholders for manual/QA test accounts only. The app itself signs in with OAuth, not app passwords.
 - Frontend (pnpm) is UI only; put network, AT Protocol, OAuth, and DPoP logic in Rust (cargo) behind Tauri commands.
 - ATrium (`atrium-oauth`, `atrium-api`, `atrium-identity`) owns OAuth 2.1 / PAR / PKCE / DPoP and `Agent` calls; see `src-tauri/src/auth.rs`; register new commands in `src-tauri/src/lib.rs`.
 - The OAuth loopback listener binds `127.0.0.1:<random>/callback` once per app run against a single `OAuthClient`.
