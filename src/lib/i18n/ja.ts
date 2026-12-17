@@ -146,6 +146,7 @@ export const ja = {
   "deck.feedsError": "保存したフィードを読み込めませんでした",
   "deck.noSavedFeeds": "保存したカスタムフィードはまだありません",
   "deck.settingsTitle": "列の設定",
+  "deck.dragColumn": "ドラッグして並べ替え",
   "deck.width": "幅",
   "deck.widthNarrow": "狭い",
   "deck.widthNormal": "標準",

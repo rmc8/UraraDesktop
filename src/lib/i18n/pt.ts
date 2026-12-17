@@ -146,6 +146,7 @@ export const pt = {
   "deck.feedsError": "Não foi possível carregar os feeds salvos",
   "deck.noSavedFeeds": "Nenhum feed personalizado salvo ainda",
   "deck.settingsTitle": "Configurações da coluna",
+  "deck.dragColumn": "Arraste para reordenar",
   "deck.width": "Largura",
   "deck.widthNarrow": "Estreita",
   "deck.widthNormal": "Normal",

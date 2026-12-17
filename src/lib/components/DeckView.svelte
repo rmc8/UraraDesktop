@@ -12,6 +12,7 @@
   import { Button } from "$lib/components/ui/button";
   import { auth } from "$lib/auth.svelte";
   import { deck, deckUi, isDeckFeedColumn } from "$lib/deck.svelte";
+  import { deckDrag } from "$lib/deckDrag.svelte";
   import { t } from "$lib/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
 
@@ -31,17 +32,32 @@
       (node) => node.dataset.columnId === id,
     );
     if (!target) return;
+    deckUi.activeColumnId = id;
     target.scrollIntoView({ inline: "nearest", block: "nearest" });
     untrack(() => {
       deckUi.focusColumnId = null;
     });
   });
+
+  function selectColumnFromEvent(event: PointerEvent | FocusEvent): void {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const node = target.closest<HTMLElement>("[data-column-id]");
+    const id = node?.dataset.columnId;
+    if (id && deck.columns.some((column) => column.id === id)) {
+      deckUi.activeColumnId = id;
+    }
+  }
 </script>
 
 <section
   bind:this={scroller}
+  data-deck-scroller
+  aria-label={t("layout.deck")}
   use:scrollMemory={{ key: deckScrollKey, axis: "x" }}
-  class="flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
+  onpointerdown={selectColumnFromEvent}
+  onfocusin={selectColumnFromEvent}
+  class="relative flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
 >
   {#each deck.columns as column, index (column.id)}
     {#if column.kind === "profile"}
@@ -78,6 +94,14 @@
       </Button>
     </div>
   </div>
+
+  {#if deckDrag.dropX !== null}
+    <div
+      class="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 rounded-full bg-brand"
+      style={`left:${deckDrag.dropX}px`}
+      aria-hidden="true"
+    ></div>
+  {/if}
 </section>
 
 <DeckAddColumnDialog bind:open={pickerOpen} {preview} />

@@ -60,9 +60,22 @@ export function isDeckFeedColumn(column: DeckColumn): column is DeckFeedColumn {
 }
 
 /** One-shot request for DeckView to reveal a column after it is added. */
-export const deckUi = $state<{ focusColumnId: string | null }>({
+export const deckUi = $state<{
+  focusColumnId: string | null;
+  activeColumnId: string | null;
+}>({
   focusColumnId: null,
+  activeColumnId: null,
 });
+
+export function focusColumn(columnId: string): void {
+  deckUi.focusColumnId = columnId;
+  deckUi.activeColumnId = columnId;
+}
+
+export function setActiveColumn(columnId: string | null): void {
+  deckUi.activeColumnId = columnId;
+}
 
 export const deckSettingsUi = $state<{ columnId: string | null }>({
   columnId: null,
@@ -175,6 +188,8 @@ function persist() {
 }
 
 export function initDeck() {
+  deckUi.focusColumnId = null;
+  deckUi.activeColumnId = null;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
@@ -205,11 +220,11 @@ export function hasColumnKind(kind: DeckBuiltInKind): boolean {
 export function ensureColumn(kind: DeckBuiltInKind): string | null {
   const existing = deck.columns.find((column) => column.kind === kind);
   if (existing) {
-    deckUi.focusColumnId = existing.id;
+    focusColumn(existing.id);
     return existing.id;
   }
   const id = addColumn(kind);
-  if (id) deckUi.focusColumnId = id;
+  if (id) focusColumn(id);
   return id;
 }
 
@@ -265,13 +280,13 @@ export function openProfileColumn(actor: string): string | null {
     (column) => column.kind === "profile" && column.target === target,
   );
   if (existing) {
-    deckUi.focusColumnId = existing.id;
+    focusColumn(existing.id);
     return existing.id;
   }
   const id = nextId("profile");
   createProfileColumnState(id);
   deck.columns = [...deck.columns, { id, kind: "profile", target }];
-  deckUi.focusColumnId = id;
+  focusColumn(id);
   return id;
 }
 
@@ -282,13 +297,13 @@ export function openThreadColumn(uri: string): string | null {
     (column) => column.kind === "thread" && column.target === target,
   );
   if (existing) {
-    deckUi.focusColumnId = existing.id;
+    focusColumn(existing.id);
     return existing.id;
   }
   const id = nextId("thread");
   createThreadColumnState(id);
   deck.columns = [...deck.columns, { id, kind: "thread", target }];
-  deckUi.focusColumnId = id;
+  focusColumn(id);
   return id;
 }
 
@@ -304,6 +319,12 @@ export function removeEphemeralColumns(): void {
     removeProfileColumnState(id);
     removeThreadColumnState(id);
   }
+  if (deckUi.focusColumnId && ephemeralIds.includes(deckUi.focusColumnId)) {
+    deckUi.focusColumnId = null;
+  }
+  if (deckUi.activeColumnId && ephemeralIds.includes(deckUi.activeColumnId)) {
+    deckUi.activeColumnId = null;
+  }
 }
 
 export function removeColumn(id: string) {
@@ -312,15 +333,30 @@ export function removeColumn(id: string) {
   deck.columns = deck.columns.filter((column) => column.id !== id);
   if (removed.kind === "profile") removeProfileColumnState(id);
   if (removed.kind === "thread") removeThreadColumnState(id);
+  if (deckUi.focusColumnId === id) deckUi.focusColumnId = null;
+  if (deckUi.activeColumnId === id) deckUi.activeColumnId = null;
+  persist();
+}
+
+export function moveColumnTo(id: string, toIndex: number): void {
+  if (!Number.isFinite(toIndex)) return;
+  const fromIndex = deck.columns.findIndex((column) => column.id === id);
+  if (fromIndex < 0) return;
+  const target = Math.max(
+    0,
+    Math.min(deck.columns.length - 1, Math.trunc(toIndex)),
+  );
+  if (target === fromIndex) return;
+  const columns = [...deck.columns];
+  const [column] = columns.splice(fromIndex, 1);
+  if (!column) return;
+  columns.splice(target, 0, column);
+  deck.columns = columns;
   persist();
 }
 
 export function moveColumn(id: string, direction: -1 | 1) {
   const index = deck.columns.findIndex((column) => column.id === id);
-  const next = index + direction;
-  if (index < 0 || next < 0 || next >= deck.columns.length) return;
-  const columns = [...deck.columns];
-  [columns[index], columns[next]] = [columns[next], columns[index]];
-  deck.columns = columns;
-  persist();
+  if (index < 0) return;
+  moveColumnTo(id, index + direction);
 }

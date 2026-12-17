@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { deck, initDeck, removeEphemeralColumns } from "$lib/deck.svelte";
+import { deck, deckUi, initDeck, removeEphemeralColumns } from "$lib/deck.svelte";
 import { setLayout } from "$lib/layout.svelte";
 import {
+  activePrimaryNav,
   goBack,
   nav,
   navigate,
@@ -91,17 +92,44 @@ describe("navigation", () => {
     expect(deck.columns.map((column) => column.kind)).toContain(
       "notifications",
     );
+    expect(activePrimaryNav()).toBe("notifications");
 
     openSearchView();
     expect(deck.columns.map((column) => column.kind)).toContain("search");
+    expect(activePrimaryNav()).toBe("search");
 
     openMessagesView();
     expect(nav.view).toEqual({ kind: "home" });
     expect(deck.columns.map((column) => column.kind)).toContain("messages");
+    expect(activePrimaryNav()).toBe("messages");
+
+    openPrimaryView({ kind: "home" });
+    expect(activePrimaryNav()).toBe("home");
+    expect(deckUi.focusColumnId).toBe(deck.columns[0]?.id);
 
     setLayout("single");
     openSearchView();
     expect(nav.view).toEqual({ kind: "search" });
+    expect(activePrimaryNav()).toBe("search");
+  });
+
+  it("maps focused deck columns to the sidebar item", () => {
+    setLayout("deck");
+    selectView({ kind: "home" });
+    expect(activePrimaryNav()).toBe("home");
+
+    deckUi.activeColumnId = "notifications-id";
+    expect(activePrimaryNav()).toBe("home");
+
+    openPrimaryView({ kind: "notifications" });
+    const column = deck.columns.find((item) => item.kind === "notifications");
+    expect(column).toBeTruthy();
+    deckUi.activeColumnId = column?.id ?? null;
+    expect(activePrimaryNav()).toBe("notifications");
+
+    const feed = deck.columns.find((item) => item.kind === "following");
+    deckUi.activeColumnId = feed?.id ?? null;
+    expect(activePrimaryNav()).toBe("home");
   });
 
   it("clears history for top-level navigation", () => {

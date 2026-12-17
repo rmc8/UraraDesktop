@@ -260,3 +260,13 @@ a:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--u-brand) 55%, transparent);
   outline-offset: 2px;
 }
+
+body.deck-dragging,
+body.deck-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+.deck-column-dragging {
+  opacity: 0.55;
+}

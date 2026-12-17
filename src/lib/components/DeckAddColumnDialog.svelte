@@ -16,6 +16,7 @@
     hasFeedColumn,
     type DeckBuiltInKind,
   } from "$lib/deck.svelte";
+  import { deckUi } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
   import {
     loadSavedFeeds,
@@ -53,12 +54,20 @@
   });
 
   function addBuiltIn(kind: DeckBuiltInKind) {
-    addColumn(kind);
+    const id = addColumn(kind);
+    if (id) {
+      deckUi.focusColumnId = id;
+      deckUi.activeColumnId = id;
+    }
     open = false;
   }
 
   function addFeed(feed: SavedFeedSummary) {
-    addColumn("feed", feed.uri, feed.title);
+    const id = addColumn("feed", feed.uri, feed.title);
+    if (id) {
+      deckUi.focusColumnId = id;
+      deckUi.activeColumnId = id;
+    }
     open = false;
   }
 </script>

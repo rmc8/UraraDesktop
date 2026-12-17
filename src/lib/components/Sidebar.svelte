@@ -18,7 +18,11 @@
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/auth.svelte";
   import { chatUnread } from "$lib/chat.svelte";
-  import { nav, openPrimaryView, type AppView } from "$lib/navigation.svelte";
+  import {
+    activePrimaryNav,
+    openPrimaryView,
+    type AppView,
+  } from "$lib/navigation.svelte";
   import { notificationUnread } from "$lib/notifications.svelte";
   import { theme, toggleTheme } from "$lib/theme.svelte";
   import {
@@ -32,7 +36,7 @@
   import { cn } from "$lib/utils";
 
   interface NavItem {
-    id: string;
+    id: "home" | "search" | "notifications" | "messages";
     labelKey: string;
     icon: LucideIcon | Component<any>;
     view: AppView;
@@ -61,7 +65,7 @@
   ];
 
   function isActive(item: NavItem): boolean {
-    return nav.view.kind === item.view.kind;
+    return activePrimaryNav() === item.id;
   }
 
   let accountOpen = $state(false);

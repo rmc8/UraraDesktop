@@ -1,6 +1,7 @@
 <script lang="ts">
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
@@ -16,6 +17,7 @@
     type DeckColumn,
   } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
+  import { startColumnDrag } from "$lib/deckDrag.svelte";
 
   let {
     column,
@@ -37,8 +39,19 @@
 </script>
 
 <header
-  class="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-canvas pl-4 pr-2"
+  class="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-canvas pl-2 pr-2"
 >
+  {#if !preview && deck.columns.length > 1}
+    <button
+      type="button"
+      aria-label={t("deck.dragColumn")}
+      title={t("deck.dragColumn")}
+      class="grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink active:cursor-grabbing"
+      onpointerdown={(event) => startColumnDrag(event, column.id)}
+    >
+      <GripVertical />
+    </button>
+  {/if}
   <h2 class="min-w-0 flex-1 truncate text-sm font-medium">{title}</h2>
   {#if count !== null && count !== undefined}
     <span class="font-mono text-xs tabular-nums text-ink-faint">

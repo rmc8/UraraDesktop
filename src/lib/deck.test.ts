@@ -4,15 +4,19 @@ import {
   addColumn,
   columnWidth,
   deck,
+  deckUi,
   ensureColumn,
+  focusColumn,
   hasColumnKind,
   hasFeedColumn,
   initDeck,
   moveColumn,
+  moveColumnTo,
   openProfileColumn,
   openThreadColumn,
   removeColumn,
   removeEphemeralColumns,
+  setActiveColumn,
   updateColumnSettings,
 } from "$lib/deck.svelte";
 
@@ -288,5 +292,67 @@ describe("deck columns", () => {
       { id: "a", kind: "following", settings: { hideReposts: true } },
       { id: "b", kind: "discover" },
     ]);
+  });
+
+  it("reorders columns to an explicit index and persists it", () => {
+    const ids = deck.columns.map((column) => column.id);
+    const [following, discover, bookmarks] = ids;
+
+    moveColumnTo(following!, 2);
+    expect(deck.columns.map((column) => column.id)).toEqual([
+      discover,
+      bookmarks,
+      following,
+    ]);
+
+    moveColumnTo(following!, 1.9);
+    expect(deck.columns.map((column) => column.id)).toEqual([
+      discover,
+      following,
+      bookmarks,
+    ]);
+
+    moveColumnTo(following!, -10);
+    expect(deck.columns[0]?.id).toBe(following);
+    moveColumnTo(following!, 99);
+    expect(deck.columns.at(-1)?.id).toBe(following);
+
+    moveColumnTo("missing", 0);
+    moveColumnTo(following!, Number.NaN);
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    expect(stored.map((column: { id: string }) => column.id)).toEqual(
+      deck.columns.map((column) => column.id),
+    );
+  });
+
+  it("tracks and clears the focused and active column", () => {
+    const first = deck.columns[0]!.id;
+    const second = deck.columns[1]!.id;
+
+    focusColumn(first);
+    expect(deckUi.focusColumnId).toBe(first);
+    expect(deckUi.activeColumnId).toBe(first);
+
+    setActiveColumn(second);
+    expect(deckUi.focusColumnId).toBe(first);
+    expect(deckUi.activeColumnId).toBe(second);
+
+    removeColumn(second);
+    expect(deckUi.activeColumnId).toBeNull();
+
+    focusColumn(first);
+    removeColumn(first);
+    expect(deckUi.focusColumnId).toBeNull();
+  });
+
+  it("clears active state when removing ephemeral columns", () => {
+    const profile = openProfileColumn("did:plc:alice");
+    expect(profile).not.toBeNull();
+    expect(deckUi.activeColumnId).toBe(profile);
+
+    removeEphemeralColumns();
+    expect(deckUi.focusColumnId).toBeNull();
+    expect(deckUi.activeColumnId).toBeNull();
   });
 });

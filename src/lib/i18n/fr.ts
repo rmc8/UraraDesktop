@@ -146,6 +146,7 @@ export const fr = {
   "deck.feedsError": "Impossible de charger les flux enregistrés",
   "deck.noSavedFeeds": "Aucun flux personnalisé enregistré pour le moment",
   "deck.settingsTitle": "Paramètres de colonne",
+  "deck.dragColumn": "Glisser pour réorganiser",
   "deck.width": "Largeur",
   "deck.widthNarrow": "Étroite",
   "deck.widthNormal": "Normale",

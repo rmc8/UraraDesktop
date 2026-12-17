@@ -146,6 +146,7 @@ export const de = {
   "deck.feedsError": "Gespeicherte Feeds konnten nicht geladen werden",
   "deck.noSavedFeeds": "Noch keine gespeicherten eigenen Feeds",
   "deck.settingsTitle": "Spalteneinstellungen",
+  "deck.dragColumn": "Zum Umsortieren ziehen",
   "deck.width": "Breite",
   "deck.widthNarrow": "Schmal",
   "deck.widthNormal": "Normal",

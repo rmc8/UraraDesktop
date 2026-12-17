@@ -146,6 +146,7 @@ export const en = {
   "deck.feedsError": "Couldn't load saved feeds",
   "deck.noSavedFeeds": "No saved custom feeds yet",
   "deck.settingsTitle": "Column settings",
+  "deck.dragColumn": "Drag to reorder",
   "deck.width": "Width",
   "deck.widthNarrow": "Narrow",
   "deck.widthNormal": "Normal",

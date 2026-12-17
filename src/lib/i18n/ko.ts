@@ -146,6 +146,7 @@ export const ko = {
   "deck.feedsError": "저장한 피드를 불러오지 못했습니다",
   "deck.noSavedFeeds": "저장한 사용자 지정 피드가 아직 없습니다",
   "deck.settingsTitle": "열 설정",
+  "deck.dragColumn": "드래그하여 순서 변경",
   "deck.width": "너비",
   "deck.widthNarrow": "좁게",
   "deck.widthNormal": "보통",

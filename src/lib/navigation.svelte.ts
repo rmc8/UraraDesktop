@@ -1,4 +1,6 @@
 import {
+  deck,
+  deckUi,
   ensureColumn,
   openProfileColumn,
   openThreadColumn,
@@ -12,6 +14,8 @@ export type AppView =
   | { kind: "search" }
   | { kind: "profile"; actor: string }
   | { kind: "thread"; uri: string };
+
+export type PrimaryNavId = "home" | "search" | "notifications" | "messages";
 
 export const nav = $state<{ view: AppView; stack: AppView[] }>({
   view: { kind: "home" },
@@ -45,16 +49,51 @@ function openDeckColumn(kind: "notifications" | "messages" | "search"): void {
 
 /** Open a sidebar destination in a deck column while in deck layout. */
 export function openPrimaryView(view: AppView): void {
-  if (
-    layout.mode === "deck" &&
-    (view.kind === "notifications" ||
+  if (layout.mode === "deck") {
+    if (view.kind === "home") {
+      selectView(view);
+      deckUi.activeColumnId = null;
+      const first = deck.columns[0];
+      if (first) deckUi.focusColumnId = first.id;
+      return;
+    }
+    if (
+      view.kind === "notifications" ||
       view.kind === "messages" ||
-      view.kind === "search")
-  ) {
-    openDeckColumn(view.kind);
-    return;
+      view.kind === "search"
+    ) {
+      openDeckColumn(view.kind);
+      return;
+    }
   }
   selectView(view);
+}
+
+/** Which sidebar item should read as active for the current view. */
+export function activePrimaryNav(): PrimaryNavId | null {
+  if (layout.mode === "deck" && nav.view.kind === "home") {
+    const active = deckUi.activeColumnId;
+    const column = active
+      ? deck.columns.find((item) => item.id === active)
+      : undefined;
+    if (
+      column?.kind === "notifications" ||
+      column?.kind === "messages" ||
+      column?.kind === "search"
+    ) {
+      return column.kind;
+    }
+    return "home";
+  }
+  if (nav.view.kind === "home") return "home";
+  if (
+    nav.view.kind === "notifications" ||
+    nav.view.kind === "messages" ||
+    nav.view.kind === "search"
+  ) {
+    return nav.view.kind;
+  }
+  return null;
 }
 
 export function openSearchView(): void {
