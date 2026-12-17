@@ -42,9 +42,11 @@ export function selectView(view: AppView): void {
   nav.view = view;
 }
 
-function openDeckColumn(kind: "notifications" | "messages" | "search"): void {
+function openDeckColumn(
+  kind: "notifications" | "messages" | "search",
+): string | null {
   if (nav.view.kind !== "home") selectView({ kind: "home" });
-  ensureColumn(kind);
+  return ensureColumn(kind);
 }
 
 /** Open a sidebar destination in a deck column while in deck layout. */
@@ -96,12 +98,12 @@ export function activePrimaryNav(): PrimaryNavId | null {
   return null;
 }
 
-export function openSearchView(): void {
+export function openSearchView(): string | null {
   if (layout.mode === "deck") {
-    openDeckColumn("search");
-    return;
+    return openDeckColumn("search");
   }
   navigate({ kind: "search" });
+  return null;
 }
 
 export function openMessagesView(): void {

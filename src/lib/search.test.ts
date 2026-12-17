@@ -4,7 +4,14 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/auth.svelte";
-import { clearSearch, runSearch, searchState } from "$lib/search.svelte";
+import {
+  clearSearch,
+  removeSearchColumnState,
+  runColumnSearch,
+  runSearch,
+  searchColumnState,
+  searchState,
+} from "$lib/search.svelte";
 
 const wirePost = {
   id: "at://did:plc:alice/app.bsky.feed.post/1",
@@ -93,5 +100,58 @@ describe("search state", () => {
     expect(searchState.submitted).toBe("second");
     expect(searchState.posts).toEqual([]);
     expect(searchState.status).toBe("ready");
+  });
+
+  it("isolates search state per deck column and from the page", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "search_posts") {
+        return Promise.resolve({ posts: [wirePost], cursor: null });
+      }
+      return Promise.resolve({ actors: [], cursor: null });
+    });
+
+    await runColumnSearch("column-a", "  alpha  ");
+    const first = searchColumnState("column-a");
+    expect(first.submitted).toBe("alpha");
+    expect(first.status).toBe("ready");
+    expect(first.posts).toHaveLength(1);
+    expect(searchState.status).toBe("idle");
+    expect(searchColumnState("column-b").status).toBe("idle");
+
+    await runColumnSearch("column-b", "beta");
+    const second = searchColumnState("column-b");
+    expect(second.submitted).toBe("beta");
+    expect(first.submitted).toBe("alpha");
+    expect(searchState.submitted).toBe("");
+
+    first.query = "gamma";
+    await runColumnSearch("column-a");
+    expect(first.submitted).toBe("gamma");
+    expect(second.submitted).toBe("beta");
+  });
+
+  it("clears page and column search state together", async () => {
+    invokeMock.mockResolvedValue({ posts: [wirePost], actors: [], cursor: null });
+    await runColumnSearch("column-a", "alpha");
+    await runSearch("page");
+
+    clearSearch();
+
+    expect(searchState.status).toBe("idle");
+    expect(searchState.submitted).toBe("");
+    expect(searchColumnState("column-a").status).toBe("idle");
+    expect(searchColumnState("column-a").query).toBe("");
+    expect(searchColumnState("column-a").posts).toEqual([]);
+  });
+
+  it("drops a removed column's search state", async () => {
+    invokeMock.mockResolvedValue({ posts: [wirePost], actors: [], cursor: null });
+    await runColumnSearch("column-a", "alpha");
+    expect(searchColumnState("column-a").status).toBe("ready");
+
+    removeSearchColumnState("column-a");
+
+    expect(searchColumnState("column-a").status).toBe("idle");
+    expect(searchColumnState("column-a").submitted).toBe("");
   });
 });

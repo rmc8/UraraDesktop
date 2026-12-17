@@ -13,9 +13,9 @@
   import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
   import { openProfileView } from "$lib/navigation.svelte";
   import {
-    loadMoreSearch,
-    runSearch,
-    searchState,
+    loadMoreColumnSearch,
+    runColumnSearch,
+    searchColumnState,
     type SearchTab,
   } from "$lib/search.svelte";
 
@@ -25,53 +25,55 @@
     preview = false,
   }: { column: DeckUtilityColumn; index: number; preview?: boolean } = $props();
 
+  const searchSlot = $derived(searchColumnState(column.id));
+
   const width = $derived(columnWidth(column));
   const scrollKey = $derived(
     accountScrollKey(auth.account?.did, `column:${column.id}`),
   );
   const activeCursor = $derived(
-    searchState.tab === "posts"
-      ? searchState.postsCursor
-      : searchState.actorsCursor,
+    searchSlot.tab === "posts"
+      ? searchSlot.postsCursor
+      : searchSlot.actorsCursor,
   );
   const activeEmpty = $derived(
-    searchState.tab === "posts"
-      ? searchState.posts.length === 0
-      : searchState.actors.length === 0,
+    searchSlot.tab === "posts"
+      ? searchSlot.posts.length === 0
+      : searchSlot.actors.length === 0,
   );
   const resultCount = $derived(
-    searchState.status !== "ready"
+    searchSlot.status !== "ready"
       ? null
-      : searchState.tab === "posts"
-        ? searchState.posts.length
-        : searchState.actors.length,
+      : searchSlot.tab === "posts"
+        ? searchSlot.posts.length
+        : searchSlot.actors.length,
   );
 
   let sentinel = $state<HTMLDivElement | null>(null);
 
   function submitSearch(event: SubmitEvent) {
     event.preventDefault();
-    if (!searchState.query.trim()) return;
-    void runSearch();
+    if (!searchSlot.query.trim()) return;
+    void runColumnSearch(column.id);
   }
 
   $effect(() => {
     const target = sentinel;
-    const tab = searchState.tab;
+    const tab = searchSlot.tab;
     const cursor = activeCursor;
     if (
       !target ||
-      searchState.status !== "ready" ||
+      searchSlot.status !== "ready" ||
       !cursor ||
-      searchState.loadingMore ||
-      searchState.loadMoreError
+      searchSlot.loadingMore ||
+      searchSlot.loadMoreError
     ) {
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          void loadMoreSearch(tab);
+          void loadMoreColumnSearch(column.id, tab);
         }
       },
       { rootMargin: "400px 0px" },
@@ -133,10 +135,10 @@
     title={t("nav.search")}
     count={resultCount}
     {preview}
-    refresh={searchState.submitted
-      ? () => void runSearch(searchState.submitted)
+    refresh={searchSlot.submitted
+      ? () => void runColumnSearch(column.id, searchSlot.submitted)
       : undefined}
-    refreshing={searchState.status === "loading"}
+    refreshing={searchSlot.status === "loading"}
   />
 
   <header class="shrink-0 border-b border-line bg-canvas">
@@ -148,7 +150,8 @@
           />
           <Input
             type="search"
-            bind:value={searchState.query}
+            value={searchSlot.query}
+            oninput={(event) => (searchSlot.query = event.currentTarget.value)}
             placeholder={t("search.placeholder")}
             aria-label={t("search.placeholder")}
             class="h-9 rounded-lg border-line bg-panel-2 pl-8 pr-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
@@ -160,15 +163,15 @@
           disabled={preview ||
             !isTauriRuntime() ||
             auth.status !== "ready" ||
-            searchState.query.trim().length === 0}
+            searchSlot.query.trim().length === 0}
           class="h-9 shrink-0 rounded-lg px-3 text-sm font-medium"
         >
           {t("nav.search")}
         </Button>
       </form>
       <Tabs.Root
-        value={searchState.tab}
-        onValueChange={(value) => (searchState.tab = value as SearchTab)}
+        value={searchSlot.tab}
+        onValueChange={(value) => (searchSlot.tab = value as SearchTab)}
       >
         <Tabs.List
           variant="line"
@@ -201,53 +204,53 @@
       <TimelineState message={t("timeline.signedOut")} />
     {:else if auth.status !== "ready"}
       <TimelineState loading message={t("timeline.loading")} />
-    {:else if searchState.status === "loading"}
+    {:else if searchSlot.status === "loading"}
       <TimelineState loading message={t("search.loading")} />
-    {:else if searchState.status === "error"}
+    {:else if searchSlot.status === "error"}
       <TimelineState
         message={t("search.error", {
-          detail: searchState.error?.detail ?? "",
+          detail: searchSlot.error?.detail ?? "",
         })}
-        onRetry={() => void runSearch(searchState.submitted)}
+        onRetry={() => void runColumnSearch(column.id, searchSlot.submitted)}
       />
-    {:else if searchState.status === "idle"}
+    {:else if searchSlot.status === "idle"}
       <TimelineState message={t("search.hint")} />
     {:else if activeEmpty}
       <TimelineState message={t("search.empty")} />
-    {:else if searchState.tab === "posts"}
+    {:else if searchSlot.tab === "posts"}
       <div>
-        {#each searchState.posts as post (post.id)}
+        {#each searchSlot.posts as post (post.id)}
           <PostCard {post} compact />
         {/each}
       </div>
     {:else}
       <div>
-        {#each searchState.actors as actor (actor.did)}
+        {#each searchSlot.actors as actor (actor.did)}
           {@render actorRow(actor)}
         {/each}
       </div>
     {/if}
 
-    {#if searchState.status === "ready" &&
-      (searchState.loadingMore || searchState.loadMoreError || activeCursor)}
+    {#if searchSlot.status === "ready" &&
+      (searchSlot.loadingMore || searchSlot.loadMoreError || activeCursor)}
       <div class="flex flex-col items-center gap-2 px-4 py-3">
         <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
-        {#if searchState.loadingMore}
+        {#if searchSlot.loadingMore}
           <span class="flex items-center gap-2 text-xs text-ink-faint">
             <LoaderCircle class="animate-spin" />
             {t("timeline.loadingMore")}
           </span>
-        {:else if searchState.loadMoreError}
+        {:else if searchSlot.loadMoreError}
           <p class="text-xs text-ink-faint">
             {t("search.error", {
-              detail: searchState.loadMoreError.detail ?? "",
+              detail: searchSlot.loadMoreError.detail ?? "",
             })}
           </p>
           <Button
             variant="outline"
             size="sm"
             class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
-            onclick={() => void loadMoreSearch(searchState.tab)}
+            onclick={() => void loadMoreColumnSearch(column.id, searchSlot.tab)}
           >
             {t("timeline.retry")}
           </Button>

@@ -94,7 +94,8 @@ describe("navigation", () => {
     );
     expect(activePrimaryNav()).toBe("notifications");
 
-    openSearchView();
+    const searchId = openSearchView();
+    expect(searchId).toEqual(expect.any(String));
     expect(deck.columns.map((column) => column.kind)).toContain("search");
     expect(activePrimaryNav()).toBe("search");
 
@@ -108,7 +109,7 @@ describe("navigation", () => {
     expect(deckUi.focusColumnId).toBe(deck.columns[0]?.id);
 
     setLayout("single");
-    openSearchView();
+    expect(openSearchView()).toBeNull();
     expect(nav.view).toEqual({ kind: "search" });
     expect(activePrimaryNav()).toBe("search");
   });

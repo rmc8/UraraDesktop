@@ -4,7 +4,7 @@
   import { openProfileView, openSearchView } from "$lib/navigation.svelte";
   import type { PostFacet } from "$lib/post";
   import { splitRichText } from "$lib/richText";
-  import { runSearch } from "$lib/search.svelte";
+  import { runColumnSearch, runSearch } from "$lib/search.svelte";
   import { cn } from "$lib/utils";
 
   let {
@@ -42,8 +42,9 @@
   function openTag(event: MouseEvent, tag: string) {
     event.preventDefault();
     event.stopPropagation();
-    openSearchView();
-    void runSearch(`#${tag}`);
+    const columnId = openSearchView();
+    if (columnId) void runColumnSearch(columnId, `#${tag}`);
+    else void runSearch(`#${tag}`);
   }
 </script>
 

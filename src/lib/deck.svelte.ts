@@ -6,6 +6,7 @@ import {
   createThreadColumnState,
   removeThreadColumnState,
 } from "$lib/thread.svelte";
+import { removeSearchColumnState } from "$lib/search.svelte";
 
 export type DeckFeedBuiltInKind = "following" | "discover" | "bookmarks";
 export type DeckUtilityKind = "notifications" | "messages" | "search";
@@ -333,6 +334,7 @@ export function removeColumn(id: string) {
   deck.columns = deck.columns.filter((column) => column.id !== id);
   if (removed.kind === "profile") removeProfileColumnState(id);
   if (removed.kind === "thread") removeThreadColumnState(id);
+  if (removed.kind === "search") removeSearchColumnState(id);
   if (deckUi.focusColumnId === id) deckUi.focusColumnId = null;
   if (deckUi.activeColumnId === id) deckUi.activeColumnId = null;
   persist();
