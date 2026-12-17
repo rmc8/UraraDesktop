@@ -60,37 +60,80 @@
       <Dialog.Title>{t("theme.settingsTitle")}</Dialog.Title>
     </Dialog.Header>
 
-    <div class="flex flex-col gap-5">
-      <section class="flex flex-col gap-2">
-        <span class="text-xs font-medium text-ink-muted">
-          {t("theme.mode")}
-        </span>
-        <div
-          class="grid grid-cols-3 gap-1 rounded-lg border border-line bg-panel-2 p-1"
-          role="group"
-          aria-label={t("theme.mode")}
-        >
-          {#each themeModes as mode}
-            {@const ModeIcon = mode.icon}
-            <button
-              type="button"
-              aria-pressed={theme.preference === mode.id}
-              onclick={() => setThemePreference(mode.id)}
-              class={cn(
-                "flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-xs transition-colors",
-                theme.preference === mode.id
-                  ? "bg-brand-soft font-medium text-brand"
-                  : "text-ink-muted hover:bg-canvas hover:text-ink",
-              )}
-            >
-              <ModeIcon />
-              {t(mode.labelKey)}
-            </button>
-          {/each}
-        </div>
-      </section>
+    <div class="grid min-w-0 gap-6 md:grid-cols-2">
+      <div class="flex min-w-0 flex-col gap-6">
+        <section class="flex flex-col gap-2">
+          <span class="text-xs font-medium text-ink-muted">
+            {t("theme.mode")}
+          </span>
+          <div
+            class="grid grid-cols-3 gap-1 rounded-lg border border-line bg-panel-2 p-1"
+            role="group"
+            aria-label={t("theme.mode")}
+          >
+            {#each themeModes as mode}
+              {@const ModeIcon = mode.icon}
+              <button
+                type="button"
+                aria-pressed={theme.preference === mode.id}
+                onclick={() => setThemePreference(mode.id)}
+                class={cn(
+                  "flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-xs transition-colors",
+                  theme.preference === mode.id
+                    ? "bg-brand-soft font-medium text-brand"
+                    : "text-ink-muted hover:bg-canvas hover:text-ink",
+                )}
+              >
+                <ModeIcon />
+                {t(mode.labelKey)}
+              </button>
+            {/each}
+          </div>
+        </section>
 
-      <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-ink-muted">
+              {t("theme.fontSize")}
+            </span>
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs tabular-nums text-brand">
+                {Math.round(theme.fontScale * 100)}%
+              </span>
+              {#if theme.fontScale !== 1}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onclick={resetFontSize}
+                  class="h-6 rounded-md px-2 text-xs font-normal text-ink-muted hover:bg-panel-2 hover:text-ink"
+                >
+                  {t("theme.resetFontSize")}
+                </Button>
+              {/if}
+            </div>
+          </div>
+          <input
+            type="range"
+            min={MIN_FONT_SCALE}
+            max={MAX_FONT_SCALE}
+            step="0.05"
+            value={theme.fontScale}
+            oninput={(event) =>
+              setFontScale(Number(event.currentTarget.value))}
+            aria-label={t("theme.fontSize")}
+            class="w-full cursor-pointer"
+            style="accent-color: var(--u-brand);"
+          />
+          <div
+            class="flex justify-between font-mono text-[10px] tabular-nums text-ink-faint"
+          >
+            <span>85%</span>
+            <span>130%</span>
+          </div>
+        </section>
+      </div>
+
+      <section class="flex min-w-0 flex-col gap-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-medium text-ink-muted">
             {t("theme.accent")}
@@ -140,47 +183,6 @@
               {/if}
             </button>
           {/each}
-        </div>
-      </section>
-
-      <section class="flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-medium text-ink-muted">
-            {t("theme.fontSize")}
-          </span>
-          <div class="flex items-center gap-2">
-            <span class="font-mono text-xs tabular-nums text-brand">
-              {Math.round(theme.fontScale * 100)}%
-            </span>
-            {#if theme.fontScale !== 1}
-              <Button
-                variant="ghost"
-                size="sm"
-                onclick={resetFontSize}
-                class="h-6 rounded-md px-2 text-xs font-normal text-ink-muted hover:bg-panel-2 hover:text-ink"
-              >
-                {t("theme.resetFontSize")}
-              </Button>
-            {/if}
-          </div>
-        </div>
-        <input
-          type="range"
-          min={MIN_FONT_SCALE}
-          max={MAX_FONT_SCALE}
-          step="0.05"
-          value={theme.fontScale}
-          oninput={(event) =>
-            setFontScale(Number(event.currentTarget.value))}
-          aria-label={t("theme.fontSize")}
-          class="w-full cursor-pointer"
-          style="accent-color: var(--u-brand);"
-        />
-        <div
-          class="flex justify-between font-mono text-[10px] tabular-nums text-ink-faint"
-        >
-          <span>85%</span>
-          <span>130%</span>
         </div>
       </section>
     </div>

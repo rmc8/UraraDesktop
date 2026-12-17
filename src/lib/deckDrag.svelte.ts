@@ -214,22 +214,38 @@ export function startColumnDrag(event: PointerEvent, columnId: string): void {
   window.addEventListener("keydown", onKeyDown);
 }
 
-export interface SidebarColumnDragState {
+export interface VerticalColumnDragState {
   columnId: string | null;
   dropIndex: number | null;
   dropY: number | null;
 }
 
-export const sidebarColumnDrag = $state<SidebarColumnDragState>({
+/** @deprecated Use `VerticalColumnDragState`. */
+export type SidebarColumnDragState = VerticalColumnDragState;
+
+export const sidebarColumnDrag = $state<VerticalColumnDragState>({
   columnId: null,
   dropIndex: null,
   dropY: null,
 });
 
-const SIDEBAR_EDGE_SCROLL_ZONE_PX = 40;
-const SIDEBAR_EDGE_SCROLL_SPEED_PX = 10;
+export const manageColumnDrag = $state<VerticalColumnDragState>({
+  columnId: null,
+  dropIndex: null,
+  dropY: null,
+});
 
-interface SidebarDragSession {
+interface VerticalDragConfig {
+  state: VerticalColumnDragState;
+  listSelector: string;
+  scrollerSelector: string;
+  rowSelector: string;
+  rowAttr: string;
+  edgeZonePx: number;
+  edgeSpeedPx: number;
+}
+
+interface VerticalDragSession {
   columnId: string;
   pointerId: number;
   startY: number;
@@ -242,181 +258,196 @@ interface SidebarDragSession {
   frame: number | null;
 }
 
-let sidebarSession: SidebarDragSession | null = null;
+/** Build a pointer-driven vertical column reorder for one list surface. */
+function createVerticalColumnDrag(
+  config: VerticalDragConfig,
+): (event: PointerEvent, columnId: string) => void {
+  const { state } = config;
+  let session: VerticalDragSession | null = null;
 
-function findSidebarRow(
-  list: HTMLElement,
-  columnId: string,
-): HTMLElement | null {
-  for (const node of list.querySelectorAll<HTMLElement>(
-    "[data-sidebar-column-id]",
-  )) {
-    if (node.dataset.sidebarColumnId === columnId) return node;
-  }
-  return null;
-}
-
-function updateSidebarDropPosition(current: SidebarDragSession): void {
-  const listRect = current.list.getBoundingClientRect();
-  const rows = [
-    ...current.list.querySelectorAll<HTMLElement>("[data-sidebar-column-id]"),
-  ]
-    .map((node) => ({
-      id: node.dataset.sidebarColumnId ?? "",
-      rect: node.getBoundingClientRect(),
-    }))
-    .filter((item) => item.id !== "" && item.rect.height > 0)
-    .sort((a, b) => a.rect.top - b.rect.top);
-  const others = rows.filter((item) => item.id !== current.columnId);
-  if (others.length === 0) {
-    sidebarColumnDrag.dropIndex = null;
-    sidebarColumnDrag.dropY = null;
-    return;
-  }
-  const centers = others.map((item) => item.rect.top + item.rect.height / 2);
-  const index = insertionIndex(centers, current.clientY);
-  const edge =
-    index < others.length
-      ? others[index]!.rect.top
-      : others[others.length - 1]!.rect.bottom;
-  sidebarColumnDrag.dropIndex = index;
-  sidebarColumnDrag.dropY = edge - listRect.top;
-}
-
-function sidebarAutoScrollTick(): void {
-  const current = sidebarSession;
-  if (!current?.active) return;
-  const rect = current.scroller.getBoundingClientRect();
-  let delta = 0;
-  if (current.clientY < rect.top + SIDEBAR_EDGE_SCROLL_ZONE_PX) {
-    delta = -SIDEBAR_EDGE_SCROLL_SPEED_PX;
-  } else if (current.clientY > rect.bottom - SIDEBAR_EDGE_SCROLL_ZONE_PX) {
-    delta = SIDEBAR_EDGE_SCROLL_SPEED_PX;
-  }
-  if (delta !== 0) {
-    const max = Math.max(
-      0,
-      current.scroller.scrollHeight - current.scroller.clientHeight,
-    );
-    const next = Math.max(
-      0,
-      Math.min(max, current.scroller.scrollTop + delta),
-    );
-    if (next !== current.scroller.scrollTop) {
-      current.scroller.scrollTop = next;
-      updateSidebarDropPosition(current);
+  function findRow(list: HTMLElement, columnId: string): HTMLElement | null {
+    for (const node of list.querySelectorAll<HTMLElement>(config.rowSelector)) {
+      if (node.getAttribute(config.rowAttr) === columnId) return node;
     }
+    return null;
   }
-  current.frame = requestAnimationFrame(sidebarAutoScrollTick);
-}
 
-function activateSidebarDrag(current: SidebarDragSession): void {
-  current.active = true;
-  sidebarColumnDrag.columnId = current.columnId;
-  document.body.classList.add("deck-dragging");
-  current.originElement?.classList.add("deck-column-dragging");
-  updateSidebarDropPosition(current);
-  current.frame = requestAnimationFrame(sidebarAutoScrollTick);
-}
-
-function onSidebarPointerMove(event: PointerEvent): void {
-  const current = sidebarSession;
-  if (!current || event.pointerId !== current.pointerId) return;
-  current.clientY = event.clientY;
-  if (!current.active) {
-    if (Math.abs(event.clientY - current.startY) < DRAG_THRESHOLD_PX) return;
-    activateSidebarDrag(current);
-  }
-  updateSidebarDropPosition(current);
-}
-
-function cleanupSidebarDrag(current: SidebarDragSession): void {
-  window.removeEventListener("pointermove", onSidebarPointerMove);
-  window.removeEventListener("pointerup", onSidebarPointerUp);
-  window.removeEventListener("pointercancel", onSidebarPointerCancel);
-  window.removeEventListener("keydown", onSidebarKeyDown);
-  if (current.frame !== null) {
-    cancelAnimationFrame(current.frame);
-    current.frame = null;
-  }
-  try {
-    if (current.handle.hasPointerCapture(current.pointerId)) {
-      current.handle.releasePointerCapture(current.pointerId);
+  function updateDropPosition(current: VerticalDragSession): void {
+    const listRect = current.list.getBoundingClientRect();
+    const rows = [
+      ...current.list.querySelectorAll<HTMLElement>(config.rowSelector),
+    ]
+      .map((node) => ({
+        id: node.getAttribute(config.rowAttr) ?? "",
+        rect: node.getBoundingClientRect(),
+      }))
+      .filter((item) => item.id !== "" && item.rect.height > 0)
+      .sort((a, b) => a.rect.top - b.rect.top);
+    const others = rows.filter((item) => item.id !== current.columnId);
+    if (others.length === 0) {
+      state.dropIndex = null;
+      state.dropY = null;
+      return;
     }
-  } catch {
-    // capture may already be released
+    const centers = others.map((item) => item.rect.top + item.rect.height / 2);
+    const index = insertionIndex(centers, current.clientY);
+    const edge =
+      index < others.length
+        ? others[index]!.rect.top
+        : others[others.length - 1]!.rect.bottom;
+    state.dropIndex = index;
+    state.dropY = edge - listRect.top;
   }
-  document.body.classList.remove("deck-dragging");
-  current.originElement?.classList.remove("deck-column-dragging");
-  sidebarSession = null;
-}
 
-function finishSidebarDrag(commit: boolean): void {
-  const current = sidebarSession;
-  if (!current) return;
-  const dropIndex = sidebarColumnDrag.dropIndex;
-  const wasActive = current.active;
-  cleanupSidebarDrag(current);
-  if (commit && wasActive && dropIndex !== null) {
-    moveColumnTo(current.columnId, dropIndex);
+  function autoScrollTick(): void {
+    const current = session;
+    if (!current?.active) return;
+    const rect = current.scroller.getBoundingClientRect();
+    let delta = 0;
+    if (current.clientY < rect.top + config.edgeZonePx) {
+      delta = -config.edgeSpeedPx;
+    } else if (current.clientY > rect.bottom - config.edgeZonePx) {
+      delta = config.edgeSpeedPx;
+    }
+    if (delta !== 0) {
+      const max = Math.max(
+        0,
+        current.scroller.scrollHeight - current.scroller.clientHeight,
+      );
+      const next = Math.max(
+        0,
+        Math.min(max, current.scroller.scrollTop + delta),
+      );
+      if (next !== current.scroller.scrollTop) {
+        current.scroller.scrollTop = next;
+        updateDropPosition(current);
+      }
+    }
+    current.frame = requestAnimationFrame(autoScrollTick);
   }
-  sidebarColumnDrag.columnId = null;
-  sidebarColumnDrag.dropIndex = null;
-  sidebarColumnDrag.dropY = null;
-}
 
-function onSidebarPointerUp(event: PointerEvent): void {
-  if (sidebarSession && event.pointerId === sidebarSession.pointerId) {
-    finishSidebarDrag(true);
+  function activate(current: VerticalDragSession): void {
+    current.active = true;
+    state.columnId = current.columnId;
+    document.body.classList.add("deck-dragging");
+    current.originElement?.classList.add("deck-column-dragging");
+    updateDropPosition(current);
+    current.frame = requestAnimationFrame(autoScrollTick);
   }
-}
 
-function onSidebarPointerCancel(event: PointerEvent): void {
-  if (sidebarSession && event.pointerId === sidebarSession.pointerId) {
-    finishSidebarDrag(false);
+  function onPointerMove(event: PointerEvent): void {
+    const current = session;
+    if (!current || event.pointerId !== current.pointerId) return;
+    current.clientY = event.clientY;
+    if (!current.active) {
+      if (Math.abs(event.clientY - current.startY) < DRAG_THRESHOLD_PX) return;
+      activate(current);
+    }
+    updateDropPosition(current);
   }
-}
 
-function onSidebarKeyDown(event: KeyboardEvent): void {
-  if (event.key !== "Escape") return;
-  event.preventDefault();
-  finishSidebarDrag(false);
+  function cleanup(current: VerticalDragSession): void {
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointercancel", onPointerCancel);
+    window.removeEventListener("keydown", onKeyDown);
+    if (current.frame !== null) {
+      cancelAnimationFrame(current.frame);
+      current.frame = null;
+    }
+    try {
+      if (current.handle.hasPointerCapture(current.pointerId)) {
+        current.handle.releasePointerCapture(current.pointerId);
+      }
+    } catch {
+      // capture may already be released
+    }
+    document.body.classList.remove("deck-dragging");
+    current.originElement?.classList.remove("deck-column-dragging");
+    session = null;
+  }
+
+  function finishDrag(commit: boolean): void {
+    const current = session;
+    if (!current) return;
+    const dropIndex = state.dropIndex;
+    const wasActive = current.active;
+    cleanup(current);
+    if (commit && wasActive && dropIndex !== null) {
+      moveColumnTo(current.columnId, dropIndex);
+    }
+    state.columnId = null;
+    state.dropIndex = null;
+    state.dropY = null;
+  }
+
+  function onPointerUp(event: PointerEvent): void {
+    if (session && event.pointerId === session.pointerId) finishDrag(true);
+  }
+
+  function onPointerCancel(event: PointerEvent): void {
+    if (session && event.pointerId === session.pointerId) finishDrag(false);
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    finishDrag(false);
+  }
+
+  return function start(event: PointerEvent, columnId: string): void {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (deck.columns.length < 2) return;
+    if (!(event.currentTarget instanceof HTMLElement)) return;
+    const handle = event.currentTarget;
+    const list = handle.closest<HTMLElement>(config.listSelector);
+    const scroller = handle.closest<HTMLElement>(config.scrollerSelector);
+    if (!list || !scroller) return;
+    if (!deck.columns.some((column) => column.id === columnId)) return;
+
+    event.preventDefault();
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch {
+      // pointer capture is best-effort
+    }
+    session = {
+      columnId,
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      clientY: event.clientY,
+      active: false,
+      list,
+      scroller,
+      originElement: findRow(list, columnId),
+      handle,
+      frame: null,
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+    window.addEventListener("keydown", onKeyDown);
+  };
 }
 
 /** Begin a vertical column reorder drag from a sidebar column handle. */
-export function startSidebarColumnDrag(
-  event: PointerEvent,
-  columnId: string,
-): void {
-  if (event.pointerType === "mouse" && event.button !== 0) return;
-  if (deck.columns.length < 2) return;
-  if (!(event.currentTarget instanceof HTMLElement)) return;
-  const handle = event.currentTarget;
-  const list = handle.closest<HTMLElement>("[data-deck-list]");
-  const scroller = handle.closest<HTMLElement>("[data-sidebar-nav]");
-  if (!list || !scroller) return;
-  if (!deck.columns.some((column) => column.id === columnId)) return;
+export const startSidebarColumnDrag = createVerticalColumnDrag({
+  state: sidebarColumnDrag,
+  listSelector: "[data-deck-list]",
+  scrollerSelector: "[data-sidebar-nav]",
+  rowSelector: "[data-sidebar-column-id]",
+  rowAttr: "data-sidebar-column-id",
+  edgeZonePx: 40,
+  edgeSpeedPx: 10,
+});
 
-  event.preventDefault();
-  try {
-    handle.setPointerCapture(event.pointerId);
-  } catch {
-    // pointer capture is best-effort
-  }
-  sidebarSession = {
-    columnId,
-    pointerId: event.pointerId,
-    startY: event.clientY,
-    clientY: event.clientY,
-    active: false,
-    list,
-    scroller,
-    originElement: findSidebarRow(list, columnId),
-    handle,
-    frame: null,
-  };
-  window.addEventListener("pointermove", onSidebarPointerMove);
-  window.addEventListener("pointerup", onSidebarPointerUp);
-  window.addEventListener("pointercancel", onSidebarPointerCancel);
-  window.addEventListener("keydown", onSidebarKeyDown);
-}
+/** Begin a vertical column reorder drag from a deck-manage row handle. */
+export const startManageColumnDrag = createVerticalColumnDrag({
+  state: manageColumnDrag,
+  listSelector: "[data-manage-column-list]",
+  scrollerSelector: "[data-manage-columns]",
+  rowSelector: "[data-manage-column-id]",
+  rowAttr: "data-manage-column-id",
+  edgeZonePx: 40,
+  edgeSpeedPx: 10,
+});

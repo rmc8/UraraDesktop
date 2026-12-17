@@ -309,7 +309,7 @@
             <h3 class="px-1 text-xs text-ink-faint">
               {t("deck.categoryDecks")}
             </h3>
-            <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
               {#each visibleBasic as entry (entry.key)}
                 {@render catalogRow(entry.label, entry.icon, entry.run)}
               {/each}
@@ -322,7 +322,7 @@
             <h3 class="px-1 text-xs text-ink-faint">
               {t("deck.categoryPeople")}
             </h3>
-            <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
+            <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
               {@render catalogRow(
                 t("deck.addProfileColumn"),
                 UserRound,
@@ -409,7 +409,7 @@
                 {t("deck.noSavedFeeds")}
               </p>
             {:else}
-              <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
                 {#each visibleFeeds as feed (feed.uri)}
                   {@render catalogRow(feedLabel(feed), Layers, () => addFeed(feed))}
                 {/each}
@@ -447,7 +447,7 @@
                 {t("deck.noLists")}
               </p>
             {:else}
-              <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
                 {#each visibleLists as list (list.uri)}
                   {@render catalogRow(list.name, ListIcon, () => addList(list))}
                 {/each}

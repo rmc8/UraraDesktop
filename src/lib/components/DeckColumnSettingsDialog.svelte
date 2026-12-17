@@ -60,8 +60,8 @@
     {#if column}
       <div
         class={isFeed
-          ? "grid gap-5 sm:grid-cols-2"
-          : "flex flex-col gap-5"}
+          ? "grid gap-6 md:grid-cols-2"
+          : "flex max-w-xl flex-col gap-5"}
       >
         <div class="flex flex-col gap-2">
           <span class="text-xs font-medium text-ink-muted">
