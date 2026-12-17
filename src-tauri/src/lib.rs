@@ -1,5 +1,6 @@
 mod actions;
 mod auth;
+mod chat;
 mod error;
 mod session_store;
 mod social;
@@ -10,6 +11,7 @@ mod viewer;
 use std::sync::Arc;
 
 use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
+use chat::{ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage};
 use error::AppError;
 use social::{ActorSearchPage, NotificationPage, ProfileSummary, ThreadView};
 use stream::StreamControl;
@@ -199,6 +201,77 @@ async fn search_actors(
 }
 
 #[tauri::command]
+async fn get_unread_count(state: State<'_, AppState>) -> Result<i64, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_unread_count(&agent).await
+}
+
+#[tauri::command]
+async fn update_notifications_seen(state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::mark_notifications_seen(&agent).await
+}
+
+#[tauri::command]
+async fn list_convos(
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ConvoPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::fetch_convos(&agent, cursor).await
+}
+
+#[tauri::command]
+async fn get_messages(
+    convo: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<MessagePage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::fetch_messages(&agent, &convo, cursor).await
+}
+
+#[tauri::command]
+async fn send_message(
+    convo: String,
+    text: String,
+    state: State<'_, AppState>,
+) -> Result<ChatMessage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::send_chat_message(&agent, &convo, &text).await
+}
+
+#[tauri::command]
+async fn mark_convo_read(
+    convo: String,
+    message: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ConvoSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::mark_convo_read(&agent, &convo, message).await
+}
+
+#[tauri::command]
+async fn start_convo(member: String, state: State<'_, AppState>) -> Result<ConvoSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::fetch_convo_for_member(&agent, &member).await
+}
+
+#[tauri::command]
+async fn get_chat_unread_counts(state: State<'_, AppState>) -> Result<ChatUnreadCounts, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::fetch_chat_unread_counts(&agent).await
+}
+
+#[tauri::command]
 async fn get_post_thread(uri: String, state: State<'_, AppState>) -> Result<ThreadView, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -298,6 +371,14 @@ pub fn run() {
             get_author_feed,
             search_posts,
             search_actors,
+            get_unread_count,
+            update_notifications_seen,
+            list_convos,
+            get_messages,
+            send_message,
+            mark_convo_read,
+            start_convo,
+            get_chat_unread_counts,
             get_post_thread,
             like_post,
             unlike_post,

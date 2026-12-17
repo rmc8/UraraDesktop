@@ -2,20 +2,41 @@
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Mail from "@lucide/svelte/icons/mail";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import PostCard from "./PostCard.svelte";
   import TimelineState from "./TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
+  import { openConvoWithMember } from "$lib/chat.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
-  import { goBack } from "$lib/navigation.svelte";
+  import { goBack, navigate } from "$lib/navigation.svelte";
   import {
     loadMoreProfile,
     loadProfile,
     profileState,
   } from "$lib/profile.svelte";
+  import { chatState } from "$lib/chat.svelte";
 
   let { actor }: { actor: string } = $props();
+  let startingConvo = $state(false);
+  let messageError = $state("");
+
+  async function openMessage() {
+    const profile = profileState.profile;
+    if (!profile || startingConvo) return;
+    startingConvo = true;
+    messageError = "";
+    const ok = await openConvoWithMember(profile.did);
+    startingConvo = false;
+    if (ok) {
+      navigate({ kind: "messages" });
+    } else {
+      messageError = t("messages.startError", {
+        detail: chatState.error?.detail ?? "",
+      });
+    }
+  }
 
   const displayName = $derived(
     profileState.profile?.displayName?.trim() ||
@@ -158,6 +179,31 @@
                   </p>
                 {/if}
               </div>
+              {#if auth.account?.did !== profile.did}
+                <div class="mt-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={startingConvo ||
+                      !isTauriRuntime() ||
+                      auth.status !== "ready"}
+                    onclick={() => void openMessage()}
+                    class="h-8 gap-1.5 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
+                  >
+                    {#if startingConvo}
+                      <LoaderCircle data-icon="inline-start" class="animate-spin" />
+                    {:else}
+                      <Mail data-icon="inline-start" />
+                    {/if}
+                    {t("profile.message")}
+                  </Button>
+                  {#if messageError}
+                    <p class="mt-1 text-xs leading-relaxed text-danger">
+                      {messageError}
+                    </p>
+                  {/if}
+                </div>
+              {/if}
               <div
                 class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-muted"
               >

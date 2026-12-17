@@ -3,7 +3,7 @@ use atrium_api::app::bsky::actor::{get_profile, search_actors};
 use atrium_api::app::bsky::feed::defs::{ThreadViewPostParentRefs, ThreadViewPostRepliesItem};
 use atrium_api::app::bsky::feed::{get_author_feed, get_post_thread, post, search_posts};
 use atrium_api::app::bsky::notification::list_notifications;
-use atrium_api::types::string::AtIdentifier;
+use atrium_api::types::string::{AtIdentifier, Datetime};
 use atrium_api::types::{LimitedU16, Object, TryFromUnknown, Union};
 use serde::Serialize;
 
@@ -23,6 +23,8 @@ pub struct NotificationItem {
     pub text: String,
     pub indexed_at: String,
     pub is_read: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason_subject: Option<String>,
 }
 
 /// One page of notifications.
@@ -148,6 +150,7 @@ fn map_notification(notification: list_notifications::Notification) -> Notificat
         text,
         indexed_at: notification.indexed_at.as_str().to_string(),
         is_read: notification.is_read,
+        reason_subject: notification.reason_subject,
     }
 }
 
@@ -179,6 +182,33 @@ pub async fn fetch_notifications(
             .collect(),
         cursor: output.cursor,
     })
+}
+
+/// Fetch the current unread notification count.
+///
+/// # Errors
+///
+/// Returns [`AppError::Notifications`] when the request fails.
+pub async fn fetch_unread_count(agent: &ViewerAgent) -> Result<i64, AppError> {
+    agent
+        .get_notification_unread_count()
+        .await
+        .map_err(AppError::Notifications)
+}
+
+/// Mark all notifications as seen.
+///
+/// # Errors
+///
+/// Returns [`AppError::Notifications`] when the request fails.
+pub async fn mark_notifications_seen(agent: &ViewerAgent) -> Result<(), AppError> {
+    let input = atrium_api::app::bsky::notification::update_seen::InputData {
+        seen_at: Datetime::now(),
+    };
+    agent
+        .update_notifications_seen(input.into())
+        .await
+        .map_err(AppError::Notifications)
 }
 
 /// Fetch the detailed profile for an actor.
@@ -420,6 +450,10 @@ mod tests {
         assert_eq!(item.author.display_name.as_deref(), Some("Alice"));
         assert_eq!(item.text, "Nice post");
         assert!(!item.is_read);
+        assert_eq!(
+            item.reason_subject.as_deref(),
+            Some("at://did:plc:bob/app.bsky.feed.post/1")
+        );
     }
 
     #[test]

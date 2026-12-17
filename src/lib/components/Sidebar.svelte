@@ -4,6 +4,7 @@
   import Bell from "@lucide/svelte/icons/bell";
   import Globe from "@lucide/svelte/icons/globe";
   import House from "@lucide/svelte/icons/house";
+  import Mail from "@lucide/svelte/icons/mail";
   import Moon from "@lucide/svelte/icons/moon";
   import Pen from "@lucide/svelte/icons/pen";
   import Search from "@lucide/svelte/icons/search";
@@ -16,7 +17,9 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/auth.svelte";
+  import { chatUnread } from "$lib/chat.svelte";
   import { nav, selectView, type AppView } from "$lib/navigation.svelte";
+  import { notificationUnread } from "$lib/notifications.svelte";
   import { theme, toggleTheme } from "$lib/theme.svelte";
   import {
     i18n,
@@ -48,6 +51,12 @@
       labelKey: "nav.notifications",
       icon: Bell,
       view: { kind: "notifications" },
+    },
+    {
+      id: "messages",
+      labelKey: "nav.messages",
+      icon: Mail,
+      view: { kind: "messages" },
     },
   ];
 
@@ -114,6 +123,17 @@
           <NavIcon />
         </span>
         <span class="flex-1">{t(item.labelKey)}</span>
+        {#if item.id === "notifications" && notificationUnread.count > 0}
+          <span class="font-mono text-xs tabular-nums text-ink-muted">
+            {notificationUnread.count > 99 ? "99+" : notificationUnread.count}
+          </span>
+        {:else if item.id === "messages" && chatUnread.accepted + chatUnread.requests > 0}
+          <span class="font-mono text-xs tabular-nums text-ink-muted">
+            {chatUnread.accepted + chatUnread.requests > 99
+              ? "99+"
+              : chatUnread.accepted + chatUnread.requests}
+          </span>
+        {/if}
       </Button>
     {/each}
   </nav>

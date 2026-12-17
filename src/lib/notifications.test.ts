@@ -8,7 +8,9 @@ import {
   clearNotifications,
   loadMoreNotifications,
   loadNotifications,
+  notificationUnread,
   notificationsState,
+  refreshUnreadCount,
 } from "$lib/notifications.svelte";
 
 function wireNotification(id: string, reason: string) {
@@ -39,22 +41,33 @@ describe("notifications state", () => {
   });
 
   it("loads the first page and appends deduplicated pages", async () => {
-    invokeMock.mockResolvedValueOnce({
-      notifications: [wireNotification("n1", "like")],
-      cursor: "next",
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_notifications") {
+        return Promise.resolve({
+          notifications: [wireNotification("n1", "like")],
+          cursor: "next",
+        });
+      }
+      return Promise.resolve(undefined);
     });
 
     await loadNotifications();
+    await Promise.resolve();
     expect(notificationsState.status).toBe("ready");
     expect(notificationsState.items).toHaveLength(1);
     expect(notificationsState.items[0].author.name).toBe("Alice");
 
-    invokeMock.mockResolvedValueOnce({
-      notifications: [
-        wireNotification("n1", "like"),
-        wireNotification("n2", "follow"),
-      ],
-      cursor: null,
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_notifications") {
+        return Promise.resolve({
+          notifications: [
+            wireNotification("n1", "like"),
+            wireNotification("n2", "follow"),
+          ],
+          cursor: null,
+        });
+      }
+      return Promise.resolve(undefined);
     });
 
     await loadMoreNotifications();
@@ -72,13 +85,49 @@ describe("notifications state", () => {
     expect(notificationsState.status).toBe("error");
     expect(notificationsState.error).not.toBeNull();
 
-    invokeMock.mockResolvedValueOnce({
-      notifications: [wireNotification("n1", "reply")],
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_notifications") {
+        return Promise.resolve({
+          notifications: [wireNotification("n1", "reply")],
+          cursor: null,
+        });
+      }
+      return Promise.resolve(undefined);
     });
 
     await loadNotifications(true);
+    await Promise.resolve();
     expect(notificationsState.status).toBe("ready");
     expect(notificationsState.error).toBeNull();
     expect(notificationsState.items).toHaveLength(1);
+  });
+
+  it("marks unread notifications seen and refreshes the badge count", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_notifications") {
+        return Promise.resolve({
+          notifications: [
+            {
+              ...wireNotification("n1", "like"),
+              reasonSubject: "at://did:plc:bob/app.bsky.feed.post/1",
+            },
+          ],
+          cursor: null,
+        });
+      }
+      if (command === "get_unread_count") return Promise.resolve(4);
+      return Promise.resolve(undefined);
+    });
+
+    await loadNotifications();
+    await Promise.resolve();
+    expect(notificationsState.items[0].reasonSubject).toBe(
+      "at://did:plc:bob/app.bsky.feed.post/1",
+    );
+    expect(notificationsState.items[0].isRead).toBe(true);
+    expect(invokeMock).toHaveBeenCalledWith("update_notifications_seen");
+
+    await refreshUnreadCount();
+    expect(notificationUnread.count).toBe(4);
   });
 });

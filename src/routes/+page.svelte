@@ -2,6 +2,7 @@
   import Composer from "$lib/components/Composer.svelte";
   import ComposerDialog from "$lib/components/ComposerDialog.svelte";
   import DeckView from "$lib/components/DeckView.svelte";
+  import MessagesView from "$lib/components/MessagesView.svelte";
   import NotificationsView from "$lib/components/NotificationsView.svelte";
   import PostCard from "$lib/components/PostCard.svelte";
   import ProfileView from "$lib/components/ProfileView.svelte";
@@ -61,6 +62,8 @@
 
   {#if nav.view.kind === "notifications"}
     <NotificationsView />
+  {:else if nav.view.kind === "messages"}
+    <MessagesView />
   {:else if nav.view.kind === "search"}
     <SearchView />
   {:else if nav.view.kind === "profile"}

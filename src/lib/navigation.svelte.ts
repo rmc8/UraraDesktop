@@ -1,6 +1,7 @@
 export type AppView =
   | { kind: "home" }
   | { kind: "notifications" }
+  | { kind: "messages" }
   | { kind: "search" }
   | { kind: "profile"; actor: string }
   | { kind: "thread"; uri: string };

@@ -1,7 +1,11 @@
 import { untrack } from "svelte";
 import { auth, isAuthInProgress, refreshSession } from "$lib/auth.svelte";
+import { clearChat, refreshChatUnread } from "$lib/chat.svelte";
 import { deck } from "$lib/deck.svelte";
-import { clearNotifications } from "$lib/notifications.svelte";
+import {
+  clearNotifications,
+  refreshUnreadCount,
+} from "$lib/notifications.svelte";
 import { clearPostActions } from "$lib/postActions.svelte";
 import { clearProfile } from "$lib/profile.svelte";
 import { clearSavedFeeds } from "$lib/savedFeeds.svelte";
@@ -49,12 +53,15 @@ export function initTimelineLifecycle(preview: boolean): void {
         untrack(() => {
           clearSavedFeeds();
           clearNotifications();
+          clearChat();
           clearProfile();
           clearSearch();
           clearThread();
           clearPostActions();
           clearTimeline();
           loadAllFeeds();
+          void refreshUnreadCount();
+          void refreshChatUnread();
         });
       }
     } else if (!isAuthInProgress(status)) {
@@ -62,6 +69,7 @@ export function initTimelineLifecycle(preview: boolean): void {
       untrack(() => {
         clearSavedFeeds();
         clearNotifications();
+        clearChat();
         clearProfile();
         clearSearch();
         clearThread();
@@ -113,7 +121,11 @@ export function initTimelineLifecycle(preview: boolean): void {
   $effect(() => {
     if (preview || auth.status !== "ready") return;
     const refreshVisible = () => {
-      if (document.visibilityState === "visible") refreshAllTimelines();
+      if (document.visibilityState === "visible") {
+        refreshAllTimelines();
+        void refreshUnreadCount();
+        void refreshChatUnread();
+      }
     };
     const interval = window.setInterval(refreshVisible, REFRESH_INTERVAL_MS);
     window.addEventListener("focus", refreshVisible);

@@ -24,6 +24,25 @@
     "quote",
   ]);
 
+  function openNotification(item: NotificationItem) {
+    if (item.reason === "like" || item.reason === "repost") {
+      if (item.reasonSubject) {
+        navigate({ kind: "thread", uri: item.reasonSubject });
+        return;
+      }
+    } else if (
+      item.reason === "mention" ||
+      item.reason === "reply" ||
+      item.reason === "quote"
+    ) {
+      navigate({ kind: "thread", uri: item.id });
+      return;
+    }
+    if (item.author.did) {
+      navigate({ kind: "profile", actor: item.author.did });
+    }
+  }
+
   function notificationText(item: NotificationItem): string {
     const reason = knownReasons.has(item.reason) ? item.reason : "other";
     return t(`notifications.reason.${reason}`, { name: item.author.name });
@@ -113,10 +132,8 @@
             {#each notificationsState.items as item (item.id)}
               <button
                 type="button"
-                disabled={!item.author.did}
-                onclick={() =>
-                  navigate({ kind: "profile", actor: item.author.did ?? "" })}
-                class="flex w-full gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-panel-2/60 disabled:cursor-default"
+                onclick={() => openNotification(item)}
+                class="flex w-full gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-panel-2/60"
               >
                 <span class="relative shrink-0">
                   {#if item.author.avatar}

@@ -4,7 +4,7 @@ A desktop client for Bluesky / AT Protocol built with Tauri 2, SvelteKit, and an
 
 ## Status
 
-Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, multi-account switching and adding, the live Following and Discover feeds with cursor pagination, infinite scroll, live Jetstream updates for Following, periodic latest-post refresh, a configurable deck layout (Following, Discover, Bookmarks, and saved custom feeds), read-only Notifications, Profiles, Search, and Thread detail views, and real like / repost / bookmark actions are implemented. Posting and chat are not connected yet.
+Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, multi-account switching and adding, the live Following and Discover feeds with cursor pagination, infinite scroll, live Jetstream updates for Following, periodic latest-post refresh, a configurable deck layout (Following, Discover, Bookmarks, and saved custom feeds), Notifications with unread badge and mark-seen, Profiles, Search, Thread detail views, direct messages (conversation list, message history, sending, read receipts), and real like / repost / bookmark actions are implemented. Posting and chat reactions/group management are not connected yet.
 
 ## Stack
 
@@ -37,7 +37,7 @@ Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAu
 
 ## Test credentials
 
-Copy `.example.env` to `.env` and fill in throwaway Bluesky test accounts. `.env` is gitignored; never commit real credentials. To test multiple accounts in the app, open the account dialog from the sidebar and choose "Use app password" with the values from `.env` (app-password sessions are memory-only). Saved accounts stay listed in the dialog: "Sign out" keeps them for switching, "Switch" makes one active, and the × button removes it. The same values work for scripts that call XRPC directly.
+Copy `.example.env` to `.env` and fill in throwaway Bluesky test accounts. `.env` is gitignored; never commit real credentials. To test multiple accounts in the app, open the account dialog from the sidebar and choose "Use app password" with the values from `.env` (app-password sessions are memory-only). Saved accounts stay listed in the dialog: "Sign out" keeps them for switching, "Switch" makes one active, and the × button removes it. The same values work for scripts that call XRPC directly. Use the third test account only for non-visible verification such as DM/backend checks; never surface it in UI, logs, screenshots, or commits.
 
 ## Authentication (ATrium)
 
@@ -53,9 +53,10 @@ The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
 - `start_following_stream` opens a Jetstream v2 WebSocket (`wss://jetstream.us-east.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents`) filtered to followed DIDs, hydrates new `app.bsky.feed.post` commits with `getPosts`, and emits `timeline-new-posts`; `stop_following_stream` (and logout) cancels it. Discover still refreshes via the 20s polling fallback.
 - Multiple accounts are supported: the account dialog opens from the sidebar account row in every layout and lists saved accounts (`list_accounts`). `switch_account` makes another saved account active (restoring its OAuth agent on demand), `oauth_logout` signs out the active account while keeping it saved, and `remove_account` revokes and deletes it. Switching stops the stream and the frontend reloads every feed and deck column. The connected dialog's "Add account" toggle lets you sign in another account (OAuth or app password) without signing out first; failures restore the active account.
 - Deck columns are stored in localStorage (`urara-desktop.deck`): add columns from the built-in feeds or saved custom feeds, refresh/move/remove them from the column menu. The sidebar compose button opens the shared composer dialog.
-- Read-only display views: Notifications (`get_notifications` via `app.bsky.notification.listNotifications`), Profiles (`get_profile` + `get_author_feed`), Search (`search_posts` + `search_actors`), and Thread detail (`get_post_thread`, focus with parent chain and nested replies) are shown from the sidebar and by clicking post authors, timestamps, or reply counts. `list_notifications` / `get_profile` map into DTOs in `src-tauri/src/social.rs`; only `http`/`https` avatar and banner URLs are forwarded, and these views paginate with the same IntersectionObserver pattern as timelines.
+- Read-only display views: Notifications (`get_notifications` via `app.bsky.notification.listNotifications`, plus `get_unread_count` and `update_notifications_seen`; the badge polls with the 20s refresh), Profiles (`get_profile` + `get_author_feed`), Search (`search_posts` + `search_actors`), and Thread detail (`get_post_thread`, focus with parent chain and nested replies) are shown from the sidebar and by clicking post authors, timestamps, or reply counts. Notification rows open the subject thread for likes/reposts, their own thread for replies/mentions/quotes, and the profile for follows. `src-tauri/src/social.rs` maps these DTOs; only `http`/`https` avatar and banner URLs are forwarded.
+- Direct messages: `src-tauri/src/chat.rs` implements `list_convos`, `get_messages`, `send_message`, `mark_convo_read`, `start_convo` (`getConvoForMembers`), and `get_chat_unread_counts`. Chat XRPC calls go through Atrium's `api_with_proxy(did:web:api.bsky.chat, AtprotoServiceType::BskyChat)`; without the proxy header the PDS rejects the token audience. `MessagesView.svelte` provides a conversation list with unread badges and a message pane with sending and older-message loading; the profile Message button creates or opens a direct conversation. The API returns message pages newest-first and `src/lib/chat.svelte.ts` reverses each page into chronological order. Read receipts call `updateRead` and refresh chat unread counts.
 - Engagement actions: `like_post` / `unlike_post` and `repost_post` / `unrepost_post` create and delete `app.bsky.feed.like` / `app.bsky.feed.repost` records through `createRecord` / `deleteRecord` (validating the active account's DID and record collection); `bookmark_post` / `unbookmark_post` call the bookmark endpoints. `src/lib/postActions.svelte.ts` keeps optimistic overlays shared by every card, rolling back and showing `action.error` on failure, and clears on account changes. Post DTOs include `cid` and viewer `likeUri` / `repostUri`. Demo/preview cards toggle locally.
-- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `password_login`, `oauth_complete`, `refresh_session`, `oauth_current_account`, `list_accounts`, `switch_account`, `remove_account`, `oauth_logout`, `get_timeline`, `list_saved_feeds`, `get_notifications`, `get_profile`, `get_author_feed`, `search_posts`, `search_actors`, `get_post_thread`, `like_post`, `unlike_post`, `repost_post`, `unrepost_post`, `bookmark_post`, `unbookmark_post`, `start_following_stream`, `stop_following_stream`.
+- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `password_login`, `oauth_complete`, `refresh_session`, `oauth_current_account`, `list_accounts`, `switch_account`, `remove_account`, `oauth_logout`, `get_timeline`, `list_saved_feeds`, `get_notifications`, `get_unread_count`, `update_notifications_seen`, `get_profile`, `get_author_feed`, `search_posts`, `search_actors`, `get_post_thread`, `like_post`, `unlike_post`, `repost_post`, `unrepost_post`, `bookmark_post`, `unbookmark_post`, `list_convos`, `get_messages`, `send_message`, `mark_convo_read`, `start_convo`, `get_chat_unread_counts`, `start_following_stream`, `stop_following_stream`.
 
 > **Storage note:** OAuth sessions and DPoP keys for every saved account are stored in one encrypted keychain entry (macOS Keychain / Windows Credential Manager / Linux Secret Service) under service `com.rmc8.desktop.urara`, together with profile summaries and the last active DID. `src-tauri/src/session_store.rs` wraps `keyring`; the previous single-account entry is migrated on read. `remove_account` clears the account locally even if server-side revocation fails. App-password sessions are never written to the keychain. When the keychain refuses access (locked keychain or an unbundled dev binary), accounts stay in memory for the current run and a warning is logged instead of failing login.
 
@@ -71,7 +72,8 @@ src/                     SvelteKit frontend
   lib/timeline.svelte.ts Per-slot feed state for single tabs and deck columns
   lib/timelineLifecycle.svelte.ts Account-driven loading, stream, and refresh effects
   lib/navigation.svelte.ts  View stack for home, notifications, search, and profiles
-  lib/notifications.svelte.ts Notifications pagination state
+  lib/notifications.svelte.ts Notifications pagination and unread badge state
+  lib/chat.svelte.ts       Conversations, messages, sending, and chat unread state
   lib/profile.svelte.ts    Profile header and author feed state
   lib/search.svelte.ts     Post and actor search state
   lib/thread.svelte.ts     Thread focus, parents, and nested replies
@@ -84,6 +86,7 @@ src-tauri/               Tauri + Rust backend
   src/session_store.rs   Multi-account OS keychain session store (`keyring`)
   src/timeline.rs        Timeline feed fetch (following/discover/bookmarks/custom) and DTO mapping
   src/social.rs          Notifications, profile, author feed, search, and thread read layer
+  src/chat.rs            Direct conversation list, messages, sending, and read receipts
   src/actions.rs         Like, repost, and bookmark write actions
   src/stream.rs          Jetstream live following-feed stream
   src/error.rs           Typed command errors
@@ -101,8 +104,10 @@ src-tauri/               Tauri + Rust backend
 - [x] Live Following feed updates over Jetstream with reconnect/backoff
 - [x] Configurable deck columns persisted locally (Following, Discover, Bookmarks, saved custom feeds)
 - [x] Notifications, profiles, post/actor search, and thread detail read views
+- [x] Notification unread count, mark-seen, and subject navigation
+- [x] Direct messages: conversation list, message history, sending, read receipts
 - [x] Like, repost, and bookmark actions
-- [ ] Rust commands for chat and posting
+- [ ] Rust commands for posting and chat reactions/groups
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Composer with RichText facets and image/ALT upload
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)
