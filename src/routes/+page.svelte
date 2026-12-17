@@ -17,6 +17,7 @@
     clearTimeline,
     loadTimeline,
     refreshTimeline,
+    restartTimelineStream,
     startTimelineStream,
     stopTimelineStream,
     timelineFor,
@@ -92,11 +93,20 @@
     void loadTimeline("discover");
   }
 
+  let loadedSelection: number | null = null;
+
   $effect(() => {
     if (preview) return;
     const status = auth.status;
-    if (status === "ready") {
-      untrack(loadAllFeeds);
+    const selection = auth.selection;
+    if (status === "ready" && auth.account) {
+      if (loadedSelection !== selection) {
+        loadedSelection = selection;
+        untrack(() => {
+          clearTimeline();
+          loadAllFeeds();
+        });
+      }
     } else if (
       status !== "restoring" &&
       status !== "starting" &&
@@ -104,7 +114,8 @@
       status !== "exchanging" &&
       status !== "signingIn"
     ) {
-      untrack(() => clearTimeline());
+      loadedSelection = null;
+      untrack(clearTimeline);
     }
   });
 
@@ -114,6 +125,20 @@
     return () => {
       void stopTimelineStream();
     };
+  });
+
+  let streamSelection: number | null = null;
+
+  $effect(() => {
+    if (preview || auth.status !== "ready") {
+      streamSelection = null;
+      return;
+    }
+    const selection = auth.selection;
+    if (streamSelection !== null && streamSelection !== selection) {
+      void restartTimelineStream();
+    }
+    streamSelection = selection;
   });
 
   const REFRESH_INTERVAL_MS = 20_000;

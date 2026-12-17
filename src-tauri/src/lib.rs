@@ -58,7 +58,33 @@ async fn oauth_complete(
     state: State<'_, AppState>,
 ) -> Result<AccountSummary, AppError> {
     let service = state.auth.get().ok_or(AppError::OAuthNotStarted)?;
-    service.complete(callback).await
+    let account = service.complete(callback).await?;
+    stream::stop(&state.stream).await;
+    Ok(account)
+}
+
+#[tauri::command]
+async fn list_accounts(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<AccountSummary>, AppError> {
+    let service = auth_service(app, &state).await?;
+    Ok(service.accounts().await)
+}
+
+#[tauri::command]
+async fn switch_account(
+    did: String,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<AccountSummary, AppError> {
+    let service = auth_service(app, &state).await?;
+    let previous = service.current_account().await.map(|account| account.did);
+    let account = service.switch_account(did).await?;
+    if previous.as_deref() != Some(account.did.as_str()) {
+        stream::stop(&state.stream).await;
+    }
+    Ok(account)
 }
 
 #[tauri::command]
@@ -81,6 +107,21 @@ async fn oauth_logout(app: tauri::AppHandle, state: State<'_, AppState>) -> Resu
     stream::stop(&state.stream).await;
     let service = auth_service(app, &state).await?;
     service.sign_out().await
+}
+
+#[tauri::command]
+async fn remove_account(did: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let Some(service) = state.auth.get() else {
+        return Ok(());
+    };
+    let active = service
+        .current_account()
+        .await
+        .is_some_and(|account| account.did == did);
+    if active {
+        stream::stop(&state.stream).await;
+    }
+    service.remove_account(&did).await
 }
 
 #[tauri::command]
@@ -122,6 +163,9 @@ pub fn run() {
             oauth_complete,
             oauth_refresh_profile,
             oauth_current_account,
+            list_accounts,
+            remove_account,
+            switch_account,
             oauth_logout,
             get_timeline,
             start_following_stream,

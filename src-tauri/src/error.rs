@@ -21,12 +21,12 @@ pub enum AppError {
     NotAuthenticated,
     #[error("OAuth has not been started")]
     OAuthNotStarted,
+    #[error("Account not available")]
+    AccountNotFound,
     #[error("Failed to fetch profile: {0}")]
     Profile(String),
     #[error("Failed to load timeline: {0}")]
     Timeline(String),
-    #[error("Failed to clear session: {0}")]
-    Revoke(String),
 }
 
 impl AppError {
@@ -39,9 +39,9 @@ impl AppError {
             Self::Callback(_) => "callback",
             Self::NotAuthenticated => "notAuthenticated",
             Self::OAuthNotStarted => "notStarted",
+            Self::AccountNotFound => "accountNotFound",
             Self::Profile(_) => "profile",
             Self::Timeline(_) => "timeline",
-            Self::Revoke(_) => "revoke",
         }
     }
 
@@ -52,9 +52,11 @@ impl AppError {
             | Self::PasswordLogin(detail)
             | Self::Callback(detail)
             | Self::Profile(detail)
-            | Self::Timeline(detail)
-            | Self::Revoke(detail) => Some(detail),
-            Self::IncompleteCallback | Self::NotAuthenticated | Self::OAuthNotStarted => None,
+            | Self::Timeline(detail) => Some(detail),
+            Self::IncompleteCallback
+            | Self::NotAuthenticated
+            | Self::OAuthNotStarted
+            | Self::AccountNotFound => None,
         }
     }
 }

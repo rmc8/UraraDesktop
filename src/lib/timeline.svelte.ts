@@ -218,6 +218,16 @@ export async function startTimelineStream(): Promise<void> {
   await streamSetup;
 }
 
+export async function restartTimelineStream(): Promise<void> {
+  await startTimelineStream();
+  if (!isTauriRuntime() || !streamListener) return;
+  try {
+    await invoke("start_following_stream");
+  } catch (error) {
+    console.error("Failed to restart timeline stream", error);
+  }
+}
+
 export async function stopTimelineStream(): Promise<void> {
   streamWanted = false;
   const setup = streamSetup;

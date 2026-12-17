@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use atrium_api::types::string::Did;
@@ -7,12 +8,11 @@ use keyring::Entry;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-const SERVICE: &str = "com.rmc8.desktop.urara";
-const SESSION_USER: &str = "oauth-session";
+use crate::auth::AccountSummary;
 
-/// Process-local copy of the active session so sign-in still works when the OS
-/// keychain cannot be written (e.g. a locked keychain or a bare dev binary).
-static CACHED_SESSION: LazyLock<Mutex<Option<StoredSession>>> = LazyLock::new(|| Mutex::new(None));
+const SERVICE: &str = "com.rmc8.desktop.urara";
+const ACCOUNTS_USER: &str = "oauth-accounts";
+const LEGACY_SESSION_USER: &str = "oauth-session";
 
 /// Errors from the OS keychain-backed session store.
 #[derive(Debug, Error)]
@@ -25,17 +25,40 @@ pub enum SessionStoreError {
     Task(String),
 }
 
-#[derive(Clone, Serialize, Deserialize)]
-struct StoredSession {
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct StoredAccounts {
+    #[serde(default)]
+    active: Option<String>,
+    #[serde(default)]
+    accounts: BTreeMap<String, StoredAccount>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct StoredAccount {
+    session: Session,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    summary: Option<AccountSummary>,
+}
+
+#[derive(Deserialize)]
+struct LegacyStoredSession {
     did: String,
     session: Session,
 }
 
-/// Persists the active OAuth session and `DPoP` key in the OS keychain.
-///
-/// The app currently supports one active account, so the store keeps a single
-/// encrypted entry keyed by the stored subject DID. When the keychain is
-/// unavailable, the session stays in memory for the current run.
+/// Snapshot of the persisted account directory used at startup.
+pub struct AccountDirectory {
+    pub active: Option<String>,
+    pub accounts: Vec<(String, Option<AccountSummary>)>,
+}
+
+/// Process-local mirror of stored accounts, so signing in and switching still
+/// work when the OS keychain cannot be written (locked keychain, bare dev
+/// binary), and so OAuth lookups do not hit the keychain on every API call.
+static CACHE: LazyLock<Mutex<StoredAccounts>> =
+    LazyLock::new(|| Mutex::new(StoredAccounts::default()));
+
+/// Persists OAuth sessions and `DPoP` keys per DID in the OS keychain.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct KeychainSessionStore;
 
@@ -44,30 +67,81 @@ impl KeychainSessionStore {
         Self
     }
 
-    /// Load the stored session and its DID for startup restore.
+    /// Load saved accounts from the keychain into the process cache.
     ///
     /// # Errors
     ///
-    /// Returns [`SessionStoreError`] when the keychain cannot be read or the
-    /// stored payload is invalid.
-    pub async fn load_latest() -> Result<Option<(String, Session)>, SessionStoreError> {
-        let stored = run_blocking(read_entry).await?;
-        let Some(stored) = stored else {
-            return Ok(None);
-        };
-        let result = (stored.did.clone(), stored.session.clone());
-        cache_set(stored);
-        Ok(Some(result))
+    /// Returns [`SessionStoreError`] when the stored payload cannot be read or
+    /// parsed. Platform access failures degrade to an empty in-memory store.
+    pub async fn load_directory() -> Result<AccountDirectory, SessionStoreError> {
+        match run_blocking(read_store).await {
+            Ok(stored) => *cache() = stored,
+            Err(SessionStoreError::Keychain(error)) => {
+                eprintln!("keychain unavailable; accounts stay in memory for this run: {error}");
+            }
+            Err(error) => return Err(error),
+        }
+
+        let guard = cache();
+        Ok(AccountDirectory {
+            active: guard.active.clone(),
+            accounts: guard
+                .accounts
+                .iter()
+                .map(|(did, account)| (did.clone(), account.summary.clone()))
+                .collect(),
+        })
     }
 
-    /// Delete any stored session from the OS keychain and memory cache.
+    /// Store the profile summary for an already saved OAuth account.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SessionStoreError`] when a non-platform storage error occurs.
+    pub async fn save_summary(summary: &AccountSummary) -> Result<(), SessionStoreError> {
+        {
+            let mut guard = cache();
+            if let Some(account) = guard.accounts.get_mut(&summary.did) {
+                account.summary = Some(summary.clone());
+            }
+        }
+        persist().await
+    }
+
+    /// Remember which saved OAuth account should restore on launch.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SessionStoreError`] when a non-platform storage error occurs.
+    pub async fn set_active(did: Option<&str>) -> Result<(), SessionStoreError> {
+        cache().active = did.map(str::to_string);
+        persist().await
+    }
+
+    /// Remove one saved account and clear it as active if needed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SessionStoreError`] when a non-platform storage error occurs.
+    pub async fn remove_account(did: &str) -> Result<(), SessionStoreError> {
+        {
+            let mut guard = cache();
+            guard.accounts.remove(did);
+            if guard.active.as_deref() == Some(did) {
+                guard.active = None;
+            }
+        }
+        persist().await
+    }
+
+    /// Delete every stored account from the OS keychain and memory cache.
     ///
     /// # Errors
     ///
     /// Returns [`SessionStoreError`] when the keychain cannot be updated.
     pub async fn clear_stored(&self) -> Result<(), SessionStoreError> {
-        cache_clear();
-        match run_blocking(delete_entry).await {
+        *cache() = StoredAccounts::default();
+        match run_blocking(delete_entries).await {
             Ok(()) => Ok(()),
             Err(SessionStoreError::Keychain(error)) => {
                 eprintln!("keychain session delete failed; cleared memory only: {error}");
@@ -81,50 +155,40 @@ impl KeychainSessionStore {
 impl Store<Did, Session> for KeychainSessionStore {
     type Error = SessionStoreError;
 
-    async fn get(&self, key: &Did) -> Result<Option<Session>, Self::Error> {
+    fn get(
+        &self,
+        key: &Did,
+    ) -> impl std::future::Future<Output = Result<Option<Session>, Self::Error>> + Send {
         let did = key.as_ref().to_string();
-        if let Some(session) = cache_get(&did) {
-            return Ok(Some(session));
-        }
-        let did_for_task = did.clone();
-        let stored = run_blocking(move || {
-            Ok(read_entry()?
-                .filter(|stored| stored.did == did_for_task)
-                .map(|stored| stored.session))
-        })
-        .await?;
-        Ok(stored)
+        std::future::ready(Ok(cache().accounts.get(&did).map(|a| a.session.clone())))
     }
 
     async fn set(&self, key: Did, value: Session) -> Result<(), Self::Error> {
-        let payload = StoredSession {
-            did: key.as_ref().to_string(),
-            session: value,
-        };
-        let json = serde_json::to_string(&payload)?;
-        cache_set(payload);
-
-        match run_blocking(move || write_entry(&json)).await {
-            Ok(()) => Ok(()),
-            Err(SessionStoreError::Keychain(error)) => {
-                eprintln!("keychain unavailable; session kept in memory only: {error}");
-                Ok(())
-            }
-            Err(error) => Err(error),
+        let did = key.as_ref().to_string();
+        {
+            let mut guard = cache();
+            guard
+                .accounts
+                .entry(did)
+                .and_modify(|account| account.session = value.clone())
+                .or_insert(StoredAccount {
+                    session: value,
+                    summary: None,
+                });
         }
+        persist().await
     }
 
     async fn del(&self, key: &Did) -> Result<(), Self::Error> {
         let did = key.as_ref().to_string();
-        cache_remove(&did);
-        match run_blocking(delete_entry).await {
-            Ok(()) => Ok(()),
-            Err(SessionStoreError::Keychain(error)) => {
-                eprintln!("keychain session delete failed: {error}");
-                Ok(())
+        {
+            let mut guard = cache();
+            guard.accounts.remove(&did);
+            if guard.active.as_deref() == Some(&did) {
+                guard.active = None;
             }
-            Err(error) => Err(error),
         }
+        persist().await
     }
 
     async fn clear(&self) -> Result<(), Self::Error> {
@@ -134,55 +198,70 @@ impl Store<Did, Session> for KeychainSessionStore {
 
 impl SessionStore for KeychainSessionStore {}
 
-fn cache() -> MutexGuard<'static, Option<StoredSession>> {
-    CACHED_SESSION
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+fn cache() -> MutexGuard<'static, StoredAccounts> {
+    CACHE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn cache_get(did: &str) -> Option<Session> {
-    cache()
-        .as_ref()
-        .filter(|stored| stored.did == did)
-        .map(|stored| stored.session.clone())
-}
-
-fn cache_set(stored: StoredSession) {
-    *cache() = Some(stored);
-}
-
-fn cache_remove(did: &str) {
-    let mut guard = cache();
-    if guard.as_ref().is_some_and(|stored| stored.did == did) {
-        *guard = None;
+async fn persist() -> Result<(), SessionStoreError> {
+    let snapshot = cache().clone();
+    let json = serde_json::to_string(&snapshot)?;
+    match run_blocking(move || write_store(&json)).await {
+        Ok(()) => Ok(()),
+        Err(SessionStoreError::Keychain(error)) => {
+            eprintln!("keychain unavailable; sessions kept in memory only: {error}");
+            Ok(())
+        }
+        Err(error) => Err(error),
     }
 }
 
-fn cache_clear() {
-    *cache() = None;
-}
-
-fn read_entry() -> Result<Option<StoredSession>, SessionStoreError> {
-    let entry = Entry::new(SERVICE, SESSION_USER)?;
+fn read_store() -> Result<StoredAccounts, SessionStoreError> {
+    let entry = Entry::new(SERVICE, ACCOUNTS_USER)?;
     match entry.get_password() {
-        Ok(json) => Ok(Some(serde_json::from_str(&json)?)),
-        Err(keyring::Error::NoEntry) => Ok(None),
+        Ok(json) => Ok(serde_json::from_str(&json)?),
+        Err(keyring::Error::NoEntry) => read_legacy_store(),
         Err(error) => Err(error.into()),
     }
 }
 
-fn write_entry(json: &str) -> Result<(), SessionStoreError> {
-    let entry = Entry::new(SERVICE, SESSION_USER)?;
+fn read_legacy_store() -> Result<StoredAccounts, SessionStoreError> {
+    let entry = Entry::new(SERVICE, LEGACY_SESSION_USER)?;
+    match entry.get_password() {
+        Ok(json) => {
+            let legacy: LegacyStoredSession = serde_json::from_str(&json)?;
+            let mut accounts = BTreeMap::new();
+            accounts.insert(
+                legacy.did.clone(),
+                StoredAccount {
+                    session: legacy.session,
+                    summary: None,
+                },
+            );
+            Ok(StoredAccounts {
+                active: Some(legacy.did),
+                accounts,
+            })
+        }
+        Err(keyring::Error::NoEntry) => Ok(StoredAccounts::default()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn write_store(json: &str) -> Result<(), SessionStoreError> {
+    let entry = Entry::new(SERVICE, ACCOUNTS_USER)?;
     entry.set_password(json)?;
     Ok(())
 }
 
-fn delete_entry() -> Result<(), SessionStoreError> {
-    let entry = Entry::new(SERVICE, SESSION_USER)?;
-    match entry.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(error) => Err(error.into()),
+fn delete_entries() -> Result<(), SessionStoreError> {
+    for user in [ACCOUNTS_USER, LEGACY_SESSION_USER] {
+        let entry = Entry::new(SERVICE, user)?;
+        match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => {}
+            Err(error) => return Err(error.into()),
+        }
     }
+    Ok(())
 }
 
 async fn run_blocking<T, F>(operation: F) -> Result<T, SessionStoreError>

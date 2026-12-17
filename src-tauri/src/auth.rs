@@ -1,3 +1,4 @@
+use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::Arc;
@@ -49,7 +50,7 @@ pub struct OAuthCallbackPayload {
 }
 
 /// Account summary exposed to the frontend.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountSummary {
     pub did: String,
@@ -59,17 +60,23 @@ pub struct AccountSummary {
     pub description: Option<String>,
 }
 
-/// Owns the `ATrium` OAuth client and the currently signed-in agent.
+#[derive(Default)]
+struct AuthState {
+    active: Option<String>,
+    sessions: HashMap<String, ViewerAgent>,
+    accounts: BTreeMap<String, AccountSummary>,
+}
+
+/// Owns the `ATrium` OAuth client and the signed-in accounts.
 pub struct AuthService {
     client: OAuth,
     redirect_uri: String,
-    agent: Mutex<Option<ViewerAgent>>,
-    account: Mutex<Option<AccountSummary>>,
+    state: Mutex<AuthState>,
 }
 
 impl AuthService {
     /// Bind the loopback callback listener, create the `ATrium` OAuth client, and
-    /// restore any session saved in the OS keychain.
+    /// restore saved accounts from the OS keychain.
     #[allow(clippy::default_trait_access)] // resolver config types are private to atrium-oauth
     pub async fn initialize(app: AppHandle) -> Result<Self, AppError> {
         let (_, redirect_uri) = spawn_loopback_listener(app)?;
@@ -108,45 +115,76 @@ impl AuthService {
         let service = Self {
             client,
             redirect_uri,
-            agent: Mutex::new(None),
-            account: Mutex::new(None),
+            state: Mutex::new(AuthState::default()),
         };
-        service.restore().await;
+        service.restore_saved_accounts().await;
         Ok(service)
     }
 
-    /// Restore the saved OAuth session and account profile if one exists.
-    async fn restore(&self) {
-        let stored = match KeychainSessionStore::load_latest().await {
-            Ok(stored) => stored,
+    /// Load the saved account directory and restore the last active OAuth
+    /// account if one was remembered.
+    async fn restore_saved_accounts(&self) {
+        let directory = match KeychainSessionStore::load_directory().await {
+            Ok(directory) => directory,
             Err(error) => {
-                eprintln!("failed to read session from keychain: {error}");
+                eprintln!("failed to read accounts from keychain: {error}");
                 return;
             }
         };
-        let Some((did, _)) = stored else {
-            return;
-        };
-        let did = match Did::new(did) {
-            Ok(did) => did,
-            Err(error) => {
-                eprintln!("invalid stored DID: {error}");
-                return;
+
+        let mut summaries = BTreeMap::new();
+        for (did, summary) in directory.accounts {
+            if let Some(summary) = summary {
+                summaries.insert(did, summary);
             }
-        };
-        let session = match self.client.restore(&did).await {
-            Ok(session) => session,
-            Err(error) => {
-                eprintln!("failed to restore OAuth session: {error}");
-                return;
-            }
-        };
-        let agent = ViewerAgent::OAuth(Arc::new(Agent::new(session)));
-        *self.agent.lock().await = Some(agent.clone());
-        match fetch_profile(&agent).await {
-            Ok(account) => *self.account.lock().await = Some(account),
-            Err(error) => eprintln!("failed to restore account profile: {error}"),
         }
+
+        let mut restored = None;
+        if let Some(active_did) = directory.active.as_ref() {
+            let fallback = summaries.get(active_did).cloned();
+            match self.restore_oauth_account(active_did, fallback).await {
+                Ok((agent, account)) => {
+                    restored = Some((active_did.clone(), agent, account));
+                }
+                Err(error) => eprintln!("failed to restore OAuth session: {error}"),
+            }
+        }
+
+        let mut state = self.state.lock().await;
+        state.accounts.extend(summaries);
+        if let Some((did, agent, account)) = restored {
+            state.accounts.insert(did.clone(), account);
+            state.sessions.insert(did.clone(), agent);
+            state.active = Some(did);
+        }
+    }
+
+    /// Rebuild the OAuth agent and profile for one saved account.
+    async fn restore_oauth_account(
+        &self,
+        did: &str,
+        fallback: Option<AccountSummary>,
+    ) -> Result<(ViewerAgent, AccountSummary), AppError> {
+        let did = Did::new(did.to_string()).map_err(|error| AppError::Init(error.to_string()))?;
+        let session = self
+            .client
+            .restore(&did)
+            .await
+            .map_err(|error| AppError::Authorize(error.to_string()))?;
+        let agent = ViewerAgent::OAuth(Arc::new(Agent::new(session)));
+        let account = match fetch_profile(&agent).await {
+            Ok(account) => {
+                if let Err(error) = KeychainSessionStore::save_summary(&account).await {
+                    eprintln!("failed to save account summary: {error}");
+                }
+                account
+            }
+            Err(error) => {
+                eprintln!("failed to restore account profile: {error}");
+                fallback.ok_or(error)?
+            }
+        };
+        Ok((agent, account))
     }
 
     /// Start an authorization flow via the Bluesky entryway and return the URL
@@ -194,36 +232,118 @@ impl AuthService {
 
         let agent = ViewerAgent::OAuth(Arc::new(Agent::new(session)));
         let account = fetch_profile(&agent).await?;
+        let did = account.did.clone();
 
-        *self.agent.lock().await = Some(agent);
-        *self.account.lock().await = Some(account.clone());
+        {
+            let mut state = self.state.lock().await;
+            state.sessions.insert(did.clone(), agent);
+            state.accounts.insert(did.clone(), account.clone());
+            state.active = Some(did.clone());
+        }
+        if let Err(error) = KeychainSessionStore::save_summary(&account).await {
+            eprintln!("failed to save account summary: {error}");
+        }
+        if let Err(error) = KeychainSessionStore::set_active(Some(&did)).await {
+            eprintln!("failed to remember active account: {error}");
+        }
         Ok(account)
     }
 
     /// Re-fetch the signed-in profile. Any expired access token is refreshed by
     /// `ATrium`'s `OAuthSession` automatically during the request.
     pub async fn refresh_profile(&self) -> Result<AccountSummary, AppError> {
-        let agent = self
-            .agent
-            .lock()
-            .await
-            .clone()
-            .ok_or(AppError::NotAuthenticated)?;
+        let (did, agent) = {
+            let state = self.state.lock().await;
+            let did = state.active.clone().ok_or(AppError::NotAuthenticated)?;
+            let agent = state
+                .sessions
+                .get(&did)
+                .cloned()
+                .ok_or(AppError::NotAuthenticated)?;
+            (did, agent)
+        };
         let account = fetch_profile(&agent).await?;
-        *self.account.lock().await = Some(account.clone());
+        {
+            let mut state = self.state.lock().await;
+            state.accounts.insert(did, account.clone());
+        }
+        if matches!(agent, ViewerAgent::OAuth(_))
+            && let Err(error) = KeychainSessionStore::save_summary(&account).await
+        {
+            eprintln!("failed to save account summary: {error}");
+        }
         Ok(account)
     }
 
     pub async fn current_account(&self) -> Option<AccountSummary> {
-        self.account.lock().await.clone()
+        let state = self.state.lock().await;
+        state
+            .active
+            .as_ref()
+            .and_then(|did| state.accounts.get(did).cloned())
+    }
+
+    /// All accounts known in this run: saved OAuth accounts plus app-password
+    /// accounts added for verification.
+    pub async fn accounts(&self) -> Vec<AccountSummary> {
+        self.state.lock().await.accounts.values().cloned().collect()
+    }
+
+    /// Switch the active account, restoring a saved OAuth session on demand.
+    pub async fn switch_account(&self, did: String) -> Result<AccountSummary, AppError> {
+        let (loaded, known) = {
+            let state = self.state.lock().await;
+            (
+                state.sessions.get(&did).cloned(),
+                state.accounts.get(&did).cloned(),
+            )
+        };
+
+        if let Some(agent) = loaded {
+            let summary = known.ok_or(AppError::AccountNotFound)?;
+            {
+                let mut state = self.state.lock().await;
+                state.active = Some(did.clone());
+            }
+            let persistent = matches!(agent, ViewerAgent::OAuth(_));
+            let active = if persistent { Some(did.as_str()) } else { None };
+            if let Err(error) = KeychainSessionStore::set_active(active).await {
+                eprintln!("failed to remember active account: {error}");
+            }
+            return Ok(summary);
+        }
+
+        let Some(fallback) = known else {
+            return Err(AppError::AccountNotFound);
+        };
+        match self.restore_oauth_account(&did, Some(fallback)).await {
+            Ok((agent, summary)) => {
+                {
+                    let mut state = self.state.lock().await;
+                    state.sessions.insert(did.clone(), agent);
+                    state.accounts.insert(did.clone(), summary.clone());
+                    state.active = Some(did.clone());
+                }
+                if let Err(error) = KeychainSessionStore::set_active(Some(&did)).await {
+                    eprintln!("failed to remember active account: {error}");
+                }
+                Ok(summary)
+            }
+            Err(error) => {
+                eprintln!("failed to switch account: {error}");
+                Err(AppError::AccountNotFound)
+            }
+        }
     }
 
     /// Return the authenticated agent, or `NotAuthenticated` when signed out.
     pub(crate) async fn viewer_agent(&self) -> Result<ViewerAgent, AppError> {
-        self.agent
-            .lock()
-            .await
-            .clone()
+        let state = self.state.lock().await;
+        let did = state.active.as_ref().ok_or(AppError::NotAuthenticated)?;
+        state
+            .sessions
+            .get(did)
+            .cloned()
             .ok_or(AppError::NotAuthenticated)
     }
 
@@ -247,30 +367,62 @@ impl AuthService {
             .await
             .map_err(AppError::PasswordLogin)?;
         let account = fetch_profile(&agent).await?;
-        *self.agent.lock().await = Some(agent);
-        *self.account.lock().await = Some(account.clone());
+        let did = account.did.clone();
+        {
+            let mut state = self.state.lock().await;
+            state.sessions.insert(did.clone(), agent);
+            state.accounts.insert(did.clone(), account.clone());
+            state.active = Some(did);
+        }
+        // App-password sessions are memory-only; do not restore them on launch.
+        if let Err(error) = KeychainSessionStore::set_active(None).await {
+            eprintln!("failed to clear active account: {error}");
+        }
         Ok(account)
     }
 
-    /// Revoke the active session and clear both in-memory and keychain state.
+    /// Sign out of the active account without removing it, so it can be
+    /// switched back to from the account list.
     pub async fn sign_out(&self) -> Result<(), AppError> {
-        let account = self.account.lock().await.take();
-        let agent = self.agent.lock().await.take();
-
-        let Some(account) = account else {
-            return Ok(());
+        let had_active = {
+            let mut state = self.state.lock().await;
+            state.active.take().is_some()
         };
-        if !matches!(agent, Some(ViewerAgent::OAuth(_))) {
+        if had_active && let Err(error) = KeychainSessionStore::set_active(None).await {
+            eprintln!("failed to clear active account: {error}");
+        }
+        Ok(())
+    }
+
+    /// Remove one account from memory and (for OAuth) from the keychain and
+    /// revoke its server session when possible.
+    pub async fn remove_account(&self, did: &str) -> Result<(), AppError> {
+        let (agent, known) = {
+            let mut state = self.state.lock().await;
+            if state.active.as_deref() == Some(did) {
+                state.active = None;
+            }
+            let agent = state.sessions.remove(did);
+            let known = state.accounts.remove(did).is_some();
+            (agent, known)
+        };
+        if !known && agent.is_none() {
+            return Ok(());
+        }
+
+        let is_password = matches!(agent, Some(ViewerAgent::Password(_)));
+        if is_password {
             // App-password sessions are memory-only; dropping the agent logs out.
             return Ok(());
         }
-        let did = Did::new(account.did).map_err(|error| AppError::Revoke(error.to_string()))?;
-        let revoke_result = self.client.revoke(&did).await;
-        // Always clear local credentials, even if the server-side revoke fails.
-        if let Err(error) = KeychainSessionStore::new().clear_stored().await {
-            eprintln!("failed to clear session from keychain: {error}");
+
+        if let Ok(did) = Did::new(did.to_string()) {
+            let _ = self.client.revoke(&did).await;
         }
-        revoke_result.map_err(|error| AppError::Revoke(error.to_string()))
+        if let Err(error) = KeychainSessionStore::remove_account(did).await {
+            eprintln!("failed to remove account from keychain: {error}");
+        }
+        Ok(())
     }
 }
 

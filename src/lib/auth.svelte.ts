@@ -35,11 +35,26 @@ export const auth = $state<{
   status: AuthStatus;
   account: AccountSummary | null;
   error: AuthErrorState | null;
+  selection: number;
 }>({
   status: "idle",
   account: null,
   error: null,
+  selection: 0,
 });
+
+export const accountList = $state<{ items: AccountSummary[] }>({
+  items: [],
+});
+
+export async function loadAccounts(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    accountList.items = await invoke<AccountSummary[]>("list_accounts");
+  } catch {
+    // Keep the last known list; the account dialog still shows errors.
+  }
+}
 
 let unlisten: UnlistenFn | null = null;
 let listenerSetup: Promise<void> | null = null;
@@ -72,6 +87,8 @@ async function handleCallback(payload: OAuthCallbackPayload): Promise<void> {
     });
     auth.account = account;
     auth.status = "ready";
+    auth.selection += 1;
+    await loadAccounts();
   } catch (error) {
     auth.account = null;
     fail(error, "callback");
@@ -97,6 +114,7 @@ async function restoreAccount(): Promise<void> {
       auth.status = "idle";
     }
   }
+  await loadAccounts();
 }
 
 export async function initAuthListener(): Promise<void> {
@@ -159,8 +177,44 @@ export async function signInWithPassword(
     });
     auth.account = account;
     auth.status = "ready";
+    auth.selection += 1;
+    await loadAccounts();
   } catch (error) {
     fail(error, "passwordLogin");
+  }
+}
+
+export async function switchAccount(did: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const previousStatus = auth.status;
+  auth.error = null;
+  try {
+    const account = await invoke<AccountSummary>("switch_account", { did });
+    auth.account = account;
+    auth.status = "ready";
+    auth.selection += 1;
+    await loadAccounts();
+  } catch (error) {
+    auth.error = toAppError(error, "switchAccount");
+    auth.status =
+      previousStatus === "ready" || previousStatus === "restoring"
+        ? "ready"
+        : "idle";
+  }
+}
+
+export async function removeAccount(did: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  auth.error = null;
+  try {
+    await invoke("remove_account", { did });
+    if (auth.account?.did === did) {
+      auth.account = null;
+      auth.status = "idle";
+    }
+    await loadAccounts();
+  } catch (error) {
+    auth.error = toAppError(error, "notAuthenticated");
   }
 }
 
@@ -169,6 +223,7 @@ export async function verifyProfile(): Promise<void> {
   auth.error = null;
   try {
     auth.account = await invoke<AccountSummary>("oauth_refresh_profile");
+    await loadAccounts();
   } catch (error) {
     fail(error, "profile");
   }
@@ -186,6 +241,7 @@ export async function signOut(): Promise<void> {
   auth.account = null;
   auth.error = null;
   auth.status = "idle";
+  await loadAccounts();
 }
 
 export function disposeAuthListener(): void {
