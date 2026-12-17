@@ -573,7 +573,7 @@ fn build_post_record(
         "$type": POST_COLLECTION,
         "text": text,
         "createdAt": Datetime::now().as_str(),
-        "via": "Urara",
+        "via": "Urara Desktop",
     });
     if !facets.is_empty() {
         record["facets"] = serde_json::Value::Array(facets);
@@ -759,7 +759,7 @@ mod tests {
         let json = serde_json::to_value(record).unwrap();
         assert_eq!(json["$type"], "app.bsky.feed.post");
         assert_eq!(json["text"], "Hello");
-        assert_eq!(json["via"], "Urara");
+        assert_eq!(json["via"], "Urara Desktop");
         assert_eq!(json["reply"]["root"]["uri"], POST_URI);
         assert_eq!(json["reply"]["parent"]["cid"], POST_CID);
         assert_eq!(json["embed"]["$type"], "app.bsky.embed.record");

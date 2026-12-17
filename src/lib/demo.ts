@@ -12,7 +12,7 @@ export function getDemoPosts(): TimelinePost[] {
       author: { name: "K", handle: "k.rmc-8.com", initial: "K", tone: "teal" },
       createdAt: minutesAgo(12),
       text: t("demo.p1.text"),
-      via: "Urara",
+      via: "Urara Desktop",
       embed: {
         kind: "external",
         uri: "https://standard.site",
