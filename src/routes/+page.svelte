@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import Composer from "$lib/components/Composer.svelte";
   import ComposerDialog from "$lib/components/ComposerDialog.svelte";
@@ -63,9 +63,10 @@
     });
   });
 
-  function revealPending() {
+  async function revealPending() {
     if (preview) return;
     applyPendingTimeline(activeTab);
+    await tick();
     feedScroller?.scrollTo({ top: 0, behavior: "smooth" });
   }
 

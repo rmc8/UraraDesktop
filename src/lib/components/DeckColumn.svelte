@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import DeckColumnHeader from "./DeckColumnHeader.svelte";
   import PostCard from "./PostCard.svelte";
@@ -139,9 +139,10 @@
     });
   });
 
-  function revealPending() {
+  async function revealPending() {
     if (preview) return;
     applyPendingColumn(column.id);
+    await tick();
     scroller?.scrollTo({ top: 0, behavior: "smooth" });
   }
 
