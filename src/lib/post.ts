@@ -51,10 +51,16 @@ export interface VideoEmbed {
   height?: number | null;
 }
 
+export type PostFacet =
+  | { kind: "link"; start: number; end: number; uri: string }
+  | { kind: "mention"; start: number; end: number; did: string }
+  | { kind: "tag"; start: number; end: number; tag: string };
+
 export interface QuotedPost {
   uri: string;
   author: PostAuthor;
   text: string;
+  facets?: PostFacet[] | null;
   createdAt?: string | null;
   media?: ExternalEmbed | ImagesEmbed | VideoEmbed | null;
 }
@@ -98,6 +104,7 @@ export interface TimelinePost {
   createdAt: string;
   text: string;
   via?: string | null;
+  facets?: PostFacet[] | null;
   embed?: PostEmbed | null;
   stats: PostStats;
   liked?: boolean;
@@ -139,4 +146,13 @@ export function hostOf(uri: string): string {
   } catch {
     return "";
   }
+}
+
+/** Web URL used when sharing or opening a post outside the app. */
+export function postWebUrl(post: {
+  id: string;
+  author: { handle: string };
+}): string {
+  const rkey = post.id.split("/").at(-1) ?? "";
+  return `https://bsky.app/profile/${encodeURIComponent(post.author.handle)}/post/${encodeURIComponent(rkey)}`;
 }

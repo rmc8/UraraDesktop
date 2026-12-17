@@ -1,6 +1,7 @@
 <script lang="ts">
   import EmbedMedia from "./EmbedMedia.svelte";
   import PostAvatar from "./PostAvatar.svelte";
+  import RichText from "./RichText.svelte";
   import { t } from "$lib/i18n.svelte";
   import { navigate } from "$lib/navigation.svelte";
   import { formatRelativeTime } from "$lib/time";
@@ -45,15 +46,13 @@
         {/if}
       </button>
       {#if record.text}
-        <button
-          type="button"
-          onclick={openQuoted}
-          class="mt-2 block w-full text-left"
-        >
-          <p class="line-clamp-6 whitespace-pre-wrap text-sm leading-relaxed text-ink">
-            {record.text}
-          </p>
-        </button>
+        <div class="mt-2">
+          <RichText
+            text={record.text}
+            facets={record.facets}
+            class="line-clamp-6"
+          />
+        </div>
       {/if}
     </div>
     {#if record.media}

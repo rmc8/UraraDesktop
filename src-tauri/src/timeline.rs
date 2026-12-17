@@ -17,6 +17,8 @@ use atrium_api::app::bsky::embed::video::View as VideoView;
 use atrium_api::app::bsky::feed::defs::{FeedViewPost, PostView, PostViewEmbedRefs};
 use atrium_api::app::bsky::feed::post;
 use atrium_api::app::bsky::feed::{get_feed, get_feed_generators, get_posts, get_timeline};
+use atrium_api::app::bsky::richtext::facet;
+use atrium_api::app::bsky::richtext::facet::MainFeaturesItem;
 use atrium_api::com::atproto::repo::strong_ref;
 use atrium_api::types::{Object, TryFromUnknown, Union};
 use serde::{Deserialize, Serialize};
@@ -67,6 +69,8 @@ pub struct TimelinePost {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub via: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub facets: Option<Vec<PostFacet>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub embed: Option<PostEmbed>,
     pub stats: PostStats,
@@ -151,6 +155,25 @@ pub enum PostEmbed {
     },
 }
 
+/// A rich-text annotation using UTF-16 offsets for the frontend.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostFacet {
+    pub start: usize,
+    pub end: usize,
+    #[serde(flatten)]
+    pub feature: PostFacetFeature,
+}
+
+/// What a rich-text annotation points at.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PostFacetFeature {
+    Link { uri: String },
+    Mention { did: String },
+    Tag { tag: String },
+}
+
 /// Quoted post preview shown inside a record embed.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -158,6 +181,8 @@ pub struct QuotedPost {
     pub uri: String,
     pub author: PostAuthor,
     pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub facets: Option<Vec<PostFacet>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -421,6 +446,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
     };
 
     let created_at = record.created_at.as_str().to_string();
+    let facets = map_facets(&record.text, record.facets);
     let text = record.text;
 
     let (liked, reposted, bookmarked, like_uri, repost_uri) = match post.viewer {
@@ -454,6 +480,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         created_at,
         text,
         via,
+        facets,
         embed,
         stats,
         liked,
@@ -672,6 +699,62 @@ fn map_record_author(author: ProfileViewBasic) -> PostAuthor {
     }
 }
 
+/// Counts UTF-16 code units before `byte_offset` in UTF-8 `text`.
+fn utf16_offset(text: &str, byte_offset: usize) -> usize {
+    let mut bytes = 0;
+    let mut units = 0;
+    for ch in text.chars() {
+        if bytes >= byte_offset {
+            break;
+        }
+        bytes += ch.len_utf8();
+        units += ch.len_utf16();
+    }
+    units
+}
+
+/// Converts AT Protocol byte-offset facets into UTF-16 offset facets.
+fn map_facets(text: &str, facets: Option<Vec<facet::Main>>) -> Option<Vec<PostFacet>> {
+    let facets = facets?;
+    let mapped: Vec<PostFacet> = facets
+        .into_iter()
+        .filter_map(|facet| {
+            let Object { data, .. } = facet;
+            let start = utf16_offset(text, data.index.byte_start);
+            let end = utf16_offset(text, data.index.byte_end);
+            if end <= start {
+                return None;
+            }
+            let feature = data.features.into_iter().find_map(|feature| {
+                let Union::Refs(feature) = feature else {
+                    return None;
+                };
+                match feature {
+                    MainFeaturesItem::Link(link) => {
+                        let uri = link.uri.clone();
+                        (uri.starts_with("https://") || uri.starts_with("http://"))
+                            .then_some(PostFacetFeature::Link { uri })
+                    }
+                    MainFeaturesItem::Mention(mention) => {
+                        let did = mention.did.as_str().trim().to_owned();
+                        (!did.is_empty()).then_some(PostFacetFeature::Mention { did })
+                    }
+                    MainFeaturesItem::Tag(tag) => {
+                        let tag = tag.tag.trim().to_owned();
+                        (!tag.is_empty()).then_some(PostFacetFeature::Tag { tag })
+                    }
+                }
+            })?;
+            Some(PostFacet {
+                start,
+                end,
+                feature,
+            })
+        })
+        .collect();
+    (!mapped.is_empty()).then_some(mapped)
+}
+
 fn map_quoted_media(embed: Union<ViewRecordEmbedsItem>) -> Option<PostEmbed> {
     let Union::Refs(refs) = embed else {
         return None;
@@ -703,11 +786,13 @@ fn map_record_view(view: RecordView) -> (Option<QuotedPost>, Option<QuoteUnavail
             let media = record
                 .embeds
                 .and_then(|embeds| embeds.into_iter().find_map(map_quoted_media));
+            let facets = map_facets(&post_record.text, post_record.facets);
             (
                 Some(QuotedPost {
                     uri: record.uri,
                     author: map_record_author(record.author),
                     text: post_record.text,
+                    facets,
                     created_at: Some(post_record.created_at.as_str().to_string()),
                     media: media.map(Box::new),
                 }),
@@ -905,6 +990,102 @@ mod tests {
 
         assert_eq!(map_via("  Urara  ").via.as_deref(), Some("Urara"));
         assert_eq!(map_via("   ").via, None);
+    }
+
+    fn feed_with_record(record: &serde_json::Value) -> Option<TimelinePost> {
+        feed_from(serde_json::json!({
+            "feed": [{
+                "post": {
+                    "uri": "at://did:plc:alice/app.bsky.feed.post/facets",
+                    "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                    "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                    "record": record,
+                    "indexedAt": "2026-01-01T00:00:01.000Z"
+                }
+            }]
+        }))
+        .feed
+        .into_iter()
+        .next()
+        .and_then(map_feed_post)
+    }
+
+    #[test]
+    fn maps_facets_to_utf16_offsets() {
+        let text = "こんにちは @alice #青空 https://example.com";
+        let post = feed_with_record(&serde_json::json!({
+            "$type": "app.bsky.feed.post",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "text": text,
+            "facets": [
+                {
+                    "index": { "byteStart": 16, "byteEnd": 22 },
+                    "features": [{
+                        "$type": "app.bsky.richtext.facet#mention",
+                        "did": "did:plc:alice"
+                    }]
+                },
+                {
+                    "index": { "byteStart": 23, "byteEnd": 30 },
+                    "features": [{
+                        "$type": "app.bsky.richtext.facet#tag",
+                        "tag": "青空"
+                    }]
+                },
+                {
+                    "index": { "byteStart": 31, "byteEnd": 50 },
+                    "features": [{
+                        "$type": "app.bsky.richtext.facet#link",
+                        "uri": "https://example.com"
+                    }]
+                }
+            ]
+        }))
+        .unwrap();
+        assert_eq!(
+            post.facets,
+            Some(vec![
+                PostFacet {
+                    start: 6,
+                    end: 12,
+                    feature: PostFacetFeature::Mention {
+                        did: "did:plc:alice".into()
+                    }
+                },
+                PostFacet {
+                    start: 13,
+                    end: 16,
+                    feature: PostFacetFeature::Tag {
+                        tag: "青空".into()
+                    }
+                },
+                PostFacet {
+                    start: 17,
+                    end: 36,
+                    feature: PostFacetFeature::Link {
+                        uri: "https://example.com".into()
+                    }
+                }
+            ])
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_facets() {
+        let post = feed_with_record(&serde_json::json!({
+            "$type": "app.bsky.feed.post",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "text": "abc",
+            "facets": [{
+                "index": { "byteStart": 0, "byteEnd": 3 },
+                "features": [{
+                    "$type": "app.bsky.richtext.facet#link",
+                    "uri": "javascript:alert(1)"
+                }]
+            }]
+        }))
+        .unwrap();
+        assert_eq!(post.facets, None);
     }
 
     #[test]

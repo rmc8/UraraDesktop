@@ -5,6 +5,7 @@ import {
   type ImagesEmbed,
   type PostAuthor,
   type PostEmbed,
+  type PostFacet,
   type QuotedPost,
   type QuoteUnavailable,
   type TimelinePost,
@@ -22,6 +23,7 @@ export interface WireQuotedPost {
   uri: string;
   author: WireAuthor;
   text: string;
+  facets?: PostFacet[] | null;
   createdAt?: string | null;
   media?: WireExternalEmbed | ImagesEmbed | VideoEmbed | null;
 }
@@ -55,6 +57,7 @@ export interface WirePost {
   createdAt: string;
   text: string;
   via?: string | null;
+  facets?: PostFacet[] | null;
   embed?: WireEmbed | null;
   stats: { replies: number; reposts: number; likes: number };
   liked: boolean;
@@ -86,6 +89,7 @@ function mapWireQuotedPost(quoted: WireQuotedPost): QuotedPost {
     uri: quoted.uri,
     author: mapWireAuthor(quoted.author),
     text: quoted.text,
+    facets: quoted.facets,
     createdAt: quoted.createdAt,
     media: quoted.media
       ? (mapWireMedia(quoted.media) as QuotedPost["media"])
@@ -130,6 +134,7 @@ export function mapWirePost(post: WirePost): TimelinePost {
     createdAt: post.createdAt,
     text: post.text,
     via: post.via,
+    facets: post.facets,
     embed: mapWireEmbed(post.embed),
     stats: post.stats,
     liked: post.liked,

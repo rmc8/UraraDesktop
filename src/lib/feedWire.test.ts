@@ -9,6 +9,7 @@ describe("mapWirePost", () => {
       createdAt: "2026-01-01T00:00:00.000Z",
       text: "Look",
       via: "Urara",
+      facets: [{ kind: "tag", start: 0, end: 4, tag: "Look" }],
       embed: {
         kind: "record",
         record: {
@@ -39,6 +40,9 @@ describe("mapWirePost", () => {
     });
 
     expect(post.via).toBe("Urara");
+    expect(post.facets).toEqual([
+      { kind: "tag", start: 0, end: 4, tag: "Look" },
+    ]);
     expect(post.embed?.kind).toBe("record");
     if (post.embed?.kind !== "record") return;
     expect(post.embed.record?.author.name).toBe("Bob");

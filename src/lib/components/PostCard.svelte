@@ -1,16 +1,26 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
   import Bookmark from "@lucide/svelte/icons/bookmark";
+  import Check from "@lucide/svelte/icons/check";
+  import Copy from "@lucide/svelte/icons/copy";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import Heart from "@lucide/svelte/icons/heart";
+  import Link from "@lucide/svelte/icons/link";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Repeat2 from "@lucide/svelte/icons/repeat-2";
   import Share from "@lucide/svelte/icons/share";
   import PostAvatar from "./PostAvatar.svelte";
   import PostEmbed from "./PostEmbed.svelte";
+  import RichText from "./RichText.svelte";
   import { Button } from "$lib/components/ui/button";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+  import { isTauriRuntime } from "$lib/auth.svelte";
+  import { copyToClipboard } from "$lib/clipboard";
   import { t } from "$lib/i18n.svelte";
   import { navigate } from "$lib/navigation.svelte";
-  import type { TimelinePost } from "$lib/post";
+  import { postWebUrl, type TimelinePost } from "$lib/post";
   import {
     actionFor,
     toggleBookmark,
@@ -22,6 +32,40 @@
 
   let { post, compact = false }: { post: TimelinePost; compact?: boolean } =
     $props();
+
+  let copied = $state(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+  onDestroy(() => clearTimeout(copyTimer));
+
+  function flashCopied() {
+    copied = true;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copied = false;
+    }, 1600);
+  }
+
+  async function copyLink() {
+    if (await copyToClipboard(postWebUrl(post))) flashCopied();
+  }
+
+  async function copyText() {
+    if (post.text && (await copyToClipboard(post.text))) flashCopied();
+  }
+
+  async function openInBrowser() {
+    const uri = postWebUrl(post);
+    if (isTauriRuntime()) {
+      try {
+        await openUrl(uri);
+        return;
+      } catch {
+        // Fall through to window.open for preview/web contexts.
+      }
+    }
+    window.open(uri, "_blank", "noopener,noreferrer");
+  }
 
   const action = $derived(actionFor(post));
   const liked = $derived(action.liked);
@@ -89,20 +133,39 @@
             {t("post.via", { client: post.via })}
           </span>
         {/if}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          class="ml-auto size-7 rounded-md text-ink-faint opacity-0 transition-[color,background-color,opacity] hover:bg-panel hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
-          aria-label={t("post.more")}
-        >
-          <Ellipsis />
-        </Button>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                variant="ghost"
+                size="icon-sm"
+                class="ml-auto size-7 rounded-md text-ink-faint opacity-0 transition-[color,background-color,opacity] hover:bg-panel hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                aria-label={t("post.more")}
+              >
+                <Ellipsis />
+              </Button>
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end" class="w-48">
+            <DropdownMenu.Item onSelect={() => void openInBrowser()}>
+              <ExternalLink data-icon="inline-start" />
+              {t("post.openInBrowser")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => void copyLink()}>
+              <Link data-icon="inline-start" />
+              {t("post.copyLink")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item disabled={!post.text} onSelect={() => void copyText()}>
+              <Copy data-icon="inline-start" />
+              {t("post.copyText")}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
       </div>
 
       {#if post.text}
-        <p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">
-          {post.text}
-        </p>
+        <RichText text={post.text} facets={post.facets} class="mt-2" />
       {/if}
 
       {#if post.embed}
@@ -159,10 +222,21 @@
         <Button
           variant="ghost"
           size="icon-sm"
-          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-          aria-label={t("post.share")}
+          onclick={() => void copyLink()}
+          class={cn(
+            "size-8 rounded-lg transition-colors",
+            copied
+              ? "text-brand hover:text-brand"
+              : "text-ink-faint hover:bg-panel-2 hover:text-ink",
+          )}
+          aria-label={copied ? t("post.copied") : t("post.share")}
+          title={copied ? t("post.copied") : t("post.share")}
         >
-          <Share />
+          {#if copied}
+            <Check />
+          {:else}
+            <Share />
+          {/if}
         </Button>
         <Button
           variant="ghost"
