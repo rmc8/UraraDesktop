@@ -19,12 +19,12 @@
     auth,
     isTauriRuntime,
     loadAccounts,
+    refreshSession,
     removeAccount,
     signIn,
     signInWithPassword,
     signOut,
     switchAccount,
-    verifyProfile,
     type AccountSummary,
   } from "$lib/auth.svelte";
   import { t } from "$lib/i18n.svelte";
@@ -180,9 +180,9 @@
         variant="outline"
         size="sm"
         class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
-        onclick={() => void verifyProfile()}
+        onclick={() => void refreshSession()}
       >
-        {t("login.refreshProfile")}
+        {t("login.refreshSession")}
       </Button>
       <Button
         variant="ghost"

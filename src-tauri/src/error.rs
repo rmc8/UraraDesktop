@@ -25,6 +25,8 @@ pub enum AppError {
     AccountNotFound,
     #[error("Failed to fetch profile: {0}")]
     Profile(String),
+    #[error("Failed to refresh session: {0}")]
+    SessionRefresh(String),
     #[error("Failed to load timeline: {0}")]
     Timeline(String),
 }
@@ -41,6 +43,7 @@ impl AppError {
             Self::OAuthNotStarted => "notStarted",
             Self::AccountNotFound => "accountNotFound",
             Self::Profile(_) => "profile",
+            Self::SessionRefresh(_) => "sessionRefresh",
             Self::Timeline(_) => "timeline",
         }
     }
@@ -52,6 +55,7 @@ impl AppError {
             | Self::PasswordLogin(detail)
             | Self::Callback(detail)
             | Self::Profile(detail)
+            | Self::SessionRefresh(detail)
             | Self::Timeline(detail) => Some(detail),
             Self::IncompleteCallback
             | Self::NotAuthenticated

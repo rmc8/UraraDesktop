@@ -88,9 +88,9 @@ async fn switch_account(
 }
 
 #[tauri::command]
-async fn oauth_refresh_profile(state: State<'_, AppState>) -> Result<AccountSummary, AppError> {
+async fn refresh_session(state: State<'_, AppState>) -> Result<AccountSummary, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
-    service.refresh_profile().await
+    service.refresh_session().await
 }
 
 #[tauri::command]
@@ -161,7 +161,7 @@ pub fn run() {
             oauth_start,
             password_login,
             oauth_complete,
-            oauth_refresh_profile,
+            refresh_session,
             oauth_current_account,
             list_accounts,
             remove_account,

@@ -8,7 +8,7 @@
   import TimelineLoadMore from "$lib/components/TimelineLoadMore.svelte";
   import TimelineState from "$lib/components/TimelineState.svelte";
   import * as Tabs from "$lib/components/ui/tabs";
-  import { auth, isTauriRuntime } from "$lib/auth.svelte";
+  import { auth, isTauriRuntime, refreshSession } from "$lib/auth.svelte";
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import { layout } from "$lib/layout.svelte";
@@ -139,6 +139,16 @@
       void restartTimelineStream();
     }
     streamSelection = selection;
+  });
+
+  const SESSION_REFRESH_INTERVAL_MS = 15 * 60_000;
+
+  $effect(() => {
+    if (preview || auth.status !== "ready" || !auth.account) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshSession(true);
+    }, SESSION_REFRESH_INTERVAL_MS);
+    return () => window.clearInterval(timer);
   });
 
   const REFRESH_INTERVAL_MS = 20_000;

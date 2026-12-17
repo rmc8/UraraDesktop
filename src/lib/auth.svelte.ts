@@ -218,14 +218,15 @@ export async function removeAccount(did: string): Promise<void> {
   }
 }
 
-export async function verifyProfile(): Promise<void> {
+export async function refreshSession(silent = false): Promise<void> {
   if (!isTauriRuntime()) return;
-  auth.error = null;
+  if (!silent) auth.error = null;
   try {
-    auth.account = await invoke<AccountSummary>("oauth_refresh_profile");
+    const account = await invoke<AccountSummary>("refresh_session");
+    auth.account = account;
     await loadAccounts();
   } catch (error) {
-    fail(error, "profile");
+    if (!silent) fail(error, "sessionRefresh");
   }
 }
 

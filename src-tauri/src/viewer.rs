@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
+use atrium_common::store::Store;
+
 use atrium_api::agent::Agent;
 use atrium_api::agent::atp_agent::{CredentialSession, store::MemorySessionStore};
 use atrium_api::app::bsky::actor::get_profile;
 use atrium_api::app::bsky::feed::{get_feed, get_posts, get_timeline};
 use atrium_api::app::bsky::graph::get_follows;
+use atrium_api::com::atproto::server::get_session;
 use atrium_api::types::string::Did;
 use atrium_identity::did::CommonDidResolver;
 use atrium_identity::handle::AtprotoHandleResolver;
@@ -34,14 +37,19 @@ type PasswordAgent = Agent<PasswordSession>;
 #[derive(Clone)]
 pub(crate) enum ViewerAgent {
     OAuth(Arc<OAuthAgent>),
-    Password(Arc<PasswordAgent>),
+    Password {
+        agent: Arc<PasswordAgent>,
+        store: MemorySessionStore,
+    },
 }
 
 macro_rules! viewer_call {
     ($self:expr, $params:expr, $module:ident, $method:ident) => {{
         let result = match $self {
             ViewerAgent::OAuth(agent) => agent.api.app.bsky.$module.$method($params).await,
-            ViewerAgent::Password(agent) => agent.api.app.bsky.$module.$method($params).await,
+            ViewerAgent::Password { agent, .. } => {
+                agent.api.app.bsky.$module.$method($params).await
+            }
         };
         result
             .map(|output| output.data)
@@ -56,21 +64,77 @@ impl ViewerAgent {
     ///
     /// Returns the `createSession` error message as a string.
     pub async fn login_with_password(identifier: &str, password: &str) -> Result<Self, String> {
-        let session = CredentialSession::new(
-            ReqwestClient::new(BSKY_PUBLIC_SERVICE),
-            MemorySessionStore::default(),
-        );
+        let store = MemorySessionStore::default();
+        let session =
+            CredentialSession::new(ReqwestClient::new(BSKY_PUBLIC_SERVICE), store.clone());
         session
             .login(identifier, password)
             .await
             .map_err(|error| error.to_string())?;
-        Ok(Self::Password(Arc::new(Agent::new(session))))
+        Ok(Self::Password {
+            agent: Arc::new(Agent::new(session)),
+            store,
+        })
+    }
+
+    /// Refresh the active session's tokens.
+    ///
+    /// OAuth sessions rely on `ATrium`'s guarded refresh triggered by an
+    /// invalid-token response. App-password sessions force a `refreshSession`
+    /// call and persist the rotated tokens back into the session store.
+    ///
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn refresh_session(&self) -> Result<(), String> {
+        match self {
+            Self::OAuth(_) => self.get_session().await.map(|_| ()),
+            Self::Password { agent, store } => {
+                let output = agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .refresh_session()
+                    .await
+                    .map_err(|error| error.to_string())?;
+                let Some(mut session) = store.get(&()).await.map_err(|error| error.to_string())?
+                else {
+                    return Err("session store is empty".to_string());
+                };
+                session.access_jwt = output.data.access_jwt;
+                session.refresh_jwt = output.data.refresh_jwt;
+                session.did = output.data.did;
+                session.handle = output.data.handle;
+                session.did_doc = output.data.did_doc;
+                store
+                    .set((), session)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                Ok(())
+            }
+        }
+    }
+
+    /// Validate the current session; `ATrium` refreshes expired tokens here.
+    ///
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_session(&self) -> Result<get_session::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.server.get_session().await,
+            Self::Password { agent, .. } => agent.api.com.atproto.server.get_session().await,
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
     }
 
     pub async fn did(&self) -> Option<Did> {
         match self {
             Self::OAuth(agent) => agent.did().await,
-            Self::Password(agent) => agent.did().await,
+            Self::Password { agent, .. } => agent.did().await,
         }
     }
 
@@ -83,7 +147,7 @@ impl ViewerAgent {
     ) -> Result<get_profile::Output, String> {
         let result = match self {
             Self::OAuth(agent) => agent.api.app.bsky.actor.get_profile(params).await,
-            Self::Password(agent) => agent.api.app.bsky.actor.get_profile(params).await,
+            Self::Password { agent, .. } => agent.api.app.bsky.actor.get_profile(params).await,
         };
         result.map_err(|error| error.to_string())
     }

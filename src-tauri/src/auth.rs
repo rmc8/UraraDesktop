@@ -249,9 +249,11 @@ impl AuthService {
         Ok(account)
     }
 
-    /// Re-fetch the signed-in profile. Any expired access token is refreshed by
-    /// `ATrium`'s `OAuthSession` automatically during the request.
-    pub async fn refresh_profile(&self) -> Result<AccountSummary, AppError> {
+    /// Validate the active session and refresh it if the token is expired.
+    /// This calls `getSession` first so `ATrium` performs its guarded token
+    /// refresh for both OAuth and app-password sessions, then re-fetches the
+    /// profile.
+    pub async fn refresh_session(&self) -> Result<AccountSummary, AppError> {
         let (did, agent) = {
             let state = self.state.lock().await;
             let did = state.active.clone().ok_or(AppError::NotAuthenticated)?;
@@ -262,6 +264,10 @@ impl AuthService {
                 .ok_or(AppError::NotAuthenticated)?;
             (did, agent)
         };
+        agent
+            .refresh_session()
+            .await
+            .map_err(AppError::SessionRefresh)?;
         let account = fetch_profile(&agent).await?;
         {
             let mut state = self.state.lock().await;
@@ -410,7 +416,7 @@ impl AuthService {
             return Ok(());
         }
 
-        let is_password = matches!(agent, Some(ViewerAgent::Password(_)));
+        let is_password = matches!(agent, Some(ViewerAgent::Password { .. }));
         if is_password {
             // App-password sessions are memory-only; dropping the agent logs out.
             return Ok(());
