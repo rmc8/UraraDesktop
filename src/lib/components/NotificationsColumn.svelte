@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import DeckColumnHeader from "./DeckColumnHeader.svelte";
+  import NotificationFilterBar from "./NotificationFilterBar.svelte";
   import NotificationRow from "./NotificationRow.svelte";
   import TimelineState from "./TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
@@ -13,9 +14,11 @@
   import {
     loadMoreNotifications,
     loadNotifications,
+    notificationFilter,
     notificationsState,
   } from "$lib/notifications.svelte";
   import {
+    filterNotifications,
     groupNotifications,
     notificationTarget,
     type GroupedNotification,
@@ -32,7 +35,11 @@
     accountScrollKey(auth.account?.did, `column:${column.id}`),
   );
 
-  const groups = $derived(groupNotifications(notificationsState.items));
+  const groups = $derived(
+    groupNotifications(
+      filterNotifications(notificationsState.items, notificationFilter.value),
+    ),
+  );
 
   function openNotification(group: GroupedNotification) {
     const target = notificationTarget(group);
@@ -93,6 +100,8 @@
     refreshing={notificationsState.status === "loading"}
   />
 
+  <NotificationFilterBar />
+
   <div
     use:scrollMemory={scrollKey}
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
@@ -114,7 +123,30 @@
         onRetry={() => void loadNotifications(true)}
       />
     {:else if groups.length === 0}
-      <TimelineState message={t("notifications.empty")} />
+      {#if notificationFilter.value === "mentions" && notificationsState.cursor}
+        <div class="flex flex-col items-center gap-2 px-4 py-5">
+          <p class="text-xs text-ink-faint">
+            {t("notifications.emptyMentions")}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={notificationsState.loadingMore}
+            class="h-8 rounded-lg border-line px-3 text-xs text-ink-muted hover:text-ink"
+            onclick={() => void loadMoreNotifications()}
+          >
+            {notificationsState.loadingMore
+              ? t("timeline.loadingMore")
+              : t("common.loadMore")}
+          </Button>
+        </div>
+      {:else}
+        <TimelineState
+          message={notificationFilter.value === "mentions"
+            ? t("notifications.emptyMentions")
+            : t("notifications.empty")}
+        />
+      {/if}
     {:else}
       <div>
         {#each groups as group (group.id)}

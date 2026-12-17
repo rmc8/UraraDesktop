@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import Composer from "$lib/components/Composer.svelte";
   import ComposerDialog from "$lib/components/ComposerDialog.svelte";
   import DeckAddColumnDialog from "$lib/components/DeckAddColumnDialog.svelte";
@@ -13,6 +14,7 @@
   import ProfileView from "$lib/components/ProfileView.svelte";
   import RightRail from "$lib/components/RightRail.svelte";
   import SearchView from "$lib/components/SearchView.svelte";
+  import ShortcutsDialog from "$lib/components/ShortcutsDialog.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
   import ThreadDetailView from "$lib/components/ThreadDetailView.svelte";
   import TimelineLoadMore from "$lib/components/TimelineLoadMore.svelte";
@@ -29,6 +31,7 @@
   import { singleView } from "$lib/singleView.svelte";
   import { initTimelineLifecycle } from "$lib/timelineLifecycle.svelte";
   import {
+    applyPendingTimeline,
     loadTimeline,
     timelineFor,
     type FeedKind,
@@ -40,9 +43,30 @@
   const demoPosts = $derived(preview ? getDemoPosts() : []);
   const activeTimeline = $derived(timelineFor(activeTab));
   const posts = $derived(preview ? demoPosts : activeTimeline.posts);
+  const pendingCount = $derived(
+    preview ? 0 : activeTimeline.pending.length,
+  );
   const timelineScrollKey = $derived(
     accountScrollKey(auth.account?.did, `feed:${activeTab}`),
   );
+  let feedScroller = $state<HTMLDivElement | null>(null);
+
+  $effect(() => {
+    const pending = preview ? 0 : activeTimeline.pending.length;
+    const target = feedScroller;
+    const tab = activeTab;
+    if (pending === 0 || !target || target.scrollTop > 8) return;
+    untrack(() => {
+      applyPendingTimeline(tab);
+      target.scrollTop = 0;
+    });
+  });
+
+  function revealPending() {
+    if (preview) return;
+    applyPendingTimeline(activeTab);
+    feedScroller?.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   initTimelineLifecycle(preview);
 
@@ -134,9 +158,22 @@
         </div>
 
         <div
+          bind:this={feedScroller}
           use:scrollMemory={timelineScrollKey}
           class="flex-1 overflow-y-auto"
         >
+          {#if pendingCount > 0}
+            <div class="pointer-events-none sticky top-2 z-10 flex h-0 justify-center">
+              <button
+                type="button"
+                onclick={revealPending}
+                class="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-xs font-medium text-ink transition-colors hover:bg-panel-2"
+              >
+                <ArrowUp class="size-3.5" aria-hidden="true" />
+                {t("timeline.newPosts", { count: pendingCount })}
+              </button>
+            </div>
+          {/if}
           <div class="mx-auto w-full max-w-[720px]">
             <div class="border-b border-line px-6 py-4">
               <Composer />
@@ -179,3 +216,5 @@
 <DeckColumnSettingsDialog />
 
 <FollowListDialog />
+
+<ShortcutsDialog />

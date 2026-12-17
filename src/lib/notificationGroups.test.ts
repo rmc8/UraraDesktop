@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { NotificationItem } from "$lib/notifications.svelte";
 import {
+  filterNotifications,
   groupNotifications,
   notificationTarget,
   normalizeNotificationReason,
@@ -133,6 +134,24 @@ describe("groupNotifications", () => {
       kind: "profile",
       actor: "did:plc:alice",
     });
+  });
+
+  it("filters to mentions, replies, and quotes only", () => {
+    const items = [
+      item("1", "like", "did:plc:alice"),
+      item("2", "mention", "did:plc:bob"),
+      item("3", "reply", "did:plc:carol"),
+      item("4", "quote", "did:plc:dave"),
+      item("5", "follow", "did:plc:erin"),
+      item("6", "mention", "did:plc:frank", {
+        reasonSubject: "at://did:plc:me/app.bsky.feed.post/1",
+      }),
+    ];
+
+    expect(filterNotifications(items, "all")).toHaveLength(6);
+    expect(
+      filterNotifications(items, "mentions").map((entry) => entry.reason),
+    ).toEqual(["mention", "reply", "quote", "mention"]);
   });
 
   it("formats single and grouped sentences in every locale", () => {

@@ -92,6 +92,20 @@ export function groupNotifications(
   return groups;
 }
 
+export type NotificationFilter = "all" | "mentions";
+
+/** Filter raw notifications before grouping (mentions, replies, and quotes). */
+export function filterNotifications(
+  items: NotificationItem[],
+  filter: NotificationFilter,
+): NotificationItem[] {
+  if (filter === "all") return items;
+  return items.filter((item) => {
+    const reason = normalizeNotificationReason(item.reason);
+    return reason === "mention" || reason === "reply" || reason === "quote";
+  });
+}
+
 /** Resolve where clicking a grouped notification should navigate. */
 export function notificationTarget(
   group: GroupedNotification,

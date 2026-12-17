@@ -1,0 +1,204 @@
+import { tick } from "svelte";
+import { openComposer } from "$lib/compose.svelte";
+import { deck, deckUi } from "$lib/deck.svelte";
+import { layout } from "$lib/layout.svelte";
+import {
+  focusDeckColumn,
+  openPrimaryView,
+  openSearchView,
+} from "$lib/navigation.svelte";
+
+export interface ShortcutItem {
+  keys: string[];
+  labelKey: string;
+  deckOnly?: boolean;
+}
+
+export const shortcutItems: ShortcutItem[] = [
+  { keys: ["⌘", "K"], labelKey: "shortcuts.search" },
+  { keys: ["C"], labelKey: "shortcuts.compose" },
+  { keys: ["G", "H"], labelKey: "shortcuts.home" },
+  { keys: ["G", "N"], labelKey: "shortcuts.notifications" },
+  { keys: ["G", "M"], labelKey: "shortcuts.messages" },
+  {
+    keys: ["1", "–", "9"],
+    labelKey: "shortcuts.deckColumns",
+    deckOnly: true,
+  },
+  {
+    keys: ["[", "]"],
+    labelKey: "shortcuts.deckPrevNext",
+    deckOnly: true,
+  },
+  { keys: ["?"], labelKey: "shortcuts.list" },
+];
+
+export function visibleShortcuts(): ShortcutItem[] {
+  return shortcutItems.filter(
+    (item) => !item.deckOnly || layout.mode === "deck",
+  );
+}
+
+export const shortcutsUi = $state<{ open: boolean }>({ open: false });
+
+export function openShortcutsDialog(): void {
+  shortcutsUi.open = true;
+}
+
+export function closeShortcutsDialog(): void {
+  shortcutsUi.open = false;
+}
+
+let listenerAttached = false;
+let pendingG = false;
+let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearPendingG(): void {
+  pendingG = false;
+  if (pendingTimer !== null) {
+    clearTimeout(pendingTimer);
+    pendingTimer = null;
+  }
+}
+
+function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+function dialogOpen(): boolean {
+  return document.querySelector('[data-slot="dialog-content"]') !== null;
+}
+
+async function openSearchAndFocus(): Promise<void> {
+  openSearchView();
+  await tick();
+  requestAnimationFrame(() => {
+    const input = document.querySelector<HTMLInputElement>(
+      "[data-search-input]",
+    );
+    input?.focus();
+    input?.select();
+  });
+}
+
+function focusColumnByOffset(delta: number): void {
+  if (layout.mode !== "deck") return;
+  const columns = deck.columns;
+  if (columns.length === 0) return;
+  const current = columns.findIndex(
+    (column) => column.id === deckUi.activeColumnId,
+  );
+  const index =
+    current < 0
+      ? delta > 0
+        ? 0
+        : columns.length - 1
+      : (current + delta + columns.length) % columns.length;
+  const column = columns[index];
+  if (column) focusDeckColumn(column.id);
+}
+
+function focusColumnAt(index: number): void {
+  if (layout.mode !== "deck") return;
+  const column = deck.columns[index];
+  if (column) focusDeckColumn(column.id);
+}
+
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.isComposing) return;
+  const mod = event.metaKey || event.ctrlKey;
+
+  if (
+    mod &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === "k"
+  ) {
+    event.preventDefault();
+    clearPendingG();
+    void openSearchAndFocus();
+    return;
+  }
+  if (mod || event.altKey) {
+    clearPendingG();
+    return;
+  }
+  if (isEditable(event.target) || dialogOpen()) {
+    clearPendingG();
+    return;
+  }
+
+  const key = event.key;
+  if (pendingG) {
+    clearPendingG();
+    switch (key.toLowerCase()) {
+      case "h":
+        event.preventDefault();
+        openPrimaryView({ kind: "home" });
+        return;
+      case "n":
+        event.preventDefault();
+        openPrimaryView({ kind: "notifications" });
+        return;
+      case "m":
+        event.preventDefault();
+        openPrimaryView({ kind: "messages" });
+        return;
+    }
+  }
+
+  if (key === "g" || key === "G") {
+    if (event.repeat) return;
+    pendingG = true;
+    pendingTimer = setTimeout(() => {
+      pendingG = false;
+      pendingTimer = null;
+    }, 1200);
+    return;
+  }
+  if (key === "?") {
+    event.preventDefault();
+    openShortcutsDialog();
+    return;
+  }
+  if (key === "c") {
+    event.preventDefault();
+    openComposer();
+    return;
+  }
+  if (key === "[") {
+    if (layout.mode === "deck") {
+      event.preventDefault();
+      focusColumnByOffset(-1);
+    }
+    return;
+  }
+  if (key === "]") {
+    if (layout.mode === "deck") {
+      event.preventDefault();
+      focusColumnByOffset(1);
+    }
+    return;
+  }
+  if (/^[1-9]$/.test(key)) {
+    if (layout.mode === "deck" && deck.columns[Number(key) - 1]) {
+      event.preventDefault();
+      focusColumnAt(Number(key) - 1);
+    }
+  }
+}
+
+/** Register the global keyboard shortcuts; returns a teardown function. */
+export function initShortcuts(): () => void {
+  if (typeof window === "undefined" || listenerAttached) return () => {};
+  window.addEventListener("keydown", handleKeydown);
+  listenerAttached = true;
+  return () => {
+    window.removeEventListener("keydown", handleKeydown);
+    listenerAttached = false;
+    clearPendingG();
+  };
+}

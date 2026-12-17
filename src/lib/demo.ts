@@ -42,12 +42,3 @@ export function getDemoPosts(): TimelinePost[] {
     },
   ];
 }
-
-export function getRailShortcuts() {
-  return [
-    { keys: ["⌘", "K"], label: t("shortcuts.search") },
-    { keys: ["C"], label: t("shortcuts.compose") },
-    { keys: ["G", "H"], label: t("shortcuts.home") },
-    { keys: ["?"], label: t("shortcuts.list") },
-  ];
-}

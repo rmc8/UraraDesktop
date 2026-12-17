@@ -7,6 +7,7 @@
   import { initAuthListener } from "$lib/auth.svelte";
   import { initLayout } from "$lib/layout.svelte";
   import { initSidebar } from "$lib/sidebar.svelte";
+  import { initShortcuts } from "$lib/shortcuts.svelte";
   import { initTheme } from "$lib/theme.svelte";
 
   setLucideProps({ size: 16, strokeWidth: 1.5 });
@@ -19,7 +20,9 @@
     initSidebar();
     initDeck();
     initTheme();
+    const teardownShortcuts = initShortcuts();
     void initAuthListener();
+    return teardownShortcuts;
   });
 </script>
 

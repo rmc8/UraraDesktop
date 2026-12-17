@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import DeckColumnHeader from "./DeckColumnHeader.svelte";
   import PostCard from "./PostCard.svelte";
   import TimelineLoadMore from "./TimelineLoadMore.svelte";
@@ -15,6 +16,7 @@
   import { savedLists } from "$lib/savedLists.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
   import {
+    applyPendingColumn,
     loadColumnTimeline,
     refreshColumnTimeline,
     timelineForColumn,
@@ -26,12 +28,12 @@
     preview = false,
   }: { column: DeckFeedColumn; index: number; preview?: boolean } = $props();
 
-  const state = $derived(preview ? null : timelineForColumn(column.id));
+  const columnState = $derived(preview ? null : timelineForColumn(column.id));
 
   $effect(() => {
     const status = auth.status;
-    if (preview || !state || status !== "ready") return;
-    if (state.status === "idle") {
+    if (preview || !columnState || status !== "ready") return;
+    if (columnState.status === "idle") {
       untrack(() => void loadColumnTimeline(column.id));
     }
   });
@@ -111,10 +113,30 @@
   }
 
   const posts = $derived(postsFor(column));
+  const pendingCount = $derived(
+    preview ? 0 : (columnState?.pending.length ?? 0),
+  );
   const width = $derived(columnWidth(column));
   const scrollKey = $derived(
     accountScrollKey(auth.account?.did, `column:${column.id}`),
   );
+  let scroller = $state<HTMLDivElement | null>(null);
+
+  $effect(() => {
+    const pending = columnState?.pending.length ?? 0;
+    const target = scroller;
+    if (preview || pending === 0 || !target || target.scrollTop > 8) return;
+    untrack(() => {
+      applyPendingColumn(column.id);
+      target.scrollTop = 0;
+    });
+  });
+
+  function revealPending() {
+    if (!columnState || preview) return;
+    applyPendingColumn(column.id);
+    scroller?.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function refresh() {
     if (preview) return;
@@ -138,19 +160,32 @@
     count={posts.length}
     {preview}
     refresh={refresh}
-    refreshing={!preview && state?.status === "loading"}
+    refreshing={!preview && columnState?.status === "loading"}
   />
 
   <div
+    bind:this={scroller}
     use:scrollMemory={scrollKey}
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
   >
-    {#if !preview && state && (state.status === "idle" || state.status === "loading")}
+    {#if !preview && pendingCount > 0}
+      <div class="pointer-events-none sticky top-2 z-10 flex h-0 justify-center">
+        <button
+          type="button"
+          onclick={revealPending}
+          class="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-xs font-medium text-ink transition-colors hover:bg-panel-2"
+        >
+          <ArrowUp class="size-3.5" aria-hidden="true" />
+          {t("timeline.newPosts", { count: pendingCount })}
+        </button>
+      </div>
+    {/if}
+    {#if !preview && columnState && (columnState.status === "idle" || columnState.status === "loading")}
       <TimelineState loading message={t("timeline.loading")} />
-    {:else if !preview && state && state.status === "error"}
+    {:else if !preview && columnState && columnState.status === "error"}
       <TimelineState
         message={t("timeline.error", {
-          detail: state.error?.detail ?? "",
+          detail: columnState.error?.detail ?? "",
         })}
         onRetry={() => void loadColumnTimeline(column.id)}
       />

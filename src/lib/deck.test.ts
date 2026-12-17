@@ -24,6 +24,7 @@ import {
   removeColumn,
   removeEphemeralColumns,
   setActiveColumn,
+  switchDeckAccount,
   updateColumnSettings,
 } from "$lib/deck.svelte";
 import { displayColumnTitle } from "$lib/deckPresentation";
@@ -316,6 +317,33 @@ describe("deck columns", () => {
     openThreadColumn(threadUri);
     removeEphemeralColumns();
     expect(deck.columns.some((column) => column.kind === "thread")).toBe(false);
+  });
+
+  it("keeps separate decks per account and migrates the legacy deck", () => {
+    expect(addColumn("feed", FEED_URI, "Custom")).toEqual(expect.any(String));
+
+    switchDeckAccount("did:plc:alice");
+    expect(deck.columns.some((column) => column.kind === "feed")).toBe(true);
+    expect(addColumn("likes")).toEqual(expect.any(String));
+
+    switchDeckAccount("did:plc:bob");
+    expect(deck.columns.map((column) => column.kind)).toEqual([
+      "following",
+      "discover",
+      "bookmarks",
+    ]);
+    expect(addColumn("replies")).toEqual(expect.any(String));
+
+    switchDeckAccount("did:plc:alice");
+    expect(deck.columns.map((column) => column.kind)).toEqual(
+      expect.arrayContaining(["feed", "likes"]),
+    );
+    expect(deck.columns.some((column) => column.kind === "replies")).toBe(
+      false,
+    );
+
+    switchDeckAccount(null);
+    expect(deck.columns.some((column) => column.kind === "feed")).toBe(false);
   });
 
   it("ignores moves beyond the ends", () => {

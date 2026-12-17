@@ -8,12 +8,12 @@
     CardTitle,
   } from "$lib/components/ui/card";
   import { Input } from "$lib/components/ui/input";
-  import { getRailShortcuts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import { openSearchView } from "$lib/navigation.svelte";
   import { runColumnSearch, runSearch, searchState } from "$lib/search.svelte";
+  import { openShortcutsDialog, visibleShortcuts } from "$lib/shortcuts.svelte";
 
-  const shortcuts = $derived(getRailShortcuts());
+  const shortcuts = $derived(visibleShortcuts());
 
   function submitSearch(event: SubmitEvent) {
     event.preventDefault();
@@ -48,7 +48,15 @@
   <Card class="shrink-0 gap-0 py-0 ring-line">
     <CardHeader class="flex flex-row items-center justify-between px-4 pb-0 pt-4">
       <CardTitle class="text-sm">{t("shortcuts.title")}</CardTitle>
-      <Command class="text-ink-faint" />
+      <button
+        type="button"
+        aria-label={t("shortcuts.list")}
+        title={t("shortcuts.list")}
+        onclick={openShortcutsDialog}
+        class="grid size-6 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink"
+      >
+        <Command />
+      </button>
     </CardHeader>
     <CardContent class="px-4 pb-4 pt-3">
       <ul class="flex flex-col gap-2">
@@ -56,7 +64,7 @@
           <li
             class="flex h-7 items-center justify-between text-sm text-ink-muted"
           >
-            <span>{shortcut.label}</span>
+            <span>{t(shortcut.labelKey)}</span>
             <span class="flex items-center gap-1">
               {#each shortcut.keys as key}
                 <kbd

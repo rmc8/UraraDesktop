@@ -38,6 +38,7 @@ export type TimelineFeed =
 export interface FeedState {
   status: TimelineStatus;
   posts: TimelinePost[];
+  pending: TimelinePost[];
   cursor: string | null;
   loadingMore: boolean;
   error: AppError | null;
@@ -55,6 +56,7 @@ function emptyFeedState(): FeedState {
   return {
     status: "idle",
     posts: [],
+    pending: [],
     cursor: null,
     loadingMore: false,
     error: null,
@@ -230,6 +232,7 @@ async function loadSlot(key: string): Promise<void> {
       return;
     }
     state.posts = page.posts.map(mapPost);
+    state.pending = [];
     state.cursor = page.cursor ?? null;
     state.status = "ready";
   } catch (error) {
@@ -281,8 +284,11 @@ async function loadMoreSlot(key: string): Promise<void> {
 
 const refreshing = new Set<string>();
 
-function prependUnseen(state: FeedState, wirePosts: WirePost[]): void {
-  const seen = new Set(state.posts.map((post) => post.id));
+function queueUnseen(state: FeedState, wirePosts: WirePost[]): void {
+  const seen = new Set([
+    ...state.posts.map((post) => post.id),
+    ...state.pending.map((post) => post.id),
+  ]);
   const fresh: TimelinePost[] = [];
   for (const post of wirePosts) {
     const mapped = mapPost(post);
@@ -291,8 +297,14 @@ function prependUnseen(state: FeedState, wirePosts: WirePost[]): void {
     fresh.push(mapped);
   }
   if (fresh.length > 0) {
-    state.posts = [...fresh, ...state.posts];
+    state.pending = [...fresh, ...state.pending];
   }
+}
+
+function applyPending(state: FeedState): void {
+  if (state.pending.length === 0) return;
+  state.posts = [...state.pending, ...state.posts];
+  state.pending = [];
 }
 
 // Fetch the newest page and prepend unseen posts without touching the
@@ -310,7 +322,7 @@ async function refreshSlot(key: string): Promise<void> {
       cursor: null,
     });
     if (auth.status !== "ready" || auth.selection !== selection) return;
-    prependUnseen(slot.state, page.posts);
+    queueUnseen(slot.state, page.posts);
   } catch {
     // Background refresh; keep the current timeline on transient errors.
   } finally {
@@ -343,6 +355,17 @@ export function loadMoreColumnTimeline(id: string): Promise<void> {
 export function refreshColumnTimeline(id: string): Promise<void> {
   ensureColumnSlot(id);
   return refreshSlot(columnKey(id));
+}
+
+/** Merge buffered new posts at the top of a single-layout timeline. */
+export function applyPendingTimeline(feed: FeedKind): void {
+  applyPending(slots[singleKey(feed)].state);
+}
+
+/** Merge buffered new posts at the top of a deck column timeline. */
+export function applyPendingColumn(id: string): void {
+  const slot = slots[columnKey(id)];
+  if (slot) applyPending(slot.state);
 }
 
 export function refreshAllTimelines(): void {
@@ -388,7 +411,7 @@ export async function startTimelineStream(): Promise<void> {
           for (const slot of Object.values(slots)) {
             if (!matchesStreamFeed(slot.feed, event.payload.feed)) continue;
             if (slot.state.status !== "ready") continue;
-            prependUnseen(slot.state, event.payload.posts);
+            queueUnseen(slot.state, event.payload.posts);
           }
         },
       );

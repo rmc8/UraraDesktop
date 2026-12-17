@@ -7,8 +7,10 @@ import { auth } from "$lib/auth.svelte";
 import { addColumn, initDeck } from "$lib/deck.svelte";
 import {
   clearTimeline,
+  applyPendingColumn,
   loadColumnTimeline,
   loadTimeline,
+  refreshColumnTimeline,
   timelineFor,
   timelineForColumn,
 } from "$lib/timeline.svelte";
@@ -161,6 +163,23 @@ describe("timeline loading", () => {
       feed: { kind: "likes", actor: "alice.test" },
       cursor: null,
     });
+  });
+
+  it("buffers refreshed posts until the pending chip is applied", async () => {
+    invokeMock
+      .mockResolvedValueOnce(wirePage("old"))
+      .mockResolvedValueOnce(wirePage("new"));
+
+    await loadColumnTimeline("bookmarks");
+    await refreshColumnTimeline("bookmarks");
+
+    const state = timelineForColumn("bookmarks");
+    expect(state.posts.map((post) => post.text)).toEqual(["old"]);
+    expect(state.pending.map((post) => post.text)).toEqual(["new"]);
+
+    applyPendingColumn("bookmarks");
+    expect(state.posts.map((post) => post.text)).toEqual(["new", "old"]);
+    expect(state.pending).toEqual([]);
   });
 
   it("ignores column ids that are not feed columns", async () => {

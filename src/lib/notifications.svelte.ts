@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import { mapWireAuthor, type WireAuthor } from "$lib/feedWire";
+import type { NotificationFilter } from "$lib/notificationGroups";
 import type { PostAuthor } from "$lib/post";
 
 interface WireNotification {
@@ -30,6 +31,9 @@ export interface NotificationItem {
 }
 
 export const notificationUnread = $state<{ count: number }>({ count: 0 });
+export const notificationFilter = $state<{ value: NotificationFilter }>({
+  value: "all",
+});
 let markingSeen = false;
 
 export type NotificationsStatus = "idle" | "loading" | "ready" | "error";
@@ -168,6 +172,7 @@ export async function markNotificationsSeen(): Promise<void> {
 export function clearNotifications(): void {
   markingSeen = false;
   notificationUnread.count = 0;
+  notificationFilter.value = "all";
   notificationsState.status = "idle";
   notificationsState.items = [];
   notificationsState.cursor = null;

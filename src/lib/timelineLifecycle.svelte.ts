@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 import { auth, isAuthInProgress, refreshSession } from "$lib/auth.svelte";
 import { clearChat, refreshChatUnread } from "$lib/chat.svelte";
 import { clearCompose } from "$lib/compose.svelte";
-import { deck, removeEphemeralColumns } from "$lib/deck.svelte";
+import { deck, removeEphemeralColumns, switchDeckAccount } from "$lib/deck.svelte";
 import { clearFollowList } from "$lib/followList.svelte";
 import {
   clearNotifications,
@@ -12,6 +12,7 @@ import { clearPostActions } from "$lib/postActions.svelte";
 import { clearProfile } from "$lib/profile.svelte";
 import { clearStandardSiteActions } from "$lib/standardSiteActions.svelte";
 import { clearSavedFeeds } from "$lib/savedFeeds.svelte";
+import { clearSavedLists } from "$lib/savedLists.svelte";
 import { clearSearch } from "$lib/search.svelte";
 import { clearThread } from "$lib/thread.svelte";
 import {
@@ -54,7 +55,9 @@ export function initTimelineLifecycle(preview: boolean): void {
       if (loadedSelection !== selection) {
         loadedSelection = selection;
         untrack(() => {
+          switchDeckAccount(auth.account?.did ?? null);
           clearSavedFeeds();
+          clearSavedLists();
           clearNotifications();
           clearChat();
           removeEphemeralColumns();
@@ -74,7 +77,9 @@ export function initTimelineLifecycle(preview: boolean): void {
     } else if (!isAuthInProgress(status)) {
       loadedSelection = null;
       untrack(() => {
+        switchDeckAccount(null);
         clearSavedFeeds();
+        clearSavedLists();
         clearNotifications();
         clearChat();
         removeEphemeralColumns();

@@ -165,6 +165,7 @@ export function updateColumnSettings(
 }
 
 const STORAGE_KEY = "urara-desktop.deck";
+let activeAccountDid: string | null = null;
 
 function defaultColumns(): DeckColumn[] {
   return [
@@ -247,18 +248,36 @@ function persist() {
     const persisted = deck.columns.filter(
       (column) => column.kind !== "profile" && column.kind !== "thread",
     );
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+    localStorage.setItem(storageKeyFor(activeAccountDid), JSON.stringify(persisted));
   } catch {
     // storage may be unavailable in private contexts
   }
 }
 
-export function initDeck() {
+function storageKeyFor(did: string | null): string {
+  return did ? `${STORAGE_KEY}.${did}` : STORAGE_KEY;
+}
+
+function loadDeckFor(did: string | null): void {
   deckUi.focusColumnId = null;
   deckUi.activeColumnId = null;
+  for (const column of deck.columns) {
+    if (column.kind === "profile") removeProfileColumnState(column.id);
+    if (column.kind === "thread") removeThreadColumnState(column.id);
+    if (column.kind === "search") removeSearchColumnState(column.id);
+  }
+  const key = storageKeyFor(did);
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
+    let saved = localStorage.getItem(key);
+    if (saved === null && did !== null) {
+      // One-time migration of the old account-agnostic deck layout.
+      saved = localStorage.getItem(STORAGE_KEY);
+      if (saved !== null) {
+        localStorage.setItem(key, saved);
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    }
+    if (saved !== null) {
       const parsed = sanitizeColumns(JSON.parse(saved));
       if (parsed) {
         deck.columns = parsed;
@@ -271,6 +290,19 @@ export function initDeck() {
   }
   deck.columns = defaultColumns();
   ensureSearchStates(deck.columns);
+}
+
+export function initDeck() {
+  activeAccountDid = null;
+  loadDeckFor(null);
+}
+
+/** Load the deck columns saved for the active account (or the guest deck). */
+export function switchDeckAccount(did: string | null): void {
+  const next = did?.trim() || null;
+  if (next === activeAccountDid) return;
+  activeAccountDid = next;
+  loadDeckFor(next);
 }
 
 function ensureSearchStates(columns: readonly DeckColumn[]): void {
@@ -288,6 +320,26 @@ function nextId(kind: DeckColumnKind): string {
 
 export function hasColumnKind(kind: DeckBuiltInKind): boolean {
   return deck.columns.some((column) => column.kind === kind);
+}
+
+/** Focus an existing target feed column, or add it and focus it. */
+export function ensureTargetColumn(
+  kind: DeckTargetFeedKind,
+  target: string,
+  title?: string,
+): string | null {
+  const value = target.trim();
+  if (!value) return null;
+  const existing = deck.columns.find(
+    (column) => column.kind === kind && column.target === value,
+  );
+  if (existing) {
+    focusColumn(existing.id);
+    return existing.id;
+  }
+  const id = addColumn(kind, value, title);
+  if (id) focusColumn(id);
+  return id;
 }
 
 /** Focus an existing built-in column, or add it at the end of the deck. */

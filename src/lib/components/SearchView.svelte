@@ -135,6 +135,7 @@
             />
             <Input
               type="search"
+              data-search-input=""
               bind:value={searchState.query}
               placeholder={t("search.placeholder")}
               aria-label={t("search.placeholder")}

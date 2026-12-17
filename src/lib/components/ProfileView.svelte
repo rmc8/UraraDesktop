@@ -3,21 +3,40 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import Heart from "@lucide/svelte/icons/heart";
+  import Image from "@lucide/svelte/icons/image";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Mail from "@lucide/svelte/icons/mail";
+  import MessageCircle from "@lucide/svelte/icons/message-circle";
+  import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Repeat from "@lucide/svelte/icons/repeat";
   import Tag from "@lucide/svelte/icons/tag";
+  import User from "@lucide/svelte/icons/user";
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
+  import UserRound from "@lucide/svelte/icons/user-round";
   import PostCard from "./PostCard.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import TimelineState from "./TimelineState.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { Button } from "$lib/components/ui/button";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
   import { openConvoWithMember } from "$lib/chat.svelte";
+  import {
+    ensureTargetColumn,
+    openProfileColumn,
+    type DeckTargetFeedKind,
+  } from "$lib/deck.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
-  import { goBack, openMessagesView } from "$lib/navigation.svelte";
+  import { layout, setLayout } from "$lib/layout.svelte";
+  import {
+    focusDeckColumn,
+    goBack,
+    openMessagesView,
+    selectView,
+  } from "$lib/navigation.svelte";
   import { openFollowList } from "$lib/followList.svelte";
   import { hostOf } from "$lib/post";
   import {
@@ -47,6 +66,31 @@
         detail: chatState.error?.detail ?? "",
       });
     }
+  }
+
+  function showColumn(id: string) {
+    if (layout.mode !== "deck") setLayout("deck");
+    selectView({ kind: "home" });
+    focusDeckColumn(id);
+  }
+
+  function openActorColumn(kind: DeckTargetFeedKind, labelKey: string) {
+    const profile = profileState.profile;
+    if (!profile) return;
+    const target = profile.handle || profile.did;
+    const id = ensureTargetColumn(
+      kind,
+      target,
+      `${t(labelKey)} (${target})`,
+    );
+    if (id) showColumn(id);
+  }
+
+  function openActorProfileColumn() {
+    const profile = profileState.profile;
+    if (!profile) return;
+    const id = openProfileColumn(profile.did);
+    if (id) showColumn(id);
   }
 
   const displayName = $derived(
@@ -238,9 +282,9 @@
                     {/if}
                   </div>
 
-                  {#if auth.account?.did !== profile.did}
-                    <div class="flex shrink-0 flex-col items-end gap-1.5">
-                      <div class="flex flex-wrap items-center justify-end gap-2">
+                  <div class="flex shrink-0 flex-col items-end gap-1.5">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                      {#if auth.account?.did !== profile.did}
                         <Button
                           variant={isFollowing ? "outline" : "default"}
                           size="sm"
@@ -288,7 +332,68 @@
                           {/if}
                           {t("profile.message")}
                         </Button>
-                      </div>
+                      {/if}
+                      <DropdownMenu.Root>
+                        <DropdownMenu.Trigger>
+                          {#snippet child({ props })}
+                            <Button
+                              {...props}
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={t("profile.columnsMenu")}
+                              title={t("profile.columnsMenu")}
+                              class="size-9 rounded-lg border-line text-ink-muted hover:border-line-strong hover:bg-panel-2 hover:text-ink"
+                            >
+                              <MoreHorizontal />
+                            </Button>
+                          {/snippet}
+                        </DropdownMenu.Trigger>
+                        <DropdownMenu.Content align="end" class="w-52">
+                          <DropdownMenu.Label>
+                            {t("profile.columnsMenu")}
+                          </DropdownMenu.Label>
+                          <DropdownMenu.Item onSelect={openActorProfileColumn}>
+                            <UserRound data-icon="inline-start" />
+                            {t("deck.addProfileColumn")}
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            onSelect={() => openActorColumn("author", "deck.posts")}
+                          >
+                            <User data-icon="inline-start" />
+                            {t("deck.addPostsColumn")}
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            onSelect={() =>
+                              openActorColumn("author-media", "deck.myMedia")}
+                          >
+                            <Image data-icon="inline-start" />
+                            {t("deck.addMediaColumn")}
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            onSelect={() =>
+                              openActorColumn("author-replies", "deck.replies")}
+                          >
+                            <MessageCircle data-icon="inline-start" />
+                            {t("deck.addRepliesColumn")}
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            onSelect={() =>
+                              openActorColumn("author-reposts", "deck.reposts")}
+                          >
+                            <Repeat data-icon="inline-start" />
+                            {t("deck.addRepostsColumn")}
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            onSelect={() =>
+                              openActorColumn("author-likes", "deck.likes")}
+                          >
+                            <Heart data-icon="inline-start" />
+                            {t("deck.addLikesColumn")}
+                          </DropdownMenu.Item>
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Root>
+                    </div>
+                    {#if auth.account?.did !== profile.did}
                       {#if profileState.followError}
                         <p
                           class="max-w-[280px] text-right text-xs leading-relaxed text-danger"
@@ -305,8 +410,8 @@
                           {messageError}
                         </p>
                       {/if}
-                    </div>
-                  {/if}
+                    {/if}
+                  </div>
                 </div>
 
                 {#if profile.description}

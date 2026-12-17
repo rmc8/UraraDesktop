@@ -150,6 +150,7 @@
           />
           <Input
             type="search"
+            data-search-input=""
             value={searchSlot.query}
             oninput={(event) => (searchSlot.query = event.currentTarget.value)}
             placeholder={t("search.placeholder")}
