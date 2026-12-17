@@ -171,6 +171,8 @@ export const de = {
   "deck.likes": "Likes",
   "deck.myPosts": "Meine Beiträge",
   "deck.myMedia": "Medien",
+  "deck.replies": "Antworten",
+  "deck.reposts": "Reposts",
   "deck.posts": "Beiträge",
   "deck.actorPlaceholder": "Handle oder DID",
   "deck.loadingLists": "Listen werden geladen…",

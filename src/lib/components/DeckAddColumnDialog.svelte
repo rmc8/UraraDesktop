@@ -10,6 +10,9 @@
   import ListIcon from "@lucide/svelte/icons/list";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Mail from "@lucide/svelte/icons/mail";
+  import MessageCircle from "@lucide/svelte/icons/message-circle";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Repeat from "@lucide/svelte/icons/repeat";
   import SearchIcon from "@lucide/svelte/icons/search";
   import User from "@lucide/svelte/icons/user";
   import UserRound from "@lucide/svelte/icons/user-round";
@@ -174,6 +177,24 @@
           run: () => addBuiltIn("media"),
         });
       }
+      const repliesLabel = t("deck.replies");
+      if (!hasColumnKind("replies") && matchesQuery(repliesLabel)) {
+        entries.push({
+          key: "replies",
+          label: repliesLabel,
+          icon: MessageCircle,
+          run: () => addBuiltIn("replies"),
+        });
+      }
+      const repostsLabel = t("deck.reposts");
+      if (!hasColumnKind("reposts") && matchesQuery(repostsLabel)) {
+        entries.push({
+          key: "reposts",
+          label: repostsLabel,
+          icon: Repeat,
+          run: () => addBuiltIn("reposts"),
+        });
+      }
       const profileLabel = t("profile.title");
       if (matchesQuery(profileLabel)) {
         entries.push({
@@ -212,13 +233,31 @@
   );
 </script>
 
+{#snippet catalogRow(label: string, icon: Component, run: () => void)}
+  {@const Icon = icon}
+  <button
+    type="button"
+    onclick={run}
+    class="flex h-11 w-full min-w-0 items-center gap-2.5 rounded-lg border border-line bg-panel px-2.5 text-left transition-colors hover:bg-panel-2"
+  >
+    <span
+      class="grid size-8 shrink-0 place-items-center rounded-full bg-panel-2 text-ink-muted"
+      aria-hidden="true"
+    >
+      <Icon />
+    </span>
+    <span class="min-w-0 flex-1 truncate text-sm text-ink">{label}</span>
+    <Plus class="shrink-0 text-ink-faint" aria-hidden="true" />
+  </button>
+{/snippet}
+
 <Dialog.Root bind:open>
   <Dialog.Content class="sm:max-w-sm">
     <Dialog.Header>
       <Dialog.Title>{t("deck.pickTitle")}</Dialog.Title>
       <Dialog.Description>{t("deck.pickDescription")}</Dialog.Description>
     </Dialog.Header>
-    <div class="flex min-w-0 flex-col gap-4">
+    <div class="flex min-w-0 flex-col gap-3">
       <div class="relative min-w-0">
         <SearchIcon
           class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
@@ -252,168 +291,149 @@
         {/each}
       </div>
 
-      {#if showDecks && visibleBasic.length > 0}
-        <div class="flex min-w-0 flex-col gap-1">
-          {#each visibleBasic as entry (entry.key)}
-            {@const Icon = entry.icon}
-            <Button
-              variant="ghost"
-              onclick={entry.run}
-              class="h-9 w-full min-w-0 justify-start gap-2.5 overflow-hidden rounded-lg px-2.5 text-sm font-normal text-ink hover:bg-panel-2"
-            >
-              <Icon data-icon="inline-start" />
-              <span class="min-w-0 flex-1 truncate text-left">
-                {entry.label}
-              </span>
-            </Button>
-          {/each}
-        </div>
-      {/if}
-
-      {#if showPeople}
-        <div class="flex min-w-0 flex-col gap-1.5">
-          <span class="px-2.5 text-xs text-ink-faint">
-            {t("deck.categoryPeople")}
-          </span>
-          <div class="flex min-w-0 flex-col gap-1.5 px-2.5">
-            <input
-              type="text"
-              bind:value={actorInput}
-              placeholder={t("deck.actorPlaceholder")}
-              aria-label={t("deck.actorPlaceholder")}
-              onkeydown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  addActorProfile();
-                }
-              }}
-              class="h-9 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-            />
-            <div class="flex min-w-0 gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!actor}
-                onclick={addActorProfile}
-                class="h-8 min-w-0 flex-1 rounded-lg px-2 text-xs"
-              >
-                <UserRound data-icon="inline-start" />
-                {t("profile.title")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!actor}
-                onclick={addActorPosts}
-                class="h-8 min-w-0 flex-1 rounded-lg px-2 text-xs"
-              >
-                <User data-icon="inline-start" />
-                {t("deck.posts")}
-              </Button>
-            </div>
-          </div>
-        </div>
-      {/if}
-
-      {#if showFeeds && (!searching || visibleFeeds.length > 0)}
-        <div class="flex min-w-0 flex-col gap-1">
-          <span class="px-2.5 text-xs text-ink-faint">
-            {t("deck.customFeeds")}
-          </span>
-          {#if savedFeeds.loading && !savedFeeds.loaded}
-            <span class="flex items-center gap-2 px-2.5 py-2 text-sm text-ink-faint">
-              <LoaderCircle class="animate-spin" />
-              {t("deck.loadingFeeds")}
-            </span>
-          {:else if savedFeeds.error}
-            <div class="flex min-w-0 items-center justify-between gap-2 px-2.5 py-1">
-              <span class="min-w-0 text-xs leading-relaxed text-ink-faint">
-                {t("deck.feedsError")}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                class="h-7 shrink-0 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
-                onclick={() => void loadSavedFeeds(true)}
-              >
-                {t("timeline.retry")}
-              </Button>
-            </div>
-          {:else if visibleFeeds.length === 0}
-            <p class="px-2.5 py-2 text-sm text-ink-faint">
-              {t("deck.noSavedFeeds")}
-            </p>
-          {:else}
-            <div class="flex max-h-60 min-w-0 flex-col gap-1 overflow-y-auto">
-              {#each visibleFeeds as feed (feed.uri)}
-                <Button
-                  variant="ghost"
-                  onclick={() => addFeed(feed)}
-                  class="h-9 w-full min-w-0 justify-start gap-2.5 overflow-hidden rounded-lg px-2.5 text-sm font-normal text-ink hover:bg-panel-2"
-                >
-                  <Layers data-icon="inline-start" />
-                  <span class="min-w-0 flex-1 truncate text-left">
-                    {feedLabel(feed)}
-                  </span>
-                </Button>
+      <div class="flex max-h-[60vh] min-w-0 flex-col gap-4 overflow-y-auto pr-1">
+        {#if showDecks && (!searching || visibleBasic.length > 0)}
+          <section class="flex min-w-0 flex-col gap-1.5">
+            <h3 class="px-1 text-xs text-ink-faint">
+              {t("deck.categoryDecks")}
+            </h3>
+            <div class="flex min-w-0 flex-col gap-1">
+              {#each visibleBasic as entry (entry.key)}
+                {@render catalogRow(entry.label, entry.icon, entry.run)}
               {/each}
             </div>
-          {/if}
-        </div>
-      {/if}
+          </section>
+        {/if}
 
-      {#if showLists && (!searching || visibleLists.length > 0)}
-        <div class="flex min-w-0 flex-col gap-1">
-          <span class="px-2.5 text-xs text-ink-faint">
-            {t("nav.lists")}
-          </span>
-          {#if savedLists.loading && !savedLists.loaded}
-            <span class="flex items-center gap-2 px-2.5 py-2 text-sm text-ink-faint">
-              <LoaderCircle class="animate-spin" />
-              {t("deck.loadingLists")}
-            </span>
-          {:else if savedLists.error}
-            <div class="flex min-w-0 items-center justify-between gap-2 px-2.5 py-1">
-              <span class="min-w-0 text-xs leading-relaxed text-ink-faint">
-                {t("deck.listsError")}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                class="h-7 shrink-0 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
-                onclick={() => void loadSavedLists(true)}
-              >
-                {t("timeline.retry")}
-              </Button>
+        {#if showPeople}
+          <section class="flex min-w-0 flex-col gap-1.5">
+            <h3 class="px-1 text-xs text-ink-faint">
+              {t("deck.categoryPeople")}
+            </h3>
+            <div class="flex min-w-0 flex-col gap-1.5 px-1">
+              <input
+                type="text"
+                bind:value={actorInput}
+                placeholder={t("deck.actorPlaceholder")}
+                aria-label={t("deck.actorPlaceholder")}
+                onkeydown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addActorProfile();
+                  }
+                }}
+                class="h-10 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+              />
+              <div class="flex min-w-0 gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!actor}
+                  onclick={addActorProfile}
+                  class="h-8 min-w-0 flex-1 rounded-lg px-2 text-xs"
+                >
+                  <UserRound data-icon="inline-start" />
+                  {t("profile.title")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!actor}
+                  onclick={addActorPosts}
+                  class="h-8 min-w-0 flex-1 rounded-lg px-2 text-xs"
+                >
+                  <User data-icon="inline-start" />
+                  {t("deck.posts")}
+                </Button>
+              </div>
             </div>
-          {:else if visibleLists.length === 0}
-            <p class="px-2.5 py-2 text-sm text-ink-faint">
-              {t("deck.noLists")}
-            </p>
-          {:else}
-            <div class="flex max-h-60 min-w-0 flex-col gap-1 overflow-y-auto">
-              {#each visibleLists as list (list.uri)}
+          </section>
+        {/if}
+
+        {#if showFeeds && (!searching || visibleFeeds.length > 0)}
+          <section class="flex min-w-0 flex-col gap-1.5">
+            <h3 class="px-1 text-xs text-ink-faint">
+              {t("deck.customFeeds")}
+            </h3>
+            {#if savedFeeds.loading && !savedFeeds.loaded}
+              <span
+                class="flex items-center gap-2 px-1 py-2 text-sm text-ink-faint"
+              >
+                <LoaderCircle class="animate-spin" />
+                {t("deck.loadingFeeds")}
+              </span>
+            {:else if savedFeeds.error}
+              <div class="flex min-w-0 items-center justify-between gap-2 px-1 py-1">
+                <span class="min-w-0 text-xs leading-relaxed text-ink-faint">
+                  {t("deck.feedsError")}
+                </span>
                 <Button
                   variant="ghost"
-                  onclick={() => addList(list)}
-                  class="h-9 w-full min-w-0 justify-start gap-2.5 overflow-hidden rounded-lg px-2.5 text-sm font-normal text-ink hover:bg-panel-2"
+                  size="sm"
+                  class="h-7 shrink-0 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
+                  onclick={() => void loadSavedFeeds(true)}
                 >
-                  <ListIcon data-icon="inline-start" />
-                  <span class="min-w-0 flex-1 truncate text-left">
-                    {list.name}
-                  </span>
+                  {t("timeline.retry")}
                 </Button>
-              {/each}
-            </div>
-          {/if}
-        </div>
-      {/if}
+              </div>
+            {:else if visibleFeeds.length === 0}
+              <p class="px-1 py-2 text-sm text-ink-faint">
+                {t("deck.noSavedFeeds")}
+              </p>
+            {:else}
+              <div class="flex min-w-0 flex-col gap-1">
+                {#each visibleFeeds as feed (feed.uri)}
+                  {@render catalogRow(feedLabel(feed), Layers, () => addFeed(feed))}
+                {/each}
+              </div>
+            {/if}
+          </section>
+        {/if}
 
-      {#if hasNoMatches}
-        <p class="px-2.5 py-2 text-sm text-ink-faint">
-          {t("deck.noMatches")}
-        </p>
-      {/if}
+        {#if showLists && (!searching || visibleLists.length > 0)}
+          <section class="flex min-w-0 flex-col gap-1.5">
+            <h3 class="px-1 text-xs text-ink-faint">{t("nav.lists")}</h3>
+            {#if savedLists.loading && !savedLists.loaded}
+              <span
+                class="flex items-center gap-2 px-1 py-2 text-sm text-ink-faint"
+              >
+                <LoaderCircle class="animate-spin" />
+                {t("deck.loadingLists")}
+              </span>
+            {:else if savedLists.error}
+              <div class="flex min-w-0 items-center justify-between gap-2 px-1 py-1">
+                <span class="min-w-0 text-xs leading-relaxed text-ink-faint">
+                  {t("deck.listsError")}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  class="h-7 shrink-0 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
+                  onclick={() => void loadSavedLists(true)}
+                >
+                  {t("timeline.retry")}
+                </Button>
+              </div>
+            {:else if visibleLists.length === 0}
+              <p class="px-1 py-2 text-sm text-ink-faint">
+                {t("deck.noLists")}
+              </p>
+            {:else}
+              <div class="flex min-w-0 flex-col gap-1">
+                {#each visibleLists as list (list.uri)}
+                  {@render catalogRow(list.name, ListIcon, () => addList(list))}
+                {/each}
+              </div>
+            {/if}
+          </section>
+        {/if}
+
+        {#if hasNoMatches}
+          <p class="px-1 py-2 text-sm text-ink-faint">
+            {t("deck.noMatches")}
+          </p>
+        {/if}
+      </div>
     </div>
   </Dialog.Content>
 </Dialog.Root>

@@ -171,6 +171,8 @@ export const pt = {
   "deck.likes": "Curtidas",
   "deck.myPosts": "Minhas publicações",
   "deck.myMedia": "Mídia",
+  "deck.replies": "Respostas",
+  "deck.reposts": "Reposts",
   "deck.posts": "Publicações",
   "deck.actorPlaceholder": "Handle ou DID",
   "deck.loadingLists": "Carregando listas…",

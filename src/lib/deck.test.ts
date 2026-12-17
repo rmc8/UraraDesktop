@@ -127,6 +127,14 @@ describe("deck columns", () => {
     expect(media).toEqual(expect.any(String));
     expect(addColumn("media")).toBeNull();
 
+    const replies = addColumn("replies");
+    expect(replies).toEqual(expect.any(String));
+    expect(addColumn("replies")).toBeNull();
+
+    const reposts = addColumn("reposts");
+    expect(reposts).toEqual(expect.any(String));
+    expect(addColumn("reposts")).toBeNull();
+
     const author = addColumn("author", "did:plc:alice", "My posts");
     expect(author).toEqual(expect.any(String));
     expect(addColumn("author", "did:plc:alice")).toBeNull();
@@ -143,6 +151,8 @@ describe("deck columns", () => {
       expect.arrayContaining([
         { id: likes, kind: "likes" },
         { id: media, kind: "media" },
+        { id: replies, kind: "replies" },
+        { id: reposts, kind: "reposts" },
         { id: author, kind: "author", target: "did:plc:alice", title: "My posts" },
         { id: list, kind: "list", target: listUri, title: "Friends" },
       ]),

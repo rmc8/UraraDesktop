@@ -8,7 +8,9 @@
   import Layers from "@lucide/svelte/icons/layers";
   import ListIcon from "@lucide/svelte/icons/list";
   import Mail from "@lucide/svelte/icons/mail";
+  import MessageCircle from "@lucide/svelte/icons/message-circle";
   import MessageSquare from "@lucide/svelte/icons/message-square";
+  import Repeat from "@lucide/svelte/icons/repeat";
   import Search from "@lucide/svelte/icons/search";
   import User from "@lucide/svelte/icons/user";
   import type { DeckColumnKind } from "$lib/deck.svelte";
@@ -26,6 +28,10 @@
   <Heart />
 {:else if kind === "media"}
   <Image />
+{:else if kind === "replies"}
+  <MessageCircle />
+{:else if kind === "reposts"}
+  <Repeat />
 {:else if kind === "feed"}
   <Layers />
 {:else if kind === "author"}

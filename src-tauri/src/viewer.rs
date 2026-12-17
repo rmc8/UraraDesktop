@@ -9,7 +9,7 @@ use atrium_api::app::bsky::actor::{get_preferences, get_profile, search_actors};
 use atrium_api::app::bsky::bookmark::{create_bookmark, delete_bookmark, get_bookmarks};
 use atrium_api::app::bsky::feed::{
     get_actor_likes, get_author_feed, get_feed, get_feed_generators, get_list_feed,
-    get_post_thread, get_posts, get_timeline, search_posts,
+    get_post_thread, get_posts, get_timeline, search_posts, search_posts_v2,
 };
 use atrium_api::app::bsky::graph::{get_followers, get_follows, get_lists};
 use atrium_api::app::bsky::notification::{
@@ -22,7 +22,7 @@ use atrium_api::chat::bsky::convo::{
     send_message, update_read,
 };
 use atrium_api::com::atproto::identity::resolve_handle;
-use atrium_api::com::atproto::repo::{create_record, delete_record};
+use atrium_api::com::atproto::repo::{create_record, delete_record, list_records};
 use atrium_api::com::atproto::server::get_session;
 use atrium_api::types::string::{Did, Handle};
 use atrium_identity::did::CommonDidResolver;
@@ -360,6 +360,32 @@ impl ViewerAgent {
         params: search_actors::Parameters,
     ) -> Result<search_actors::OutputData, String> {
         viewer_call!(self, params, actor, search_actors)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn list_records(
+        &self,
+        params: list_records::Parameters,
+    ) -> Result<list_records::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.repo.list_records(params).await,
+            Self::Password { agent, .. } => agent.api.com.atproto.repo.list_records(params).await,
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn search_posts_v2(
+        &self,
+        params: search_posts_v2::Parameters,
+    ) -> Result<search_posts_v2::OutputData, String> {
+        viewer_call!(self, params, feed, search_posts_v2)
     }
 
     /// # Errors

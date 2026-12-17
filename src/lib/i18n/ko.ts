@@ -171,6 +171,8 @@ export const ko = {
   "deck.likes": "좋아요",
   "deck.myPosts": "내 게시물",
   "deck.myMedia": "미디어",
+  "deck.replies": "답글",
+  "deck.reposts": "리포스트",
   "deck.posts": "게시물",
   "deck.actorPlaceholder": "핸들 또는 DID",
   "deck.loadingLists": "리스트를 불러오는 중…",

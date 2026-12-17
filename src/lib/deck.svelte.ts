@@ -16,7 +16,9 @@ export type DeckFeedBuiltInKind =
   | "discover"
   | "bookmarks"
   | "likes"
-  | "media";
+  | "media"
+  | "replies"
+  | "reposts";
 export type DeckUtilityKind = "notifications" | "messages" | "search";
 export type DeckBuiltInKind = DeckFeedBuiltInKind | DeckUtilityKind;
 export type DeckTargetFeedKind = "feed" | "author" | "list";
@@ -67,6 +69,8 @@ export function isDeckFeedColumn(column: DeckColumn): column is DeckFeedColumn {
     column.kind === "bookmarks" ||
     column.kind === "likes" ||
     column.kind === "media" ||
+    column.kind === "replies" ||
+    column.kind === "reposts" ||
     column.kind === "feed" ||
     column.kind === "author" ||
     column.kind === "list"
@@ -158,6 +162,8 @@ function isPersistedKind(
     value === "bookmarks" ||
     value === "likes" ||
     value === "media" ||
+    value === "replies" ||
+    value === "reposts" ||
     value === "feed" ||
     value === "author" ||
     value === "list" ||

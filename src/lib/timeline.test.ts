@@ -105,6 +105,20 @@ describe("timeline loading", () => {
       cursor: null,
     });
 
+    const repliesId = addColumn("replies")!;
+    await loadColumnTimeline(repliesId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "replies" },
+      cursor: null,
+    });
+
+    const repostsId = addColumn("reposts")!;
+    await loadColumnTimeline(repostsId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "reposts" },
+      cursor: null,
+    });
+
     const authorId = addColumn("author", "did:plc:alice", "My posts")!;
     await loadColumnTimeline(authorId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {

@@ -171,6 +171,8 @@ export const ja = {
   "deck.likes": "いいね",
   "deck.myPosts": "自分の投稿",
   "deck.myMedia": "メディア",
+  "deck.replies": "返信",
+  "deck.reposts": "リポスト",
   "deck.posts": "投稿",
   "deck.actorPlaceholder": "ハンドルまたは DID",
   "deck.loadingLists": "リストを読み込んでいます…",

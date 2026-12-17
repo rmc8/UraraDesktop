@@ -29,6 +29,8 @@ export type TimelineFeed =
   | { kind: "bookmarks" }
   | { kind: "likes" }
   | { kind: "media" }
+  | { kind: "replies" }
+  | { kind: "reposts" }
   | { kind: "feed"; uri: string }
   | { kind: "author"; actor: string }
   | { kind: "list"; uri: string };
@@ -137,6 +139,10 @@ export function columnTimelineFeed(column: DeckFeedColumn): TimelineFeed {
       return { kind: "likes" };
     case "media":
       return { kind: "media" };
+    case "replies":
+      return { kind: "replies" };
+    case "reposts":
+      return { kind: "reposts" };
     case "author":
       return { kind: "author", actor: column.target ?? "" };
     case "list":

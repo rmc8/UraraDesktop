@@ -48,6 +48,10 @@
         return t("deck.likes");
       case "media":
         return t("deck.myMedia");
+      case "replies":
+        return t("deck.replies");
+      case "reposts":
+        return t("deck.reposts");
       case "feed": {
         const savedTitle =
           displayColumnTitle(column.title) ||

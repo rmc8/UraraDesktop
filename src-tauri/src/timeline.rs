@@ -20,12 +20,13 @@ use atrium_api::app::bsky::feed::defs::{
 use atrium_api::app::bsky::feed::post;
 use atrium_api::app::bsky::feed::{
     get_actor_likes, get_feed, get_feed_generators, get_list_feed, get_posts, get_timeline,
+    search_posts_v2,
 };
 use atrium_api::app::bsky::graph::get_lists;
 use atrium_api::app::bsky::richtext::facet;
 use atrium_api::app::bsky::richtext::facet::MainFeaturesItem;
-use atrium_api::com::atproto::repo::strong_ref;
-use atrium_api::types::string::AtIdentifier;
+use atrium_api::com::atproto::repo::{list_records, strong_ref};
+use atrium_api::types::string::{AtIdentifier, Nsid};
 use atrium_api::types::{Object, TryFromUnknown, Union};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -47,6 +48,8 @@ pub enum TimelineFeed {
     Bookmarks,
     Likes,
     Media,
+    Replies,
+    Reposts,
     Feed { uri: String },
     Author { actor: String },
     List { uri: String },
@@ -326,6 +329,8 @@ pub async fn fetch_timeline(
                 .map_err(AppError::Timeline)?;
             Ok(page_from_feed(output.feed, output.cursor))
         }
+        TimelineFeed::Replies => fetch_replies_page(agent, cursor).await,
+        TimelineFeed::Reposts => fetch_reposts_page(agent, cursor).await,
         TimelineFeed::List { uri } => {
             validate_feed_uri(&uri)?;
             let params = get_list_feed::ParametersData {
@@ -452,6 +457,105 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
             SavedFeedSummary { uri, title }
         })
         .collect())
+}
+
+/// One page of the signed-in account's replies via `searchPostsV2`.
+async fn fetch_replies_page(
+    agent: &ViewerAgent,
+    cursor: Option<String>,
+) -> Result<TimelinePage, AppError> {
+    let did = agent
+        .did()
+        .await
+        .ok_or_else(|| AppError::Timeline("no active session".into()))?;
+    let params = search_posts_v2::ParametersData {
+        all_time: Some(true),
+        authors: Some(vec![AtIdentifier::from(did)]),
+        cursor,
+        domains: None,
+        embedded_at_uris: None,
+        exclude_authors: None,
+        exclude_domains: None,
+        exclude_embedded_at_uris: None,
+        exclude_hashtags: None,
+        exclude_languages: None,
+        exclude_mentions: None,
+        exclude_replies: None,
+        exclude_urls: None,
+        following: None,
+        has_media: None,
+        has_video: None,
+        hashtags: None,
+        languages: None,
+        limit: None,
+        mentions: None,
+        query: None,
+        query_language: None,
+        replies_only: Some(true),
+        reply_parent_uri: None,
+        since: None,
+        sort: Some("recent".into()),
+        thread_root_uri: None,
+        until: None,
+        urls: None,
+    };
+    let output = agent
+        .search_posts_v2(params.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(TimelinePage {
+        posts: output.posts.into_iter().filter_map(map_post_view).collect(),
+        cursor: output.cursor,
+    })
+}
+
+/// One page of the signed-in account's reposts: list the repost records and
+/// hydrate their subject posts.
+async fn fetch_reposts_page(
+    agent: &ViewerAgent,
+    cursor: Option<String>,
+) -> Result<TimelinePage, AppError> {
+    let did = agent
+        .did()
+        .await
+        .ok_or_else(|| AppError::Timeline("no active session".into()))?;
+    let collection = Nsid::new("app.bsky.feed.repost".into())
+        .map_err(|error| AppError::Timeline(error.to_string()))?;
+    let params = list_records::ParametersData {
+        collection,
+        cursor,
+        limit: None,
+        repo: AtIdentifier::from(did),
+        reverse: None,
+    };
+    let output = agent
+        .list_records(params.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    let uris: Vec<String> = output
+        .records
+        .into_iter()
+        .filter_map(|record| {
+            let Object { data: record, .. } = record;
+            let value = serde_json::to_value(record.value).ok()?;
+            value
+                .get("subject")
+                .and_then(|subject| subject.get("uri"))
+                .and_then(|uri| uri.as_str())
+                .map(str::to_string)
+        })
+        .collect();
+    let mut posts = Vec::new();
+    for chunk in uris.chunks(25) {
+        match fetch_posts(agent, chunk.to_vec()).await {
+            Ok(mut page) => posts.append(&mut page),
+            Err(error) => eprintln!("failed to hydrate reposts: {error}"),
+        }
+    }
+    Ok(TimelinePage {
+        posts,
+        cursor: output.cursor,
+    })
 }
 
 /// Load the signed-in account's user lists (excluding moderation lists).
@@ -987,6 +1091,29 @@ mod tests {
                 uri: "at://did:plc:x/app.bsky.feed.generator/y".into()
             }
         );
+        for (json, expected) in [
+            (r#"{"kind":"likes"}"#, TimelineFeed::Likes),
+            (r#"{"kind":"media"}"#, TimelineFeed::Media),
+            (r#"{"kind":"replies"}"#, TimelineFeed::Replies),
+            (r#"{"kind":"reposts"}"#, TimelineFeed::Reposts),
+            (
+                r#"{"kind":"author","actor":"did:plc:alice"}"#,
+                TimelineFeed::Author {
+                    actor: "did:plc:alice".into(),
+                },
+            ),
+            (
+                r#"{"kind":"list","uri":"at://did:plc:x/app.bsky.graph.list/y"}"#,
+                TimelineFeed::List {
+                    uri: "at://did:plc:x/app.bsky.graph.list/y".into(),
+                },
+            ),
+        ] {
+            assert_eq!(
+                serde_json::from_str::<TimelineFeed>(json).unwrap(),
+                expected
+            );
+        }
     }
 
     #[test]

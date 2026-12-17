@@ -27,6 +27,10 @@ export function deckColumnTitle(column: DeckColumn): string {
       return t("deck.likes");
     case "media":
       return t("deck.myMedia");
+    case "replies":
+      return t("deck.replies");
+    case "reposts":
+      return t("deck.reposts");
     case "feed": {
       const saved = savedFeeds.items.find(
         (feed) => feed.uri === column.target,
