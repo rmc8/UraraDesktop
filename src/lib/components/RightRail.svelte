@@ -1,7 +1,6 @@
 <script lang="ts">
   import Command from "@lucide/svelte/icons/command";
   import Search from "@lucide/svelte/icons/search";
-  import LoginPanel from "./LoginPanel.svelte";
   import {
     Card,
     CardContent,
@@ -34,8 +33,6 @@
       ⌘K
     </kbd>
   </div>
-
-  <LoginPanel />
 
   <Card class="shrink-0 gap-0 py-0 ring-line">
     <CardHeader class="flex flex-row items-center justify-between px-4 pb-0 pt-4">

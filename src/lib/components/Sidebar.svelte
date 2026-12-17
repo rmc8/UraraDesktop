@@ -13,10 +13,12 @@
   import Search from "@lucide/svelte/icons/search";
   import Sun from "@lucide/svelte/icons/sun";
   import LayoutToggle from "./LayoutToggle.svelte";
+  import LoginPanel from "./LoginPanel.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import UraraLogo from "./UraraLogo.svelte";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/auth.svelte";
   import { theme, toggleTheme } from "$lib/theme.svelte";
@@ -54,6 +56,7 @@
   ];
 
   let active = $state("home");
+  let accountOpen = $state(false);
   let { onCompose }: { onCompose?: () => void } = $props();
 
   const accountName = $derived(
@@ -121,22 +124,37 @@
   <Separator class="mt-4 bg-line" />
 
   <div class="mt-4 flex flex-col gap-1">
-    <div
-      class="flex items-center gap-2.5 rounded-xl border border-line bg-panel-2 px-3 py-2"
-    >
-      <Avatar class="size-8">
-        {#if auth.account?.avatar}
-          <AvatarImage src={auth.account.avatar} alt={accountName} />
-        {/if}
-        <AvatarFallback class="bg-brand-soft text-xs font-medium text-brand">
-          {accountInitial}
-        </AvatarFallback>
-      </Avatar>
-      <div class="min-w-0 flex-1 leading-tight">
-        <div class="truncate text-sm font-medium">{accountName}</div>
-        <div class="truncate text-xs text-ink-faint">{accountSub}</div>
-      </div>
-    </div>
+    <Dialog.Root bind:open={accountOpen}>
+      <Dialog.Trigger>
+        {#snippet child({ props })}
+          <button
+            {...props}
+            type="button"
+            aria-label={t("login.title")}
+            class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-panel-2 px-3 py-2 text-left transition-colors hover:border-line-strong hover:bg-panel"
+          >
+            <Avatar class="size-8">
+              {#if auth.account?.avatar}
+                <AvatarImage src={auth.account.avatar} alt={accountName} />
+              {/if}
+              <AvatarFallback class="bg-brand-soft text-xs font-medium text-brand">
+                {accountInitial}
+              </AvatarFallback>
+            </Avatar>
+            <div class="min-w-0 flex-1 leading-tight">
+              <div class="truncate text-sm font-medium">{accountName}</div>
+              <div class="truncate text-xs text-ink-faint">{accountSub}</div>
+            </div>
+          </button>
+        {/snippet}
+      </Dialog.Trigger>
+      <Dialog.Content class="sm:max-w-sm">
+        <Dialog.Header>
+          <Dialog.Title>{t("login.title")}</Dialog.Title>
+        </Dialog.Header>
+        <LoginPanel plain />
+      </Dialog.Content>
+    </Dialog.Root>
 
     <div class="my-1">
       <LayoutToggle />

@@ -29,12 +29,11 @@ async fn auth_service(
 
 #[tauri::command]
 async fn oauth_start(
-    handle: String,
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<String, AppError> {
     let service = auth_service(app, &state).await?;
-    service.start(&handle).await
+    service.start().await
 }
 
 #[tauri::command]

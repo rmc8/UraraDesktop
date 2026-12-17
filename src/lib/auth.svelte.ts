@@ -117,7 +117,7 @@ export async function initAuthListener(): Promise<void> {
   return listenerSetup;
 }
 
-export async function signIn(handle: string): Promise<void> {
+export async function signIn(): Promise<void> {
   if (!isTauriRuntime()) {
     auth.status = "error";
     auth.error = { code: "missingTauri" };
@@ -129,7 +129,7 @@ export async function signIn(handle: string): Promise<void> {
   auth.error = null;
 
   try {
-    const authorizationUrl = await invoke<string>("oauth_start", { handle });
+    const authorizationUrl = await invoke<string>("oauth_start");
     auth.status = "waiting";
     await openUrl(authorizationUrl);
   } catch (error) {

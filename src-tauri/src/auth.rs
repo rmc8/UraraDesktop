@@ -25,6 +25,8 @@ use crate::error::AppError;
 use crate::session_store::KeychainSessionStore;
 
 const DOH_SERVICE_URL: &str = "https://cloudflare-dns.com/dns-query";
+/// Bluesky entryway used as the authorization server for handle-less login.
+const OAUTH_ENTRYWAY: &str = "https://bsky.social";
 
 type HttpClient = DefaultHttpClient;
 type DidResolver = CommonDidResolver<HttpClient>;
@@ -154,16 +156,13 @@ impl AuthService {
         }
     }
 
-    /// Start an authorization flow and return the URL to open in the browser.
-    pub async fn start(&self, handle: &str) -> Result<String, AppError> {
-        let handle = handle.trim().trim_start_matches('@');
-        if handle.is_empty() {
-            return Err(AppError::EmptyHandle);
-        }
-
+    /// Start an authorization flow via the Bluesky entryway and return the URL
+    /// to open in the browser. The entryway's own sign-in page collects the
+    /// account handle, so no handle input is needed up front.
+    pub async fn start(&self) -> Result<String, AppError> {
         self.client
             .authorize(
-                handle,
+                OAUTH_ENTRYWAY,
                 AuthorizeOptions {
                     redirect_uri: Some(self.redirect_uri.clone()),
                     scopes: scopes(),

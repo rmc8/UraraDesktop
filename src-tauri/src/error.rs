@@ -9,8 +9,6 @@ use thiserror::Error;
 pub enum AppError {
     #[error("Failed to initialize authentication: {0}")]
     Init(String),
-    #[error("Handle or DID is empty")]
-    EmptyHandle,
     #[error("Failed to start OAuth: {0}")]
     Authorize(String),
     #[error("OAuth callback is incomplete")]
@@ -33,7 +31,6 @@ impl AppError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Init(_) => "init",
-            Self::EmptyHandle => "emptyHandle",
             Self::Authorize(_) => "authorize",
             Self::IncompleteCallback => "incompleteCallback",
             Self::Callback(_) => "callback",
@@ -53,10 +50,7 @@ impl AppError {
             | Self::Profile(detail)
             | Self::Timeline(detail)
             | Self::Revoke(detail) => Some(detail),
-            Self::EmptyHandle
-            | Self::IncompleteCallback
-            | Self::NotAuthenticated
-            | Self::OAuthNotStarted => None,
+            Self::IncompleteCallback | Self::NotAuthenticated | Self::OAuthNotStarted => None,
         }
     }
 }

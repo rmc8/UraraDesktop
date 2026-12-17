@@ -41,8 +41,8 @@ The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
 - `atrium-identity` resolves handles/DIDs (PLC + DNS/well-known, including DoH TXT via `doh-handle-resolver`).
 - A loopback listener is bound on `127.0.0.1:<random port>/callback` exactly once per app run.
 - The client uses the AT Protocol localhost development metadata (`client_id` derived from `http://localhost`) with scopes `atproto transition:generic transition:chat.bsky`.
-- `OAuthClient::authorize` performs PAR + PKCE + DPoP; `OAuthClient::callback` exchanges the code and stores the session via `KeychainSessionStore`. `OAuthSession` refreshes access tokens automatically on API calls.
-- Tauri commands exposed to the frontend: `oauth_start`, `oauth_complete`, `oauth_refresh_profile`, `oauth_current_account`, `oauth_logout`, `get_timeline`.
+- `OAuthClient::authorize` is called with the Bluesky entryway `https://bsky.social` and performs PAR + PKCE + DPoP; the entryway's sign-in page collects the account handle, so the UI needs no handle/DID input. `OAuthClient::callback` exchanges the code and stores the session via `KeychainSessionStore`. `OAuthSession` refreshes access tokens automatically on API calls. Custom PDS accounts would need an explicit handle/PDS input later.
+- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `oauth_complete`, `oauth_refresh_profile`, `oauth_current_account`, `oauth_logout`, `get_timeline`. The account dialog opens from the sidebar account row in every layout.
 
 > **Storage note:** sessions and DPoP keys are stored as a single encrypted entry in the OS keychain (macOS Keychain / Windows Credential Manager / Linux Secret Service) under service `com.rmc8.desktop.urara`. `src-tauri/src/session_store.rs` wraps `keyring` and is restored on launch by `oauth_current_account`; sign-out always clears the local entry even if server-side revocation fails.
 
