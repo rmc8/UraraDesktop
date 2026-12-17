@@ -41,6 +41,8 @@ export interface FeedState {
 interface FeedSlot {
   feed: TimelineFeed;
   state: FeedState;
+  request: number;
+  loadingSelection: number | null;
 }
 
 function emptyFeedState(): FeedState {
@@ -66,10 +68,14 @@ const slots = $state<Record<string, FeedSlot>>({
   "feed:following": {
     feed: { kind: "following" },
     state: emptyFeedState(),
+    request: 0,
+    loadingSelection: null,
   },
   "feed:discover": {
     feed: { kind: "discover" },
     state: emptyFeedState(),
+    request: 0,
+    loadingSelection: null,
   },
 });
 
@@ -86,13 +92,29 @@ function slotFor(key: string, feed: TimelineFeed): FeedSlot {
   if (existing) {
     if (!sameFeed(existing.feed, feed)) {
       existing.feed = feed;
+      existing.request += 1;
+      existing.loadingSelection = null;
       existing.state = emptyFeedState();
     }
     return existing;
   }
-  const slot: FeedSlot = { feed, state: emptyFeedState() };
+  const slot: FeedSlot = {
+    feed,
+    state: emptyFeedState(),
+    request: 0,
+    loadingSelection: null,
+  };
   slots[key] = slot;
   return slot;
+}
+
+function ensureColumnSlot(id: string): FeedSlot | null {
+  const key = columnKey(id);
+  const existing = slots[key];
+  if (existing) return existing;
+  const column = deck.columns.find((item) => item.id === id);
+  if (!column || !isDeckFeedColumn(column)) return null;
+  return slotFor(key, columnTimelineFeed(column));
 }
 
 export function columnTimelineFeed(column: DeckFeedColumn): TimelineFeed {
@@ -138,10 +160,18 @@ function mapPost(post: WirePost): TimelinePost {
 async function loadSlot(key: string): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
   const slot = slots[key];
-  if (!slot || slot.state.status === "loading") return;
-
+  if (!slot) return;
   const selection = auth.selection;
+  if (
+    slot.state.status === "loading" &&
+    slot.loadingSelection === selection
+  ) {
+    return;
+  }
+
   const state = slot.state;
+  const token = ++slot.request;
+  slot.loadingSelection = selection;
   state.status = "loading";
   state.error = null;
 
@@ -150,14 +180,28 @@ async function loadSlot(key: string): Promise<void> {
       feed: slot.feed,
       cursor: null,
     });
-    if (auth.status !== "ready" || auth.selection !== selection) return;
+    if (
+      token !== slot.request ||
+      auth.status !== "ready" ||
+      auth.selection !== selection
+    ) {
+      return;
+    }
     state.posts = page.posts.map(mapPost);
     state.cursor = page.cursor ?? null;
     state.status = "ready";
   } catch (error) {
-    if (auth.status !== "ready" || auth.selection !== selection) return;
+    if (
+      token !== slot.request ||
+      auth.status !== "ready" ||
+      auth.selection !== selection
+    ) {
+      return;
+    }
     state.error = toAppError(error, "timeline");
     state.status = "error";
+  } finally {
+    if (token === slot.request) slot.loadingSelection = null;
   }
 }
 
@@ -245,14 +289,17 @@ export function refreshTimeline(feed: FeedKind): Promise<void> {
 }
 
 export function loadColumnTimeline(id: string): Promise<void> {
+  ensureColumnSlot(id);
   return loadSlot(columnKey(id));
 }
 
 export function loadMoreColumnTimeline(id: string): Promise<void> {
+  ensureColumnSlot(id);
   return loadMoreSlot(columnKey(id));
 }
 
 export function refreshColumnTimeline(id: string): Promise<void> {
+  ensureColumnSlot(id);
   return refreshSlot(columnKey(id));
 }
 
@@ -344,6 +391,8 @@ export async function stopTimelineStream(): Promise<void> {
 export function clearTimeline(): void {
   refreshing.clear();
   for (const slot of Object.values(slots)) {
+    slot.request += 1;
+    slot.loadingSelection = null;
     slot.state = emptyFeedState();
   }
 }

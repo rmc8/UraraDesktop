@@ -1,0 +1,95 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
+
+import { auth } from "$lib/auth.svelte";
+import { initDeck } from "$lib/deck.svelte";
+import {
+  clearTimeline,
+  loadColumnTimeline,
+  loadTimeline,
+  timelineFor,
+  timelineForColumn,
+} from "$lib/timeline.svelte";
+
+function wirePage(text: string) {
+  return {
+    posts: [
+      {
+        id: `at://did:plc:alice/app.bsky.feed.post/${text}`,
+        author: {
+          did: "did:plc:alice",
+          handle: "alice.test",
+          displayName: "Alice",
+        },
+        createdAt: "2026-01-01T00:00:00.000Z",
+        text,
+        stats: { replies: 0, reposts: 0, likes: 1 },
+        liked: false,
+        reposted: false,
+        bookmarked: false,
+      },
+    ],
+    cursor: null,
+  };
+}
+
+describe("timeline loading", () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    localStorage.clear();
+    initDeck();
+    clearTimeline();
+    Reflect.set(window, "__TAURI_INTERNALS__", {});
+    auth.status = "ready";
+    auth.selection = 1;
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
+    auth.status = "idle";
+    auth.selection = 0;
+    clearTimeline();
+  });
+
+  it("restarts loading when the account selection changes", async () => {
+    let resolveFirst!: (value: unknown) => void;
+    invokeMock
+      .mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            resolveFirst = done;
+          }),
+      )
+      .mockResolvedValueOnce(wirePage("second"));
+
+    const first = loadTimeline("following");
+    expect(timelineFor("following").status).toBe("loading");
+
+    auth.selection = 2;
+    await loadTimeline("following");
+    expect(timelineFor("following").status).toBe("ready");
+    expect(timelineFor("following").posts[0].text).toBe("second");
+
+    resolveFirst(wirePage("first"));
+    await first;
+    expect(timelineFor("following").status).toBe("ready");
+    expect(timelineFor("following").posts[0].text).toBe("second");
+  });
+
+  it("creates the slot lazily when loading a deck column", async () => {
+    invokeMock.mockResolvedValue(wirePage("bookmarked"));
+
+    expect(timelineForColumn("bookmarks").status).toBe("idle");
+    await loadColumnTimeline("bookmarks");
+
+    expect(timelineForColumn("bookmarks").status).toBe("ready");
+    expect(timelineForColumn("bookmarks").posts[0].text).toBe("bookmarked");
+  });
+
+  it("ignores column ids that are not feed columns", async () => {
+    await loadColumnTimeline("not-a-column");
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+});

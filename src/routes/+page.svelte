@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Composer from "$lib/components/Composer.svelte";
   import ComposerDialog from "$lib/components/ComposerDialog.svelte";
   import DeckAddColumnDialog from "$lib/components/DeckAddColumnDialog.svelte";
@@ -43,6 +44,16 @@
   );
 
   initTimelineLifecycle(preview);
+
+  $effect(() => {
+    if (preview) return;
+    const status = auth.status;
+    const tab = activeTab;
+    if (status !== "ready" || !auth.account) return;
+    if (activeTimeline.status === "idle") {
+      untrack(() => void loadTimeline(tab));
+    }
+  });
 
   type FeedState =
     | "preview"

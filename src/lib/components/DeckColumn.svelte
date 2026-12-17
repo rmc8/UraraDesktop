@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import DeckColumnHeader from "./DeckColumnHeader.svelte";
   import PostCard from "./PostCard.svelte";
   import TimelineLoadMore from "./TimelineLoadMore.svelte";
@@ -24,6 +25,14 @@
   }: { column: DeckFeedColumn; index: number; preview?: boolean } = $props();
 
   const state = $derived(preview ? null : timelineForColumn(column.id));
+
+  $effect(() => {
+    const status = auth.status;
+    if (preview || !state || status !== "ready") return;
+    if (state.status === "idle") {
+      untrack(() => void loadColumnTimeline(column.id));
+    }
+  });
 
   const title = $derived.by(() => {
     switch (column.kind) {
