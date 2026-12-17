@@ -169,14 +169,14 @@ function handleKeydown(event: KeyboardEvent): void {
     openComposer();
     return;
   }
-  if (key === "[") {
+  if (key === "[" || event.code === "BracketLeft") {
     if (layout.mode === "deck") {
       event.preventDefault();
       focusColumnByOffset(-1);
     }
     return;
   }
-  if (key === "]") {
+  if (key === "]" || event.code === "BracketRight") {
     if (layout.mode === "deck") {
       event.preventDefault();
       focusColumnByOffset(1);
