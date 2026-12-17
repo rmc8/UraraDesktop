@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import DeckColumnHeader from "./DeckColumnHeader.svelte";
+  import NotificationRow from "./NotificationRow.svelte";
   import TimelineState from "./TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
@@ -13,9 +14,12 @@
     loadMoreNotifications,
     loadNotifications,
     notificationsState,
-    type NotificationItem,
   } from "$lib/notifications.svelte";
-  import { formatRelativeTime } from "$lib/time";
+  import {
+    groupNotifications,
+    notificationTarget,
+    type GroupedNotification,
+  } from "$lib/notificationGroups";
 
   let {
     column,
@@ -28,37 +32,13 @@
     accountScrollKey(auth.account?.did, `column:${column.id}`),
   );
 
-  const knownReasons = new Set([
-    "like",
-    "repost",
-    "follow",
-    "mention",
-    "reply",
-    "quote",
-  ]);
+  const groups = $derived(groupNotifications(notificationsState.items));
 
-  function openNotification(item: NotificationItem) {
-    if (item.reason === "like" || item.reason === "repost") {
-      if (item.reasonSubject) {
-        openThreadView(item.reasonSubject);
-        return;
-      }
-    } else if (
-      item.reason === "mention" ||
-      item.reason === "reply" ||
-      item.reason === "quote"
-    ) {
-      openThreadView(item.id);
-      return;
-    }
-    if (item.author.did) {
-      openProfileView(item.author.did);
-    }
-  }
-
-  function notificationText(item: NotificationItem): string {
-    const reason = knownReasons.has(item.reason) ? item.reason : "other";
-    return t(`notifications.reason.${reason}`, { name: item.author.name });
+  function openNotification(group: GroupedNotification) {
+    const target = notificationTarget(group);
+    if (!target) return;
+    if (target.kind === "thread") openThreadView(target.uri);
+    else openProfileView(target.actor);
   }
 
   $effect(() => {
@@ -133,56 +113,12 @@
         })}
         onRetry={() => void loadNotifications(true)}
       />
-    {:else if notificationsState.items.length === 0}
+    {:else if groups.length === 0}
       <TimelineState message={t("notifications.empty")} />
     {:else}
       <div>
-        {#each notificationsState.items as item (item.id)}
-          <button
-            type="button"
-            onclick={() => openNotification(item)}
-            class="flex w-full items-start gap-2.5 border-b border-line px-4 py-3 text-left transition-colors hover:bg-panel-2/60"
-          >
-            <span class="relative shrink-0">
-              {#if item.author.avatar}
-                <img
-                  src={item.author.avatar}
-                  alt=""
-                  loading="lazy"
-                  class="size-9 rounded-full bg-panel-2 object-cover"
-                />
-              {:else}
-                <span
-                  class="grid size-9 place-items-center rounded-full bg-panel-2 text-sm font-medium text-ink-muted"
-                >
-                  {item.author.initial}
-                </span>
-              {/if}
-              {#if !item.isRead}
-                <span
-                  class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-brand ring-2 ring-canvas"
-                  aria-hidden="true"
-                ></span>
-              {/if}
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="flex items-baseline justify-between gap-2">
-                <span class="text-sm leading-relaxed text-ink">
-                  {notificationText(item)}
-                </span>
-                <span class="shrink-0 text-xs tabular-nums text-ink-faint">
-                  {formatRelativeTime(item.indexedAt)}
-                </span>
-              </span>
-              {#if item.text}
-                <span
-                  class="mt-0.5 block line-clamp-2 break-words text-xs leading-relaxed text-ink-muted"
-                >
-                  {item.text}
-                </span>
-              {/if}
-            </span>
-          </button>
+        {#each groups as group (group.id)}
+          <NotificationRow {group} compact onopen={openNotification} />
         {/each}
       </div>
       {#if notificationsState.loadingMore ||
