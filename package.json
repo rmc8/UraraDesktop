@@ -1,7 +1,7 @@
 {
   "name": "urara-desktop",
   "version": "0.1.0",
-  "description": "Urara Desktop — a feature-rich Bluesky client for macOS, Windows, and Linux", 
+  "description": "Urara Desktop — a feature-rich Bluesky client for macOS, Windows, and Linux",
   "type": "module",
   "scripts": {
     "dev": "vite dev",
@@ -21,10 +21,12 @@
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "^2.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2",
     "svelte": "^5.56.3",
     "svelte-check": "^4.6.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16",
-    "@tauri-apps/cli": "^2"
+    "vite": "^8.0.16"
   }
 }

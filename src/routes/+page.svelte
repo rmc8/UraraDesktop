@@ -1,156 +1,154 @@
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
+  import Icon from "$lib/components/Icon.svelte";
+  import PostCard from "$lib/components/PostCard.svelte";
+  import RightRail from "$lib/components/RightRail.svelte";
+  import Sidebar from "$lib/components/Sidebar.svelte";
+  import { demoPosts } from "$lib/demo";
 
-  let name = $state("");
-  let greetMsg = $state("");
-
-  async function greet(event: Event) {
-    event.preventDefault();
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    greetMsg = await invoke("greet", { name });
-  }
+  let activeTab = $state<"following" | "discover">("following");
+  let draft = $state("");
+  let zen = $state(false);
 </script>
 
-<main class="container">
-  <h1>Welcome to Tauri + Svelte</h1>
+<div class="flex h-screen overflow-hidden">
+  <Sidebar />
 
-  <div class="row">
-    <a href="https://vite.dev" target="_blank">
-      <img src="/vite.svg" class="logo vite" alt="Vite Logo" />
-    </a>
-    <a href="https://tauri.app" target="_blank">
-      <img src="/tauri.svg" class="logo tauri" alt="Tauri Logo" />
-    </a>
-    <a href="https://svelte.dev" target="_blank">
-      <img src="/svelte.svg" class="logo svelte-kit" alt="SvelteKit Logo" />
-    </a>
-  </div>
-  <p>Click on the Tauri, Vite, and SvelteKit logos to learn more.</p>
+  <main class="flex min-w-0 flex-1">
+    <section class="flex min-w-0 flex-1 flex-col border-r border-line/70">
+      <header
+        class="glass sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between border-b border-line px-6"
+      >
+        <div class="flex items-center gap-3">
+          <h1 class="font-display text-[21px] tracking-tight">ホーム</h1>
+          <span
+            class="rounded-full border border-line bg-panel-2/80 px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-faint"
+          >
+            UI preview
+          </span>
+        </div>
+        <div class="flex items-center gap-1 text-muted">
+          <button
+            type="button"
+            onclick={() => (zen = !zen)}
+            class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11.5px] transition
+              {zen
+                ? 'border-accent/40 bg-accent-soft text-accent'
+                : 'border-line bg-panel-2/70 hover:text-ink'}"
+          >
+            <Icon name="leaf" size={14} />
+            Zen
+          </button>
+          <button
+            type="button"
+            class="rounded-xl p-2 transition hover:bg-panel-2 hover:text-ink"
+            aria-label="通知"
+          >
+            <Icon name="bell" size={18} />
+          </button>
+          <button
+            type="button"
+            class="rounded-xl p-2 transition hover:bg-panel-2 hover:text-ink"
+            aria-label="フィルター"
+          >
+            <Icon name="sliders" size={18} />
+          </button>
+        </div>
+      </header>
 
-  <form class="row" onsubmit={greet}>
-    <input id="greet-input" placeholder="Enter a name..." bind:value={name} />
-    <button type="submit">Greet</button>
-  </form>
-  <p>{greetMsg}</p>
-</main>
+      <div class="flex-1 overflow-y-auto">
+        <div class="mx-auto w-full max-w-[720px]">
+          <div class="flex items-center gap-1 border-b border-line px-6">
+            {#each ["following", "discover"] as tab}
+              <button
+                type="button"
+                onclick={() => (activeTab = tab as "following" | "discover")}
+                class="relative px-3 py-3 text-[13px] transition
+                  {activeTab === tab ? 'font-semibold text-ink' : 'text-muted hover:text-ink'}"
+              >
+                {tab === "following" ? "フォロー中" : "ディスカバー"}
+                {#if activeTab === tab}
+                  <span
+                    class="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-accent"
+                  ></span>
+                {/if}
+              </button>
+            {/each}
+            <div class="ml-auto flex items-center gap-2 text-[11px] text-faint">
+              <span>画像: グリッド</span>
+              <span class="h-1 w-1 rounded-full bg-line-strong"></span>
+              <span>いいね数: 非表示</span>
+            </div>
+          </div>
 
-<style>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
-}
+          <div class="border-b border-line px-6 py-4">
+            <div
+              class="panel-shadow flex gap-3.5 rounded-3xl border border-line bg-panel-2/90 px-4 py-3.5 transition focus-within:border-accent/40"
+            >
+              <div
+                class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent"
+              >
+                U
+              </div>
+              <div class="min-w-0 flex-1">
+                <textarea
+                  bind:value={draft}
+                  rows="2"
+                  placeholder="いまの気分を、静かに綴る…"
+                  class="w-full resize-none bg-transparent text-[14px] leading-relaxed text-ink placeholder:text-faint focus:outline-none"
+                ></textarea>
+                <div class="mt-2 flex items-center justify-between">
+                  <div class="flex items-center gap-1 text-muted">
+                    <button
+                      type="button"
+                      class="rounded-lg p-2 transition hover:bg-accent-soft hover:text-accent"
+                      aria-label="画像を追加"
+                    >
+                      <Icon name="image" size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-lg p-2 transition hover:bg-accent-soft hover:text-accent"
+                      aria-label="ALT を追加"
+                    >
+                      <Icon name="file" size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-lg p-2 transition hover:bg-accent-soft hover:text-accent"
+                      aria-label="公開範囲"
+                    >
+                      <Icon name="globe" size={17} />
+                    </button>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="text-[11px] text-faint">{draft.length} / 300</span>
+                    <button
+                      type="button"
+                      disabled={draft.trim().length === 0}
+                      class="rounded-full bg-accent px-4 py-1.5 text-[12px] font-semibold text-accent-ink transition hover:brightness-105 disabled:cursor-default disabled:opacity-35"
+                    >
+                      投稿
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
-.logo.svelte-kit:hover {
-  filter: drop-shadow(0 0 2em #ff3e00);
-}
+          <div class="divide-y divide-line">
+            {#each demoPosts as post (post.id)}
+              <PostCard {post} />
+            {/each}
+          </div>
 
-:root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
+          <div class="flex items-center justify-center gap-2 py-8 text-[11px] text-faint">
+            <Icon name="check" size={14} />
+            ここから先は接続したタイムラインが読み込まれます
+          </div>
+        </div>
+      </div>
+    </section>
 
-  color: #0f0f0f;
-  background-color: #f6f6f6;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-}
-
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
-}
-
-#greet-input {
-  margin-right: 5px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
-  }
-
-  a:hover {
-    color: #24c8db;
-  }
-
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
-  }
-  button:active {
-    background-color: #0f0f0f69;
-  }
-}
-
-</style>
+    <RightRail />
+  </main>
+</div>
