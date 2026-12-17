@@ -65,7 +65,7 @@
       t("sidebar.guest"),
   );
   const accountSub = $derived(
-    auth.account ? `@${auth.account.handle}` : t("sidebar.oauthDisconnected"),
+    auth.account ? `@${auth.account.handle}` : t("sidebar.notConnected"),
   );
   const accountInitial = $derived(accountName.slice(0, 1).toUpperCase() || "U");
 </script>
