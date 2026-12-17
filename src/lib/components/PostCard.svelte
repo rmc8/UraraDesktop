@@ -99,24 +99,24 @@
     compact ? "px-4 py-4" : "px-6 py-5",
   )}
 >
-  <div class="flex gap-3">
+  <div class="flex items-start gap-3">
     <button
       type="button"
       disabled={!post.author.did}
       onclick={openProfile}
       aria-label={post.author.name}
-      class="block shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55 disabled:cursor-default"
+      class="block size-10 shrink-0 overflow-hidden rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55 disabled:cursor-default"
     >
       {#if post.author.avatar}
         <img
           src={post.author.avatar}
           alt=""
           loading="lazy"
-          class="size-10 rounded-full bg-panel-2 object-cover"
+          class="block size-full bg-panel-2 object-cover"
         />
       {:else}
         <div
-          class="grid size-10 place-items-center rounded-full text-sm font-medium text-white"
+          class="grid size-full place-items-center text-sm font-medium text-white"
           style="background-color: {avatarTones[post.author.tone]};"
         >
           {post.author.initial}

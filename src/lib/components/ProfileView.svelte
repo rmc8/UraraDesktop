@@ -85,37 +85,37 @@
 
 <main class="flex min-w-0 flex-1">
   <section class="flex min-w-0 flex-1 flex-col border-r border-line">
-    <header
-      class="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-canvas px-2"
-    >
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("profile.back")}
-        title={t("profile.back")}
-        onclick={goBack}
-        class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink"
-      >
-        <ArrowLeft />
-      </Button>
-      <h1 class="text-sm font-medium">{t("profile.title")}</h1>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("common.refresh")}
-        title={t("common.refresh")}
-        disabled={profileState.status === "loading" ||
-          !isTauriRuntime() ||
-          auth.status !== "ready"}
-        onclick={() => void loadProfile(actor, true)}
-        class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-      >
-        {#if profileState.status === "loading"}
-          <LoaderCircle class="animate-spin" />
-        {:else}
-          <RefreshCw />
-        {/if}
-      </Button>
+    <header class="flex h-11 shrink-0 items-center border-b border-line bg-canvas">
+      <div class="mx-auto flex h-full w-full max-w-[720px] items-center gap-1 px-4">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("profile.back")}
+          title={t("profile.back")}
+          onclick={goBack}
+          class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink"
+        >
+          <ArrowLeft />
+        </Button>
+        <h1 class="text-sm font-medium">{t("profile.title")}</h1>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("common.refresh")}
+          title={t("common.refresh")}
+          disabled={profileState.status === "loading" ||
+            !isTauriRuntime() ||
+            auth.status !== "ready"}
+          onclick={() => void loadProfile(actor, true)}
+          class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        >
+          {#if profileState.status === "loading"}
+            <LoaderCircle class="animate-spin" />
+          {:else}
+            <RefreshCw />
+          {/if}
+        </Button>
+      </div>
     </header>
 
     <div class="flex-1 overflow-y-auto">
@@ -139,92 +139,109 @@
           {@const profile = profileState.profile}
           <div class="border-b border-line">
             {#if profile.banner}
-              <div class="h-36 w-full overflow-hidden bg-panel-2">
+              <div class="h-40 w-full overflow-hidden bg-panel-2">
                 <img
                   src={profile.banner}
                   alt=""
                   loading="lazy"
-                  class="size-full object-cover"
+                  class="block size-full object-cover"
                 />
               </div>
-            {:else}
-              <div class="h-24 w-full bg-panel-2"></div>
             {/if}
-            <div class="px-6 pb-4">
+            <div class="px-6 pb-5">
               <div
-                class="-mt-10 size-20 shrink-0 overflow-hidden rounded-full border-4 border-canvas bg-brand-soft"
+                class={profile.banner
+                  ? "flex items-end justify-between gap-4 -mt-12"
+                  : "flex items-end justify-between gap-4 pt-5"}
               >
-                {#if profile.avatar}
-                  <img
-                    src={profile.avatar}
-                    alt=""
-                    class="size-full object-cover"
-                  />
-                {:else}
-                  <span
-                    class="grid size-full place-items-center text-xl font-medium text-brand"
-                  >
-                    {initial}
-                  </span>
+                <div
+                  class="size-20 shrink-0 overflow-hidden rounded-full border-4 border-canvas bg-brand-soft"
+                >
+                  {#if profile.avatar}
+                    <img
+                      src={profile.avatar}
+                      alt=""
+                      class="block size-full object-cover"
+                    />
+                  {:else}
+                    <span
+                      class="grid size-full place-items-center text-xl font-medium text-brand"
+                    >
+                      {initial}
+                    </span>
+                  {/if}
+                </div>
+                {#if auth.account?.did !== profile.did}
+                  <div class="flex min-w-0 flex-col items-end gap-1 pb-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={startingConvo ||
+                        !isTauriRuntime() ||
+                        auth.status !== "ready"}
+                      onclick={() => void openMessage()}
+                      class="h-9 gap-2 rounded-lg border-line px-4 text-sm font-medium text-ink hover:border-line-strong hover:bg-panel-2"
+                    >
+                      {#if startingConvo}
+                        <LoaderCircle
+                          data-icon="inline-start"
+                          class="animate-spin"
+                        />
+                      {:else}
+                        <Mail data-icon="inline-start" />
+                      {/if}
+                      {t("profile.message")}
+                    </Button>
+                    {#if messageError}
+                      <p class="max-w-[280px] text-right text-xs leading-relaxed text-danger">
+                        {messageError}
+                      </p>
+                    {/if}
+                  </div>
                 {/if}
               </div>
+
               <div class="mt-3">
-                <h2 class="truncate text-lg font-medium">{displayName}</h2>
-                <p class="truncate text-xs text-ink-faint">@{profile.handle}</p>
+                <h2 class="truncate text-xl font-medium leading-tight text-ink">
+                  {displayName}
+                </h2>
+                <p class="mt-1 truncate text-sm text-ink-muted">
+                  @{profile.handle}
+                </p>
                 {#if profile.description}
                   <p
-                    class="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink-muted"
+                    class="mt-3 max-w-[560px] whitespace-pre-wrap text-sm leading-relaxed text-ink"
                   >
                     {profile.description}
                   </p>
                 {/if}
               </div>
-              {#if auth.account?.did !== profile.did}
-                <div class="mt-4">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={startingConvo ||
-                      !isTauriRuntime() ||
-                      auth.status !== "ready"}
-                    onclick={() => void openMessage()}
-                    class="h-8 gap-1.5 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
-                  >
-                    {#if startingConvo}
-                      <LoaderCircle data-icon="inline-start" class="animate-spin" />
-                    {:else}
-                      <Mail data-icon="inline-start" />
-                    {/if}
-                    {t("profile.message")}
-                  </Button>
-                  {#if messageError}
-                    <p class="mt-1 text-xs leading-relaxed text-danger">
-                      {messageError}
-                    </p>
-                  {/if}
-                </div>
-              {/if}
-              <div
-                class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-muted"
-              >
-                <span>
-                  <span class="font-medium tabular-nums text-ink">
+
+              <div class="mt-4 flex items-center gap-8 border-t border-line pt-4">
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-sm font-medium leading-tight tabular-nums text-ink">
                     {count(profile.posts)}
                   </span>
-                  {t("profile.posts")}
-                </span>
-                <span>
-                  <span class="font-medium tabular-nums text-ink">
+                  <span class="text-xs text-ink-muted">
+                    {t("profile.posts")}
+                  </span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-sm font-medium leading-tight tabular-nums text-ink">
                     {count(profile.follows)}
                   </span>
-                  {t("profile.follows")}
-                </span>
-                <span>
-                  <span class="font-medium tabular-nums text-ink">
+                  <span class="text-xs text-ink-muted">
+                    {t("profile.follows")}
+                  </span>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-sm font-medium leading-tight tabular-nums text-ink">
                     {count(profile.followers)}
                   </span>
-                  {t("profile.followers")}
-                </span>
+                  <span class="text-xs text-ink-muted">
+                    {t("profile.followers")}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

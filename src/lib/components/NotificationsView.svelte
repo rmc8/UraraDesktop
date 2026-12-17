@@ -133,7 +133,7 @@
               <button
                 type="button"
                 onclick={() => openNotification(item)}
-                class="flex w-full gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-panel-2/60"
+                class="flex w-full items-start gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-panel-2/60"
               >
                 <span class="relative shrink-0">
                   {#if item.author.avatar}
