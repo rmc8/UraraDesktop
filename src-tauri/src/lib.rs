@@ -1,6 +1,7 @@
 mod actions;
 mod auth;
 mod chat;
+mod dev_login;
 mod error;
 mod poll;
 mod session_store;

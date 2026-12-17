@@ -118,6 +118,9 @@ impl AuthService {
             state: Mutex::new(AuthState::default()),
         };
         service.restore_saved_accounts().await;
+        if cfg!(debug_assertions) {
+            service.auto_login_dev_accounts().await;
+        }
         Ok(service)
     }
 
@@ -353,15 +356,12 @@ impl AuthService {
             .ok_or(AppError::NotAuthenticated)
     }
 
-    /// Sign in with a handle/DID and an app password for manual testing.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`AppError::PasswordLogin`] when the credentials are rejected.
-    pub async fn sign_in_with_password(
+    /// Add an app-password session to memory, optionally making it active.
+    async fn add_password_account(
         &self,
         identifier: &str,
         password: &str,
+        make_active: bool,
     ) -> Result<AccountSummary, AppError> {
         let identifier = identifier.trim();
         if identifier.is_empty() || password.is_empty() {
@@ -378,8 +378,53 @@ impl AuthService {
             let mut state = self.state.lock().await;
             state.sessions.insert(did.clone(), agent);
             state.accounts.insert(did.clone(), account.clone());
-            state.active = Some(did);
+            if make_active {
+                state.active = Some(did);
+            }
         }
+        Ok(account)
+    }
+
+    /// Debug builds (`pnpm tauri dev`) sign in every account configured in
+    /// `.env` so manual QA does not start with repeated password logins. The
+    /// first account becomes active; failures are counted without logging
+    /// handles or credentials.
+    async fn auto_login_dev_accounts(&self) {
+        let accounts = crate::dev_login::load_dev_accounts();
+        if accounts.is_empty() {
+            return;
+        }
+        let mut signed_in = 0usize;
+        let mut failed = 0usize;
+        let mut make_active = true;
+        for credentials in accounts {
+            match self
+                .add_password_account(&credentials.identifier, &credentials.password, make_active)
+                .await
+            {
+                Ok(_) => {
+                    signed_in += 1;
+                    make_active = false;
+                }
+                Err(_) => failed += 1,
+            }
+        }
+        eprintln!(".env auto-login: {signed_in} account(s) signed in, {failed} failed");
+    }
+
+    /// Sign in with a handle/DID and an app password for manual testing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AppError::PasswordLogin`] when the credentials are rejected.
+    pub async fn sign_in_with_password(
+        &self,
+        identifier: &str,
+        password: &str,
+    ) -> Result<AccountSummary, AppError> {
+        let account = self
+            .add_password_account(identifier, password, true)
+            .await?;
         // App-password sessions are memory-only; do not restore them on launch.
         if let Err(error) = KeychainSessionStore::set_active(None).await {
             eprintln!("failed to clear active account: {error}");
