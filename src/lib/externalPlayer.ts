@@ -144,6 +144,13 @@ export function extractExternalEmbedPlayer(
         aspectRatio: DEFAULT_ASPECT_RATIO,
       };
     }
+    case "bluemotion.app": {
+      if (!segments.includes("video")) return null;
+      return {
+        embedUrl: `https://www.bluemotion.app/embed${url.pathname}`,
+        aspectRatio: DEFAULT_ASPECT_RATIO,
+      };
+    }
     default:
       return null;
   }

@@ -2,6 +2,7 @@ mod actions;
 mod auth;
 mod chat;
 mod error;
+mod poll;
 mod session_store;
 mod social;
 mod standard_site;
@@ -14,6 +15,7 @@ use std::sync::Arc;
 use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
 use chat::{ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage};
 use error::AppError;
+use poll::TokimekiPoll;
 use social::{ActorSearchPage, NotificationPage, ProfileSummary, ThreadView};
 use standard_site::StandardSiteArticle;
 use stream::StreamControl;
@@ -167,6 +169,45 @@ async fn get_profile(
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     social::fetch_profile(&agent, &actor).await
+}
+
+#[tauri::command]
+async fn get_tokimeki_poll(
+    poll_uri: String,
+    state: State<'_, AppState>,
+) -> Result<TokimekiPoll, AppError> {
+    let viewer = match state.auth.get() {
+        Some(service) => service
+            .viewer_agent()
+            .await?
+            .did()
+            .await
+            .map(|did| did.as_str().to_string()),
+        None => None,
+    };
+    poll::fetch_poll(&poll_uri, viewer.as_deref()).await
+}
+
+#[tauri::command]
+async fn vote_tokimeki_poll(
+    poll_uri: String,
+    poll_cid: String,
+    option_index: usize,
+    state: State<'_, AppState>,
+) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    poll::vote(&agent, &poll_uri, &poll_cid, option_index).await
+}
+
+#[tauri::command]
+async fn unvote_tokimeki_poll(
+    vote_uri: String,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    poll::unvote(&agent, &vote_uri).await
 }
 
 #[tauri::command]
@@ -412,6 +453,9 @@ pub fn run() {
             get_notifications,
             get_profile,
             list_standard_site_articles,
+            get_tokimeki_poll,
+            vote_tokimeki_poll,
+            unvote_tokimeki_poll,
             get_author_feed,
             search_posts,
             search_actors,

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+  import AtSign from "@lucide/svelte/icons/at-sign";
   import Check from "@lucide/svelte/icons/check";
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -8,11 +9,20 @@
   import Play from "@lucide/svelte/icons/play";
   import Plus from "@lucide/svelte/icons/plus";
   import { openUrl } from "@tauri-apps/plugin-opener";
+  import EmbedLoop from "./EmbedLoop.svelte";
+  import EmbedPoll from "./EmbedPoll.svelte";
   import EmbedVideo from "./EmbedVideo.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { isTauriRuntime } from "$lib/auth.svelte";
+  import {
+    extractGiphy,
+    extractKlipy,
+    extractPollUrl,
+    extractTenor,
+    extractXPost,
+  } from "$lib/embedProviders";
   import { extractExternalEmbedPlayer } from "$lib/externalPlayer";
   import { t } from "$lib/i18n.svelte";
   import {
@@ -26,6 +36,7 @@
     type PostImage,
     type VideoEmbed,
   } from "$lib/post";
+  import { theme } from "$lib/theme.svelte";
   import { cn } from "$lib/utils";
 
   let {
@@ -43,8 +54,29 @@
   const externalEmbed = $derived(embed.kind === "external" ? embed : null);
   const imageEmbed = $derived(embed.kind === "images" ? embed : null);
   const videoEmbed = $derived(embed.kind === "video" ? embed : null);
+  const pollInfo = $derived(
+    externalEmbed ? extractPollUrl(externalEmbed.uri) : null,
+  );
+  const xPost = $derived(
+    externalEmbed ? extractXPost(externalEmbed.uri) : null,
+  );
+  const giphy = $derived(
+    externalEmbed ? extractGiphy(externalEmbed.uri) : null,
+  );
+  const loopMedia = $derived(
+    externalEmbed
+      ? (extractTenor(externalEmbed.uri) ?? extractKlipy(externalEmbed.uri))
+      : null,
+  );
   const externalPlayer = $derived(
-    externalEmbed ? extractExternalEmbedPlayer(externalEmbed.uri) : null,
+    externalEmbed && !pollInfo && !xPost && !giphy && !loopMedia
+      ? extractExternalEmbedPlayer(externalEmbed.uri)
+      : null,
+  );
+  const xEmbedUrl = $derived(
+    xPost
+      ? `https://platform.twitter.com/embed/Tweet.html?id=${xPost.id}&dnt=true&theme=${theme.mode}`
+      : null,
   );
   const standardSite = $derived(externalEmbed?.standardSite ?? null);
   const standardSiteAction = $derived(
@@ -111,6 +143,75 @@
 
 {#if externalEmbed}
   {@const external = externalEmbed}
+  {#if pollInfo}
+    <EmbedPoll
+      info={pollInfo}
+      title={external.title && external.title !== external.uri
+        ? external.title
+        : ""}
+      url={external.uri}
+    />
+  {:else if xPost && xEmbedUrl}
+    <div class="overflow-hidden rounded-xl border border-line bg-panel">
+      {#if showPlayer}
+        <div class={compact ? "h-[320px] w-full bg-panel-2" : "h-[380px] w-full bg-panel-2"}>
+          <iframe
+            class="block size-full border-0"
+            src={xEmbedUrl}
+            title={t("embed.xPost")}
+            loading="lazy"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowfullscreen
+            referrerpolicy="strict-origin-when-cross-origin"
+          ></iframe>
+        </div>
+      {:else}
+        <button
+          type="button"
+          onclick={() => (showPlayer = true)}
+          class="flex w-full items-center justify-center gap-2 bg-panel-2 px-4 py-5 text-sm font-medium text-ink-muted transition-colors hover:bg-panel hover:text-ink"
+          aria-label={t("embed.loadX")}
+        >
+          <AtSign />
+          {t("embed.loadX")}
+        </button>
+      {/if}
+    </div>
+  {:else if giphy || loopMedia}
+    <div class="overflow-hidden rounded-xl border border-line bg-panel">
+      {#if giphy}
+        <a
+          href={external.uri}
+          onclick={(event) => void openExternal(event, external.uri)}
+          class="block bg-panel-2"
+        >
+          <img
+            src={giphy.imageUrl}
+            alt=""
+            loading="lazy"
+            class={compact
+              ? "mx-auto block max-h-64 w-full object-contain"
+              : "mx-auto block max-h-[420px] w-full object-contain"}
+          />
+        </a>
+      {:else if loopMedia}
+        <EmbedLoop media={loopMedia} {compact} />
+      {/if}
+      <div
+        class="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-xs text-ink-faint"
+      >
+        <span>{embedSite}</span>
+        <a
+          href={external.uri}
+          onclick={(event) => void openExternal(event, external.uri)}
+          class="flex items-center gap-1 font-medium text-brand hover:underline"
+        >
+          {t("post.read")}
+          <ArrowUpRight />
+        </a>
+      </div>
+    </div>
+  {:else}
   <div class="overflow-hidden rounded-xl border border-line bg-panel">
     {#if showPlayer && externalPlayer}
       <div
@@ -296,6 +397,7 @@
       </p>
     {/if}
   </div>
+  {/if}
 {:else if videoEmbed}
   <EmbedVideo embed={videoEmbed} {compact} />
 {:else if imageEmbed}

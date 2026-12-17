@@ -13,7 +13,7 @@ const STANDARD_PUBLICATION_COLLECTION: &str = "site.standard.publication";
 const STANDARD_RECOMMEND_COLLECTION: &str = "site.standard.graph.recommend";
 const STANDARD_SUBSCRIPTION_COLLECTION: &str = "site.standard.graph.subscription";
 
-fn parse_at_uri(uri: &str) -> Result<(AtIdentifier, Nsid, RecordKey), String> {
+pub(crate) fn parse_at_uri(uri: &str) -> Result<(AtIdentifier, Nsid, RecordKey), String> {
     let rest = uri.strip_prefix("at://").ok_or("invalid AT URI")?;
     if rest.len() > 2048 || rest.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err("invalid AT URI".into());

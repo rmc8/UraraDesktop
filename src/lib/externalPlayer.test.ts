@@ -75,6 +75,16 @@ describe("extractExternalEmbedPlayer", () => {
     ).toContain("https://w.soundcloud.com/player/?url=");
   });
 
+  it("resolves Bluemotion video embeds", () => {
+    expect(
+      extractExternalEmbedPlayer("https://www.bluemotion.app/video/abc123")
+        ?.embedUrl,
+    ).toBe("https://www.bluemotion.app/embed/video/abc123");
+    expect(
+      extractExternalEmbedPlayer("https://bluemotion.app/about"),
+    ).toBeNull();
+  });
+
   it("ignores unknown or malformed providers", () => {
     expect(extractExternalEmbedPlayer("https://example.com/post")).toBeNull();
     expect(
