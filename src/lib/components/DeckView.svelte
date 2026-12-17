@@ -1,10 +1,12 @@
 <script lang="ts">
   import Composer from "./Composer.svelte";
   import PostCard from "./PostCard.svelte";
-  import { getDemoPosts } from "$lib/demo";
+  import TimelineLoadMore from "./TimelineLoadMore.svelte";
   import { t } from "$lib/i18n.svelte";
+  import type { TimelinePost } from "$lib/post";
 
-  const posts = $derived(getDemoPosts());
+  let { posts }: { posts: TimelinePost[] } = $props();
+
   const columns = $derived([
     { id: "home", title: t("nav.home"), posts, composer: true },
     {
@@ -49,6 +51,9 @@
               <PostCard {post} compact />
             {/each}
           </div>
+          {#if column.composer}
+            <TimelineLoadMore compact />
+          {/if}
         {/if}
       </div>
     </div>

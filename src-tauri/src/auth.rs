@@ -22,7 +22,7 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 use url::Url;
 
-use crate::error::AuthError;
+use crate::error::AppError;
 
 const DOH_SERVICE_URL: &str = "https://cloudflare-dns.com/dns-query";
 
@@ -31,7 +31,7 @@ type DidResolver = CommonDidResolver<HttpClient>;
 type HandleResolver = AtprotoHandleResolver<DohDnsTxtResolver<HttpClient>, HttpClient>;
 type OAuth = OAuthClient<MemoryStateStore, MemorySessionStore, DidResolver, HandleResolver>;
 type Session = OAuthSession<HttpClient, DidResolver, HandleResolver, MemorySessionStore>;
-type ViewerAgent = Agent<Session>;
+pub(crate) type ViewerAgent = Agent<Session>;
 
 fn scopes() -> Vec<Scope> {
     vec![
@@ -64,7 +64,7 @@ pub struct AccountSummary {
     pub description: Option<String>,
 }
 
-/// Owns the ATrium OAuth client and the currently signed-in agent.
+/// Owns the `ATrium` OAuth client and the currently signed-in agent.
 pub struct AuthService {
     client: OAuth,
     redirect_uri: String,
@@ -73,8 +73,9 @@ pub struct AuthService {
 }
 
 impl AuthService {
-    /// Bind the loopback callback listener and create the ATrium OAuth client.
-    pub fn initialize(app: AppHandle) -> Result<Self, AuthError> {
+    /// Bind the loopback callback listener and create the `ATrium` OAuth client.
+    #[allow(clippy::default_trait_access)] // resolver config types are private to atrium-oauth
+    pub fn initialize(app: AppHandle) -> Result<Self, AppError> {
         let (_, redirect_uri) = spawn_loopback_listener(app)?;
 
         let http_client = Arc::new(HttpClient::default());
@@ -106,7 +107,7 @@ impl AuthService {
             state_store: MemoryStateStore::default(),
             session_store: MemorySessionStore::default(),
         })
-        .map_err(|error| AuthError::Init(error.to_string()))?;
+        .map_err(|error| AppError::Init(error.to_string()))?;
 
         Ok(Self {
             client,
@@ -117,10 +118,10 @@ impl AuthService {
     }
 
     /// Start an authorization flow and return the URL to open in the browser.
-    pub async fn start(&self, handle: &str) -> Result<String, AuthError> {
+    pub async fn start(&self, handle: &str) -> Result<String, AppError> {
         let handle = handle.trim().trim_start_matches('@');
         if handle.is_empty() {
-            return Err(AuthError::EmptyHandle);
+            return Err(AppError::EmptyHandle);
         }
 
         self.client
@@ -133,19 +134,19 @@ impl AuthService {
                 },
             )
             .await
-            .map_err(|error| AuthError::Authorize(error.to_string()))
+            .map_err(|error| AppError::Authorize(error.to_string()))
     }
 
     /// Complete the flow using the callback received on the loopback listener.
     pub async fn complete(
         &self,
         payload: OAuthCallbackPayload,
-    ) -> Result<AccountSummary, AuthError> {
+    ) -> Result<AccountSummary, AppError> {
         if let Some(error) = payload.error {
             let detail = payload.error_description.unwrap_or(error);
-            return Err(AuthError::Callback(detail));
+            return Err(AppError::Callback(detail));
         }
-        let code = payload.code.ok_or(AuthError::IncompleteCallback)?;
+        let code = payload.code.ok_or(AppError::IncompleteCallback)?;
 
         let (session, _) = self
             .client
@@ -160,7 +161,7 @@ impl AuthService {
                 },
             )
             .await
-            .map_err(|error| AuthError::Callback(error.to_string()))?;
+            .map_err(|error| AppError::Callback(error.to_string()))?;
 
         let agent = Arc::new(Agent::new(session));
         let account = fetch_profile(&agent).await?;
@@ -171,14 +172,14 @@ impl AuthService {
     }
 
     /// Re-fetch the signed-in profile. Any expired access token is refreshed by
-    /// ATrium's `OAuthSession` automatically during the request.
-    pub async fn refresh_profile(&self) -> Result<AccountSummary, AuthError> {
+    /// `ATrium`'s `OAuthSession` automatically during the request.
+    pub async fn refresh_profile(&self) -> Result<AccountSummary, AppError> {
         let agent = self
             .agent
             .lock()
             .await
             .clone()
-            .ok_or(AuthError::NotAuthenticated)?;
+            .ok_or(AppError::NotAuthenticated)?;
         let account = fetch_profile(&agent).await?;
         *self.account.lock().await = Some(account.clone());
         Ok(account)
@@ -188,24 +189,33 @@ impl AuthService {
         self.account.lock().await.clone()
     }
 
+    /// Return the authenticated agent, or `NotAuthenticated` when signed out.
+    pub(crate) async fn viewer_agent(&self) -> Result<Arc<ViewerAgent>, AppError> {
+        self.agent
+            .lock()
+            .await
+            .clone()
+            .ok_or(AppError::NotAuthenticated)
+    }
+
     /// Revoke the active session and clear the in-memory agent.
-    pub async fn sign_out(&self) -> Result<(), AuthError> {
+    pub async fn sign_out(&self) -> Result<(), AppError> {
         let account = self.account.lock().await.take();
         *self.agent.lock().await = None;
 
         let Some(account) = account else {
             return Ok(());
         };
-        let did = Did::new(account.did).map_err(|error| AuthError::Revoke(error.to_string()))?;
+        let did = Did::new(account.did).map_err(|error| AppError::Revoke(error.to_string()))?;
         self.client
             .revoke(&did)
             .await
-            .map_err(|error| AuthError::Revoke(error.to_string()))
+            .map_err(|error| AppError::Revoke(error.to_string()))
     }
 }
 
-async fn fetch_profile(agent: &ViewerAgent) -> Result<AccountSummary, AuthError> {
-    let did = agent.did().await.ok_or(AuthError::NotAuthenticated)?;
+async fn fetch_profile(agent: &ViewerAgent) -> Result<AccountSummary, AppError> {
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
     let params = GetProfileParameters {
         actor: did.clone().into(),
     };
@@ -216,7 +226,7 @@ async fn fetch_profile(agent: &ViewerAgent) -> Result<AccountSummary, AuthError>
         .actor
         .get_profile(params.into())
         .await
-        .map_err(|error| AuthError::Profile(error.to_string()))?;
+        .map_err(|error| AppError::Profile(error.to_string()))?;
 
     Ok(AccountSummary {
         did: profile.did.as_ref().to_string(),
@@ -335,12 +345,12 @@ fn respond(mut stream: std::net::TcpStream, status: &str, body: &str) {
 
 /// Bind a temporary loopback listener on an ephemeral port and keep serving
 /// authorization callbacks for the lifetime of the application.
-fn spawn_loopback_listener(app: AppHandle) -> Result<(u16, String), AuthError> {
+fn spawn_loopback_listener(app: AppHandle) -> Result<(u16, String), AppError> {
     let listener =
-        TcpListener::bind(("127.0.0.1", 0)).map_err(|error| AuthError::Init(error.to_string()))?;
+        TcpListener::bind(("127.0.0.1", 0)).map_err(|error| AppError::Init(error.to_string()))?;
     let port = listener
         .local_addr()
-        .map_err(|error| AuthError::Init(error.to_string()))?
+        .map_err(|error| AppError::Init(error.to_string()))?
         .port();
     let redirect_uri = format!("http://127.0.0.1:{port}/callback");
 

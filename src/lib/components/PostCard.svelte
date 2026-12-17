@@ -3,19 +3,23 @@
   import Bookmark from "@lucide/svelte/icons/bookmark";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Heart from "@lucide/svelte/icons/heart";
+  import Link from "@lucide/svelte/icons/link";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Repeat2 from "@lucide/svelte/icons/repeat-2";
   import Share from "@lucide/svelte/icons/share";
+  import { openUrl } from "@tauri-apps/plugin-opener";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
+  import { isTauriRuntime } from "$lib/auth.svelte";
   import { Button } from "$lib/components/ui/button";
-  import type { DemoPost } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
+  import { hostOf, type TimelinePost } from "$lib/post";
+  import { formatRelativeTime } from "$lib/time";
   import { cn } from "$lib/utils";
 
-  let { post, compact = false }: { post: DemoPost; compact?: boolean } =
+  let { post, compact = false }: { post: TimelinePost; compact?: boolean } =
     $props();
 
-  const avatarTones: Record<DemoPost["author"]["tone"], string> = {
+  const avatarTones: Record<TimelinePost["author"]["tone"], string> = {
     teal: "#2d7a73",
     amber: "#8f5a25",
     rose: "#99514f",
@@ -34,6 +38,29 @@
   const likes = $derived(Math.max(0, post.stats.likes + likesDelta));
   const reposts = $derived(Math.max(0, post.stats.reposts + repostsDelta));
 
+  const externalEmbed = $derived(
+    post.embed?.kind === "external" ? post.embed : null,
+  );
+  const imageEmbed = $derived(
+    post.embed?.kind === "images" && post.embed.images.length > 0
+      ? post.embed
+      : null,
+  );
+  const embedSite = $derived(
+    externalEmbed
+      ? externalEmbed.source?.trim() || hostOf(externalEmbed.uri)
+      : "",
+  );
+  const embedMeta = $derived(
+    externalEmbed
+      ? externalEmbed.readingTimeMinutes
+        ? t("post.articleMeta", { n: externalEmbed.readingTimeMinutes })
+        : externalEmbed.article
+          ? t("post.article")
+          : ""
+      : "",
+  );
+
   function toggleLike() {
     const next = !liked;
     likedOverride = next;
@@ -45,6 +72,19 @@
     repostedOverride = next;
     repostsDelta += next ? 1 : -1;
   }
+
+  async function openExternal(event: MouseEvent, uri: string) {
+    event.preventDefault();
+    if (isTauriRuntime()) {
+      try {
+        await openUrl(uri);
+        return;
+      } catch {
+        // Fall through to window.open for preview/web contexts.
+      }
+    }
+    window.open(uri, "_blank", "noopener,noreferrer");
+  }
 </script>
 
 <article
@@ -55,19 +95,30 @@
 >
   <div class="flex gap-3">
     <div class="shrink-0">
-      <div
-        class="grid size-10 place-items-center rounded-full text-sm font-medium text-white"
-        style="background-color: {avatarTones[post.author.tone]};"
-      >
-        {post.author.initial}
-      </div>
+      {#if post.author.avatar}
+        <img
+          src={post.author.avatar}
+          alt=""
+          loading="lazy"
+          class="size-10 rounded-full bg-panel-2 object-cover"
+        />
+      {:else}
+        <div
+          class="grid size-10 place-items-center rounded-full text-sm font-medium text-white"
+          style="background-color: {avatarTones[post.author.tone]};"
+        >
+          {post.author.initial}
+        </div>
+      {/if}
     </div>
 
     <div class="min-w-0 flex-1">
       <div class="flex items-baseline gap-2">
         <span class="truncate text-sm font-medium">{post.author.name}</span>
         <span class="truncate text-xs text-ink-faint">@{post.author.handle}</span>
-        <span class="text-xs tabular-nums text-ink-faint">· {post.time}</span>
+        <span class="text-xs tabular-nums text-ink-faint">
+          · {formatRelativeTime(post.createdAt)}
+        </span>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -78,46 +129,76 @@
         </Button>
       </div>
 
-      <p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">
-        {post.text}
-      </p>
+      {#if post.text}
+        <p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">
+          {post.text}
+        </p>
+      {/if}
 
-      {#if post.embed}
+      {#if externalEmbed}
         <a
-          href="#standard-site"
+          href={externalEmbed.uri}
+          onclick={(event) => void openExternal(event, externalEmbed.uri)}
           class="mt-3 block overflow-hidden rounded-xl border border-line bg-panel transition-colors hover:border-line-strong"
         >
           <div class="flex items-start gap-3 px-4 pt-4">
             <span
               class="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"
             >
-              <StandardSiteLogo />
+              {#if externalEmbed.article}
+                <StandardSiteLogo />
+              {:else}
+                <Link />
+              {/if}
             </span>
             <div class="min-w-0">
-              <div class="text-xs text-ink-faint">{post.embed.site}</div>
+              <div class="text-xs text-ink-faint">{embedSite}</div>
               <div
                 class={cn(
                   "mt-1 font-medium leading-snug text-ink",
                   compact ? "text-sm" : "text-lg",
                 )}
               >
-                {post.embed.title}
+                {externalEmbed.title || embedSite}
               </div>
             </div>
           </div>
-          <p class="mt-3 px-4 text-sm leading-relaxed text-ink-muted">
-            {post.embed.description}
-          </p>
+          {#if externalEmbed.description}
+            <p class="mt-3 px-4 text-sm leading-relaxed text-ink-muted">
+              {externalEmbed.description}
+            </p>
+          {/if}
           <div
             class="mt-3 flex items-center justify-between border-t border-line px-4 py-2.5 text-xs text-ink-faint"
           >
-            <span>{post.embed.meta}</span>
+            <span>{embedMeta}</span>
             <span class="flex items-center gap-1 font-medium text-brand">
               {t("post.read")}
               <ArrowUpRight />
             </span>
           </div>
         </a>
+      {:else if imageEmbed}
+        <div
+          class={cn(
+            "mt-3 grid gap-1 overflow-hidden rounded-xl border border-line",
+            imageEmbed.images.length === 1 ? "grid-cols-1" : "grid-cols-2",
+          )}
+        >
+          {#each imageEmbed.images as image, index (index)}
+            <img
+              src={image.url}
+              alt={image.alt}
+              loading="lazy"
+              class={cn(
+                "w-full bg-panel object-cover",
+                imageEmbed.images.length === 1
+                  ? "max-h-[420px]"
+                  : "aspect-square",
+              )}
+            />
+          {/each}
+        </div>
       {/if}
 
       <div class="mt-3 flex items-center gap-1 text-ink-faint">

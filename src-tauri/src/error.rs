@@ -1,12 +1,12 @@
 use serde::{Serialize, Serializer};
 use thiserror::Error;
 
-/// Errors surfaced by the authentication layer and Tauri commands.
+/// Errors surfaced by Tauri commands.
 ///
 /// `code` is a stable identifier localized by the frontend; `detail` is
 /// non-localized technical context from the underlying library or server.
 #[derive(Debug, Error)]
-pub enum AuthError {
+pub enum AppError {
     #[error("Failed to initialize authentication: {0}")]
     Init(String),
     #[error("Handle or DID is empty")]
@@ -23,11 +23,13 @@ pub enum AuthError {
     OAuthNotStarted,
     #[error("Failed to fetch profile: {0}")]
     Profile(String),
+    #[error("Failed to load timeline: {0}")]
+    Timeline(String),
     #[error("Failed to clear session: {0}")]
     Revoke(String),
 }
 
-impl AuthError {
+impl AppError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Init(_) => "init",
@@ -38,6 +40,7 @@ impl AuthError {
             Self::NotAuthenticated => "notAuthenticated",
             Self::OAuthNotStarted => "notStarted",
             Self::Profile(_) => "profile",
+            Self::Timeline(_) => "timeline",
             Self::Revoke(_) => "revoke",
         }
     }
@@ -48,6 +51,7 @@ impl AuthError {
             | Self::Authorize(detail)
             | Self::Callback(detail)
             | Self::Profile(detail)
+            | Self::Timeline(detail)
             | Self::Revoke(detail) => Some(detail),
             Self::EmptyHandle
             | Self::IncompleteCallback
@@ -58,21 +62,41 @@ impl AuthError {
 }
 
 #[derive(Serialize)]
-struct AuthErrorPayload<'a> {
+struct AppErrorPayload<'a> {
     code: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     detail: Option<&'a str>,
 }
 
-impl Serialize for AuthError {
+impl Serialize for AppError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        AuthErrorPayload {
+        AppErrorPayload {
             code: self.code(),
             detail: self.detail(),
         }
         .serialize(serializer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serializes_code_and_detail() {
+        let value = serde_json::to_value(AppError::Timeline("boom".into())).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({ "code": "timeline", "detail": "boom" })
+        );
+    }
+
+    #[test]
+    fn omits_absent_detail() {
+        let value = serde_json::to_value(AppError::NotAuthenticated).unwrap();
+        assert_eq!(value, serde_json::json!({ "code": "notAuthenticated" }));
     }
 }

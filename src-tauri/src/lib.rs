@@ -1,11 +1,13 @@
 mod auth;
 mod error;
+mod timeline;
 
 use std::sync::Arc;
 
 use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
-use error::AuthError;
+use error::AppError;
 use tauri::State;
+use timeline::TimelinePage;
 use tokio::sync::OnceCell;
 
 #[derive(Default)]
@@ -16,7 +18,7 @@ struct AppState {
 async fn auth_service(
     app: tauri::AppHandle,
     state: &State<'_, AppState>,
-) -> Result<Arc<AuthService>, AuthError> {
+) -> Result<Arc<AuthService>, AppError> {
     state
         .auth
         .get_or_try_init(|| async { AuthService::initialize(app).map(Arc::new) })
@@ -29,7 +31,7 @@ async fn oauth_start(
     handle: String,
     app: tauri::AppHandle,
     state: State<'_, AppState>,
-) -> Result<String, AuthError> {
+) -> Result<String, AppError> {
     let service = auth_service(app, &state).await?;
     service.start(&handle).await
 }
@@ -38,21 +40,21 @@ async fn oauth_start(
 async fn oauth_complete(
     callback: OAuthCallbackPayload,
     state: State<'_, AppState>,
-) -> Result<AccountSummary, AuthError> {
-    let service = state.auth.get().ok_or(AuthError::OAuthNotStarted)?;
+) -> Result<AccountSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::OAuthNotStarted)?;
     service.complete(callback).await
 }
 
 #[tauri::command]
-async fn oauth_refresh_profile(state: State<'_, AppState>) -> Result<AccountSummary, AuthError> {
-    let service = state.auth.get().ok_or(AuthError::NotAuthenticated)?;
+async fn oauth_refresh_profile(state: State<'_, AppState>) -> Result<AccountSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     service.refresh_profile().await
 }
 
 #[tauri::command]
 async fn oauth_current_account(
     state: State<'_, AppState>,
-) -> Result<Option<AccountSummary>, AuthError> {
+) -> Result<Option<AccountSummary>, AppError> {
     let Some(service) = state.auth.get() else {
         return Ok(None);
     };
@@ -60,11 +62,21 @@ async fn oauth_current_account(
 }
 
 #[tauri::command]
-async fn oauth_logout(state: State<'_, AppState>) -> Result<(), AuthError> {
+async fn oauth_logout(state: State<'_, AppState>) -> Result<(), AppError> {
     let Some(service) = state.auth.get() else {
         return Ok(());
     };
     service.sign_out().await
+}
+
+#[tauri::command]
+async fn get_timeline(
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<TimelinePage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    timeline::fetch_timeline(&agent, cursor).await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -77,7 +89,8 @@ pub fn run() {
             oauth_complete,
             oauth_refresh_profile,
             oauth_current_account,
-            oauth_logout
+            oauth_logout,
+            get_timeline
         ])
         .run(tauri::generate_context!());
 
