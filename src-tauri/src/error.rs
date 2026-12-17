@@ -39,6 +39,8 @@ pub enum AppError {
     PostAction(String),
     #[error("Failed to update follow: {0}")]
     Follow(String),
+    #[error("Failed to update Standard.site reaction: {0}")]
+    StandardSite(String),
     #[error("Chat request failed: {0}")]
     Chat(String),
 }
@@ -62,6 +64,7 @@ impl AppError {
             Self::Thread(_) => "thread",
             Self::PostAction(_) => "postAction",
             Self::Follow(_) => "follow",
+            Self::StandardSite(_) => "standardSite",
             Self::Chat(_) => "chat",
         }
     }
@@ -80,6 +83,7 @@ impl AppError {
             | Self::Thread(detail)
             | Self::PostAction(detail)
             | Self::Follow(detail)
+            | Self::StandardSite(detail)
             | Self::Chat(detail) => Some(detail),
             Self::IncompleteCallback
             | Self::NotAuthenticated

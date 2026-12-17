@@ -333,6 +333,24 @@ async fn unbookmark_post(uri: String, state: State<'_, AppState>) -> Result<(), 
 }
 
 #[tauri::command]
+async fn toggle_standard_site_reaction(
+    subject_uri: String,
+    publication: bool,
+    current_uri: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::toggle_standard_site_reaction(
+        &agent,
+        &subject_uri,
+        publication,
+        current_uri.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
 async fn follow_actor(did: String, state: State<'_, AppState>) -> Result<String, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -400,6 +418,7 @@ pub fn run() {
             unrepost_post,
             bookmark_post,
             unbookmark_post,
+            toggle_standard_site_reaction,
             follow_actor,
             unfollow_actor,
             start_following_stream,

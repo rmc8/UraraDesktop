@@ -8,6 +8,7 @@ import {
 } from "$lib/notifications.svelte";
 import { clearPostActions } from "$lib/postActions.svelte";
 import { clearProfile } from "$lib/profile.svelte";
+import { clearStandardSiteActions } from "$lib/standardSiteActions.svelte";
 import { clearSavedFeeds } from "$lib/savedFeeds.svelte";
 import { clearSearch } from "$lib/search.svelte";
 import { clearThread } from "$lib/thread.svelte";
@@ -58,6 +59,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearSearch();
           clearThread();
           clearPostActions();
+          clearStandardSiteActions();
           clearTimeline();
           loadAllFeeds();
           void refreshUnreadCount();
@@ -74,6 +76,7 @@ export function initTimelineLifecycle(preview: boolean): void {
         clearSearch();
         clearThread();
         clearPostActions();
+        clearStandardSiteActions();
         clearTimeline();
       });
     }

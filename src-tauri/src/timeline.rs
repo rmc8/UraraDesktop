@@ -17,6 +17,7 @@ use atrium_api::app::bsky::embed::video::View as VideoView;
 use atrium_api::app::bsky::feed::defs::{FeedViewPost, PostView, PostViewEmbedRefs};
 use atrium_api::app::bsky::feed::post;
 use atrium_api::app::bsky::feed::{get_feed, get_feed_generators, get_posts, get_timeline};
+use atrium_api::com::atproto::repo::strong_ref;
 use atrium_api::types::{Object, TryFromUnknown, Union};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -116,6 +117,8 @@ pub enum PostEmbed {
         #[serde(skip_serializing_if = "Option::is_none")]
         thumb: Option<String>,
         article: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        standard_site: Option<StandardSiteInfo>,
     },
     Images {
         images: Vec<PostImage>,
@@ -167,6 +170,25 @@ pub enum QuoteUnavailable {
     Detached,
     NotFound,
     Unsupported,
+}
+
+/// Which Standard.site subject an external embed points at.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StandardSiteKind {
+    Document,
+    Publication,
+}
+
+/// Standard.site viewer state attached to an external embed.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StandardSiteInfo {
+    pub kind: StandardSiteKind,
+    pub subject_uri: String,
+    pub count: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reaction_uri: Option<String>,
 }
 
 /// One image inside an images embed.
@@ -460,6 +482,44 @@ fn map_media_union(media: Union<ViewMediaRefs>) -> Option<PostEmbed> {
     }
 }
 
+fn uri_collection(uri: &str) -> Option<&str> {
+    let rest = uri.strip_prefix("at://")?;
+    let mut parts = rest.split('/');
+    parts.next()?;
+    parts.next()
+}
+
+fn standard_site_subject_uri(
+    references: Option<Vec<strong_ref::Main>>,
+    collection: &str,
+) -> Option<String> {
+    references?.into_iter().find_map(|reference| {
+        let Object {
+            data: reference, ..
+        } = reference;
+        (uri_collection(&reference.uri) == Some(collection)).then_some(reference.uri)
+    })
+}
+
+fn map_standard_site(
+    kind: StandardSiteKind,
+    references: Option<Vec<strong_ref::Main>>,
+    count: Option<usize>,
+    reaction_uri: Option<String>,
+) -> Option<StandardSiteInfo> {
+    let collection = match kind {
+        StandardSiteKind::Document => "site.standard.document",
+        StandardSiteKind::Publication => "site.standard.publication",
+    };
+    let subject_uri = standard_site_subject_uri(references, collection)?;
+    Some(StandardSiteInfo {
+        kind,
+        subject_uri,
+        count: i64::try_from(count.unwrap_or(0)).unwrap_or(i64::MAX),
+        reaction_uri,
+    })
+}
+
 fn map_external_view(view: ExternalView) -> Option<PostEmbed> {
     let Object { data: view, .. } = view;
     let Object { data: external, .. } = view.external;
@@ -467,33 +527,62 @@ fn map_external_view(view: ExternalView) -> Option<PostEmbed> {
         return None;
     }
 
-    let article_data = match view.data {
-        Some(Union::Refs(ExternalViewDataRefs::ViewArticle(article))) => Some(*article),
-        _ => None,
-    };
-    let article = article_data.is_some();
-    let reading_time_minutes = external.reading_time.or_else(|| {
-        article_data.and_then(|article| {
-            let Object { data: article, .. } = article;
-            article
-                .reading_time
-                .and_then(|minutes| i64::try_from(minutes.get()).ok())
-        })
-    });
+    let reading_time = external.reading_time;
+    let thumb = external.thumb.filter(|url| is_http_url(url));
     let source = external.source.map(|source| {
         let Object { data: source, .. } = source;
         source.title
     });
-    let thumb = external.thumb.filter(|url| is_http_url(url));
+
+    let (article, standard_site, data_reading_time, data_thumb) = match view.data {
+        Some(Union::Refs(ExternalViewDataRefs::ViewArticle(article))) => {
+            let Object { data: article, .. } = *article;
+            let reaction_uri = article.viewer.and_then(|viewer| {
+                let Object { data: viewer, .. } = viewer;
+                viewer.like
+            });
+            let standard_site = map_standard_site(
+                StandardSiteKind::Document,
+                article.associated_refs,
+                article.like_count,
+                reaction_uri,
+            );
+            let reading_time = article
+                .reading_time
+                .and_then(|minutes| i64::try_from(minutes.get()).ok());
+            let image = article.image.filter(|url| is_http_url(url));
+            (true, standard_site, reading_time, image)
+        }
+        Some(Union::Refs(ExternalViewDataRefs::ViewArticlePublication(publication))) => {
+            let Object {
+                data: publication, ..
+            } = *publication;
+            let reaction_uri = publication.viewer.and_then(|viewer| {
+                let Object { data: viewer, .. } = viewer;
+                viewer.subscription
+            });
+            let standard_site = map_standard_site(
+                StandardSiteKind::Publication,
+                publication.associated_refs,
+                publication.subscription_count,
+                reaction_uri,
+            );
+            let image = publication.image.filter(|url| is_http_url(url));
+            let logo = publication.logo.filter(|url| is_http_url(url));
+            (false, standard_site, None, image.or(logo))
+        }
+        _ => (false, None, None, None),
+    };
 
     Some(PostEmbed::External {
         uri: external.uri,
         title: external.title,
         description: external.description,
         source,
-        reading_time_minutes,
-        thumb,
+        reading_time_minutes: data_reading_time.or(reading_time),
+        thumb: thumb.or(data_thumb),
         article,
+        standard_site,
     })
 }
 
@@ -834,6 +923,140 @@ mod tests {
         assert_eq!(reading_time_minutes, Some(3));
         assert_eq!(thumb.as_deref(), Some("https://cdn.example/thumb.jpg"));
         assert!(article);
+    }
+
+    #[test]
+    fn maps_standard_site_document_embed() {
+        let output = feed_from(serde_json::json!({
+            "feed": [
+                {
+                    "post": {
+                        "uri": "at://did:plc:alice/app.bsky.feed.post/sd1",
+                        "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                        "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                        "record": {
+                            "$type": "app.bsky.feed.post",
+                            "createdAt": "2026-01-01T00:00:00.000Z",
+                            "text": "Read this"
+                        },
+                        "indexedAt": "2026-01-01T00:00:01.000Z",
+                        "embed": {
+                            "$type": "app.bsky.embed.external#view",
+                            "external": {
+                                "uri": "https://blog.example.com/entry",
+                                "title": "Longform Entry",
+                                "description": "Details",
+                                "thumb": "https://cdn.example/thumb.jpg"
+                            },
+                            "data": {
+                                "$type": "app.bsky.embed.external#viewArticle",
+                                "uri": "https://blog.example.com/entry",
+                                "title": "Longform Entry",
+                                "description": "Details",
+                                "associatedRefs": [
+                                    {
+                                        "uri": "at://did:plc:abc/site.standard.publication/main",
+                                        "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"
+                                    },
+                                    {
+                                        "uri": "at://did:plc:abc/site.standard.document/entry1",
+                                        "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"
+                                    }
+                                ],
+                                "likeCount": 7,
+                                "readingTime": 4,
+                                "viewer": {
+                                    "like": "at://did:plc:me/site.standard.graph.recommend/r1"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        }));
+        let first = output.feed.into_iter().find_map(map_feed_post).unwrap();
+        let Some(PostEmbed::External {
+            article,
+            reading_time_minutes,
+            standard_site: Some(document),
+            ..
+        }) = first.embed
+        else {
+            panic!("expected Standard.site document embed");
+        };
+        assert!(article);
+        assert_eq!(reading_time_minutes, Some(4));
+        assert!(matches!(document.kind, StandardSiteKind::Document));
+        assert_eq!(
+            document.subject_uri,
+            "at://did:plc:abc/site.standard.document/entry1"
+        );
+        assert_eq!(document.count, 7);
+        assert_eq!(
+            document.reaction_uri.as_deref(),
+            Some("at://did:plc:me/site.standard.graph.recommend/r1")
+        );
+    }
+
+    #[test]
+    fn maps_standard_site_publication_embed() {
+        let output = feed_from(serde_json::json!({
+            "feed": [{
+                "post": {
+                    "uri": "at://did:plc:alice/app.bsky.feed.post/sd2",
+                    "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                    "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                    "record": {
+                        "$type": "app.bsky.feed.post",
+                        "createdAt": "2026-01-01T00:00:00.000Z",
+                        "text": "Subscribe"
+                    },
+                    "indexedAt": "2026-01-01T00:00:01.000Z",
+                    "embed": {
+                        "$type": "app.bsky.embed.external#view",
+                        "external": {
+                            "uri": "https://pub.example.com/",
+                            "title": "My Publication",
+                            "description": "Weekly essays"
+                        },
+                        "data": {
+                            "$type": "app.bsky.embed.external#viewArticlePublication",
+                            "uri": "https://pub.example.com/",
+                            "title": "My Publication",
+                            "description": "Weekly essays",
+                            "associatedRefs": [{
+                                "uri": "at://did:plc:abc/site.standard.publication/main",
+                                "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"
+                            }],
+                            "subscriptionCount": 12,
+                            "viewer": {
+                                "subscription": "at://did:plc:me/site.standard.graph.subscription/s1"
+                            }
+                        }
+                    }
+                }
+            }]
+        }));
+        let post = output.feed.into_iter().find_map(map_feed_post).unwrap();
+        let Some(PostEmbed::External {
+            article,
+            standard_site: Some(publication),
+            ..
+        }) = post.embed
+        else {
+            panic!("expected Standard.site publication embed");
+        };
+        assert!(!article);
+        assert!(matches!(publication.kind, StandardSiteKind::Publication));
+        assert_eq!(
+            publication.subject_uri,
+            "at://did:plc:abc/site.standard.publication/main"
+        );
+        assert_eq!(publication.count, 12);
+        assert_eq!(
+            publication.reaction_uri.as_deref(),
+            Some("at://did:plc:me/site.standard.graph.subscription/s1")
+        );
     }
 
     #[test]

@@ -1,9 +1,12 @@
 <script lang="ts">
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+  import Check from "@lucide/svelte/icons/check";
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Link from "@lucide/svelte/icons/link";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Play from "@lucide/svelte/icons/play";
+  import Plus from "@lucide/svelte/icons/plus";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import EmbedVideo from "./EmbedVideo.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
@@ -12,6 +15,10 @@
   import { isTauriRuntime } from "$lib/auth.svelte";
   import { extractExternalEmbedPlayer } from "$lib/externalPlayer";
   import { t } from "$lib/i18n.svelte";
+  import {
+    standardSiteActionFor,
+    toggleStandardSite,
+  } from "$lib/standardSiteActions.svelte";
   import {
     hostOf,
     type ExternalEmbed,
@@ -38,6 +45,10 @@
   const videoEmbed = $derived(embed.kind === "video" ? embed : null);
   const externalPlayer = $derived(
     externalEmbed ? extractExternalEmbedPlayer(externalEmbed.uri) : null,
+  );
+  const standardSite = $derived(externalEmbed?.standardSite ?? null);
+  const standardSiteAction = $derived(
+    standardSite ? standardSiteActionFor(standardSite) : null,
   );
   const embedSite = $derived(
     externalEmbed
@@ -182,14 +193,25 @@
           <span
             class="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"
           >
-            {#if external.article}
+            {#if standardSite || external.article}
               <StandardSiteLogo />
             {:else}
               <Link />
             {/if}
           </span>
           <div class="min-w-0">
-            <div class="text-xs text-ink-faint">{embedSite}</div>
+            <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-ink-faint">
+              {#if standardSite}
+                <span class="inline-flex items-center gap-1 font-medium text-brand">
+                  <StandardSiteLogo class="size-3.5" />
+                  {standardSite.kind === "publication"
+                    ? t("embed.standardSite.publication")
+                    : t("embed.standardSite.document")}
+                </span>
+                <span aria-hidden="true">·</span>
+              {/if}
+              <span class="truncate">{embedSite}</span>
+            </div>
             <div
               class={cn(
                 "mt-1 font-medium leading-snug text-ink",
@@ -213,18 +235,66 @@
       </a>
     </div>
     <div
-      class="mt-3 flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-xs text-ink-faint"
+      class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-xs text-ink-faint"
     >
       <span>{embedMeta}</span>
-      <a
-        href={external.uri}
-        onclick={(event) => void openExternal(event, external.uri)}
-        class="flex items-center gap-1 font-medium text-brand hover:underline"
-      >
-        {t("post.read")}
-        <ArrowUpRight />
-      </a>
+      <div class="flex items-center gap-2">
+        {#if standardSite && standardSiteAction}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={standardSiteAction.pending}
+            aria-pressed={standardSiteAction.reacted}
+            onclick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              void toggleStandardSite(standardSite);
+            }}
+            class={cn(
+              "h-7 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums transition-colors",
+              standardSiteAction.reacted
+                ? "text-brand hover:bg-brand-soft hover:text-brand"
+                : "text-ink-muted hover:bg-panel-2 hover:text-ink",
+            )}
+          >
+            {#if standardSiteAction.pending}
+              <LoaderCircle data-icon="inline-start" class="animate-spin" />
+            {:else if standardSiteAction.reacted}
+              <Check data-icon="inline-start" />
+            {:else}
+              <Plus data-icon="inline-start" />
+            {/if}
+            {standardSite.kind === "publication"
+              ? t("embed.standardSite.subscribe")
+              : t("embed.standardSite.recommend")}
+            {#if standardSiteAction.count > 0}
+              <span
+                class={standardSiteAction.reacted
+                  ? "text-brand"
+                  : "text-ink-faint"}
+              >
+                {standardSiteAction.count}
+              </span>
+            {/if}
+          </Button>
+        {/if}
+        <a
+          href={external.uri}
+          onclick={(event) => void openExternal(event, external.uri)}
+          class="flex items-center gap-1 font-medium text-brand hover:underline"
+        >
+          {t("post.read")}
+          <ArrowUpRight />
+        </a>
+      </div>
     </div>
+    {#if standardSiteAction?.error}
+      <p class="px-4 pb-3 text-xs leading-relaxed text-danger">
+        {t("embed.standardSite.error", {
+          detail: standardSiteAction.error.detail ?? "",
+        })}
+      </p>
+    {/if}
   </div>
 {:else if videoEmbed}
   <EmbedVideo embed={videoEmbed} {compact} />

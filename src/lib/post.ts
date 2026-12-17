@@ -9,6 +9,15 @@ export interface PostAuthor {
   tone: AuthorTone;
 }
 
+export type StandardSiteKind = "document" | "publication";
+
+export interface StandardSiteInfo {
+  kind: StandardSiteKind;
+  subjectUri: string;
+  count: number;
+  reactionUri?: string | null;
+}
+
 export interface ExternalEmbed {
   kind: "external";
   uri: string;
@@ -18,6 +27,7 @@ export interface ExternalEmbed {
   readingTimeMinutes: number | null;
   thumb?: string | null;
   article: boolean;
+  standardSite?: StandardSiteInfo | null;
 }
 
 export interface PostImage {

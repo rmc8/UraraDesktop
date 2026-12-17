@@ -8,6 +8,10 @@ use crate::viewer::ViewerAgent;
 
 const POST_COLLECTION: &str = "app.bsky.feed.post";
 const FOLLOW_COLLECTION: &str = "app.bsky.graph.follow";
+const STANDARD_DOCUMENT_COLLECTION: &str = "site.standard.document";
+const STANDARD_PUBLICATION_COLLECTION: &str = "site.standard.publication";
+const STANDARD_RECOMMEND_COLLECTION: &str = "site.standard.graph.recommend";
+const STANDARD_SUBSCRIPTION_COLLECTION: &str = "site.standard.graph.subscription";
 
 fn parse_at_uri(uri: &str) -> Result<(AtIdentifier, Nsid, RecordKey), String> {
     let rest = uri.strip_prefix("at://").ok_or("invalid AT URI")?;
@@ -225,6 +229,86 @@ pub async fn unbookmark_post(agent: &ViewerAgent, post_uri: &str) -> Result<(), 
         .map_err(AppError::PostAction)
 }
 
+fn standard_site_graph_collection(publication: bool) -> &'static str {
+    if publication {
+        STANDARD_SUBSCRIPTION_COLLECTION
+    } else {
+        STANDARD_RECOMMEND_COLLECTION
+    }
+}
+
+fn build_standard_site_record(publication: bool, subject_uri: &str) -> Result<Unknown, String> {
+    let expected_collection = if publication {
+        STANDARD_PUBLICATION_COLLECTION
+    } else {
+        STANDARD_DOCUMENT_COLLECTION
+    };
+    let (_, collection, _) = parse_at_uri(subject_uri)?;
+    if collection.as_str() != expected_collection {
+        return Err("unexpected Standard.site subject".into());
+    }
+    let collection = standard_site_graph_collection(publication);
+    let value = if publication {
+        serde_json::json!({
+            "$type": collection,
+            "publication": subject_uri,
+            "createdAt": Datetime::now().as_str(),
+        })
+    } else {
+        serde_json::json!({
+            "$type": collection,
+            "document": subject_uri,
+            "createdAt": Datetime::now().as_str(),
+        })
+    };
+    value.try_into_unknown().map_err(|error| error.to_string())
+}
+
+/// Toggle the active account's Standard.site recommend or subscription record.
+///
+/// Passing an existing record URI removes it and returns `None`; otherwise a
+/// new record is created for the subject and its URI is returned.
+///
+/// # Errors
+///
+/// Returns [`AppError::StandardSite`] when the subject is invalid or the record
+/// cannot be created or deleted.
+pub async fn toggle_standard_site_reaction(
+    agent: &ViewerAgent,
+    subject_uri: &str,
+    publication: bool,
+    current_uri: Option<&str>,
+) -> Result<Option<String>, AppError> {
+    let collection = standard_site_graph_collection(publication);
+    if let Some(uri) = current_uri {
+        delete_own_record(agent, uri, collection)
+            .await
+            .map_err(|error| match error {
+                AppError::PostAction(detail) => AppError::StandardSite(detail),
+                other => other,
+            })?;
+        return Ok(None);
+    }
+    let record =
+        build_standard_site_record(publication, subject_uri).map_err(AppError::StandardSite)?;
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let collection =
+        Nsid::new(collection.into()).map_err(|error| AppError::StandardSite(error.into()))?;
+    let input = create_record::InputData {
+        collection,
+        record,
+        repo: did.into(),
+        rkey: None,
+        swap_commit: None,
+        validate: None,
+    };
+    let output = agent
+        .create_record(input.into())
+        .await
+        .map_err(AppError::StandardSite)?;
+    Ok(Some(output.uri))
+}
+
 fn build_follow_record(subject: &str) -> Result<Unknown, String> {
     let subject = subject
         .parse::<Did>()
@@ -314,6 +398,36 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn builds_standard_site_reaction_records() {
+        let document =
+            build_standard_site_record(false, "at://did:plc:alice/site.standard.document/post-1")
+                .unwrap();
+        let json = serde_json::to_value(document).unwrap();
+        assert_eq!(json["$type"], "site.standard.graph.recommend");
+        assert_eq!(
+            json["document"],
+            "at://did:plc:alice/site.standard.document/post-1"
+        );
+        assert!(json["createdAt"].is_string());
+
+        let publication =
+            build_standard_site_record(true, "at://did:plc:alice/site.standard.publication/main")
+                .unwrap();
+        let json = serde_json::to_value(publication).unwrap();
+        assert_eq!(json["$type"], "site.standard.graph.subscription");
+        assert_eq!(
+            json["publication"],
+            "at://did:plc:alice/site.standard.publication/main"
+        );
+
+        assert!(
+            build_standard_site_record(false, "at://did:plc:alice/site.standard.publication/main")
+                .is_err()
+        );
+        assert!(build_standard_site_record(true, "https://example.com/publication").is_err());
     }
 
     #[test]
