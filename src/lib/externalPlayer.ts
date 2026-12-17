@@ -34,6 +34,12 @@ function youtubeVideoId(host: string, segments: string[], query: string) {
   return raw && YOUTUBE_ID.test(raw) ? raw : null;
 }
 
+function twitchParent(): string {
+  return typeof window !== "undefined" && window.location.hostname
+    ? window.location.hostname
+    : "localhost";
+}
+
 /**
  * Resolve an external URL to a provider embed when one is known.
  * Ported from Urara's Android `ExternalEmbedPlayer.kt`.
@@ -50,7 +56,8 @@ export function extractExternalEmbedPlayer(
   const host = url.hostname
     .toLowerCase()
     .replace(/^www\./, "")
-    .replace(/^m\./, "");
+    .replace(/^m\./, "")
+    .replace(/^geo\./, "");
   const segments = url.pathname.split("/").filter(Boolean);
 
   const youtubeId = youtubeVideoId(host, segments, url.search.replace(/^\?/, ""));
@@ -61,23 +68,40 @@ export function extractExternalEmbedPlayer(
     };
   }
 
+  if (host === "clips.twitch.tv") {
+    const slug = segments[0];
+    if (!slug) return null;
+    const parent = twitchParent();
+    return {
+      embedUrl: `https://clips.twitch.tv/embed?clip=${encodeURIComponent(slug)}&parent=${encodeURIComponent(parent)}&autoplay=true`,
+      aspectRatio: DEFAULT_ASPECT_RATIO,
+    };
+  }
+
   switch (host) {
     case "vimeo.com": {
-      const id = segments[0] && /^\d+$/.test(segments[0]) ? segments[0] : null;
-      if (!id) return null;
+      const index = segments.findIndex((segment) => /^\d+$/.test(segment));
+      if (index < 0) return null;
+      const id = segments[index];
+      const hashSegment = segments[index + 1];
+      const hash =
+        hashSegment && /^[A-Za-z0-9]+$/.test(hashSegment) ? hashSegment : null;
       return {
-        embedUrl: `https://player.vimeo.com/video/${id}?autoplay=1`,
+        embedUrl: `https://player.vimeo.com/video/${id}?${hash ? `h=${hash}&` : ""}autoplay=1`,
         aspectRatio: DEFAULT_ASPECT_RATIO,
       };
     }
     case "twitch.tv": {
-      const parent =
-        typeof window !== "undefined" && window.location.hostname
-          ? window.location.hostname
-          : "localhost";
+      const parent = twitchParent();
       if (segments[0] === "videos" && segments[1] && /^\d+$/.test(segments[1])) {
         return {
           embedUrl: `https://player.twitch.tv/?video=${segments[1]}&parent=${encodeURIComponent(parent)}&autoplay=true`,
+          aspectRatio: DEFAULT_ASPECT_RATIO,
+        };
+      }
+      if (segments[1] === "clip" && segments[2]) {
+        return {
+          embedUrl: `https://clips.twitch.tv/embed?clip=${encodeURIComponent(segments[2])}&parent=${encodeURIComponent(parent)}&autoplay=true`,
           aspectRatio: DEFAULT_ASPECT_RATIO,
         };
       }
@@ -90,8 +114,9 @@ export function extractExternalEmbedPlayer(
       return null;
     }
     case "open.spotify.com": {
-      const type = segments[0];
-      const id = segments[1];
+      const offset = segments[0]?.startsWith("intl-") ? 1 : 0;
+      const type = segments[offset];
+      const id = segments[offset + 1];
       if (
         !type ||
         !id ||
@@ -104,7 +129,8 @@ export function extractExternalEmbedPlayer(
         aspectRatio: DEFAULT_ASPECT_RATIO,
       };
     }
-    case "music.apple.com": {
+    case "music.apple.com":
+    case "itunes.apple.com": {
       if (segments.length < 3) return null;
       return {
         embedUrl: `https://embed.music.apple.com${url.pathname}${url.search}`,
