@@ -6,6 +6,7 @@
   import type { LucideIcon } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
+  import { SETTINGS_DIALOG_CLASS } from "$lib/dialogSize";
   import { t } from "$lib/i18n.svelte";
   import {
     ACCENT_IDS,
@@ -54,7 +55,7 @@
 </script>
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="sm:max-w-xl">
+  <Dialog.Content class={SETTINGS_DIALOG_CLASS}>
     <Dialog.Header>
       <Dialog.Title>{t("theme.settingsTitle")}</Dialog.Title>
     </Dialog.Header>

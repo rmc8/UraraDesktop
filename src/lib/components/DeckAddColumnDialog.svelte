@@ -29,6 +29,7 @@
     type DeckBuiltInKind,
   } from "$lib/deck.svelte";
   import { displayColumnTitle } from "$lib/deckPresentation";
+  import { SETTINGS_DIALOG_CLASS } from "$lib/dialogSize";
   import { t } from "$lib/i18n.svelte";
   import {
     loadSavedFeeds,
@@ -263,7 +264,7 @@
 {/snippet}
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="sm:max-w-xl">
+  <Dialog.Content class={SETTINGS_DIALOG_CLASS}>
     <Dialog.Header>
       <Dialog.Title>{t("deck.pickTitle")}</Dialog.Title>
       <Dialog.Description>{t("deck.pickDescription")}</Dialog.Description>

@@ -17,6 +17,7 @@
     removeColumn,
   } from "$lib/deck.svelte";
   import { deckColumnTitle } from "$lib/deckPresentation";
+  import { SETTINGS_DIALOG_CLASS } from "$lib/dialogSize";
   import { t } from "$lib/i18n.svelte";
   import { loadSavedFeeds } from "$lib/savedFeeds.svelte";
   import { loadSavedLists } from "$lib/savedLists.svelte";
@@ -45,13 +46,13 @@
     if (!open) closeDeckManage();
   }}
 >
-  <Dialog.Content class="sm:max-w-md">
+  <Dialog.Content class={SETTINGS_DIALOG_CLASS}>
     <Dialog.Header>
       <Dialog.Title>{t("deck.manageTitle")}</Dialog.Title>
       <Dialog.Description>{t("deck.manageDescription")}</Dialog.Description>
     </Dialog.Header>
 
-    <div class="flex max-h-80 flex-col gap-1 overflow-y-auto">
+    <div class="flex max-h-[60vh] flex-col gap-1 overflow-y-auto">
       {#each deck.columns as column, index (column.id)}
         <div
           class="flex h-10 items-center gap-1 rounded-lg border border-line pl-2.5 pr-1"
