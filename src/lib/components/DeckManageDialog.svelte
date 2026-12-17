@@ -22,7 +22,7 @@
     manageColumnDrag,
     startManageColumnDrag,
   } from "$lib/deckDrag.svelte";
-  import { SETTINGS_DIALOG_CLASS } from "$lib/dialogSize";
+  import { settingsDialogClass } from "$lib/dialogSize";
   import { t } from "$lib/i18n.svelte";
   import { loadSavedFeeds } from "$lib/savedFeeds.svelte";
   import { loadSavedLists } from "$lib/savedLists.svelte";
@@ -51,7 +51,7 @@
     if (!open) closeDeckManage();
   }}
 >
-  <Dialog.Content class={SETTINGS_DIALOG_CLASS}>
+  <Dialog.Content class={settingsDialogClass("large")}>
     <Dialog.Header>
       <Dialog.Title>{t("deck.manageTitle")}</Dialog.Title>
       <Dialog.Description>{t("deck.manageDescription")}</Dialog.Description>

@@ -10,7 +10,7 @@
     updateColumnSettings,
     type DeckColumnWidth,
   } from "$lib/deck.svelte";
-  import { SETTINGS_DIALOG_CLASS } from "$lib/dialogSize";
+  import { settingsDialogClass } from "$lib/dialogSize";
   import { t } from "$lib/i18n.svelte";
 
   const column = $derived(
@@ -52,16 +52,14 @@
     if (!open) closeColumnSettings();
   }}
 >
-  <Dialog.Content class={SETTINGS_DIALOG_CLASS}>
+  <Dialog.Content class={settingsDialogClass("small")}>
     <Dialog.Header>
       <Dialog.Title>{t("deck.settingsTitle")}</Dialog.Title>
     </Dialog.Header>
 
     {#if column}
       <div
-        class={isFeed
-          ? "grid min-h-0 flex-1 content-start gap-6 overflow-y-auto md:grid-cols-2"
-          : "flex min-h-0 max-w-xl flex-1 flex-col gap-5 overflow-y-auto"}
+        class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto"
       >
         <div class="flex flex-col gap-2">
           <span class="text-xs font-medium text-ink-muted">
