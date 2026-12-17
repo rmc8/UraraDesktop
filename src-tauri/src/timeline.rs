@@ -1,10 +1,19 @@
 use std::collections::{HashMap, HashSet};
 
-use atrium_api::app::bsky::actor::defs::PreferencesItem;
+use atrium_api::app::bsky::actor::defs::{PreferencesItem, ProfileViewBasic};
 use atrium_api::app::bsky::actor::get_preferences;
 use atrium_api::app::bsky::bookmark::defs::{BookmarkView, BookmarkViewItemRefs};
 use atrium_api::app::bsky::bookmark::get_bookmarks;
-use atrium_api::app::bsky::embed::external::ViewDataRefs as ExternalViewDataRefs;
+use atrium_api::app::bsky::embed::external::{
+    View as ExternalView, ViewDataRefs as ExternalViewDataRefs,
+};
+use atrium_api::app::bsky::embed::gallery::{View as GalleryView, ViewItemsItem};
+use atrium_api::app::bsky::embed::images::View as ImagesView;
+use atrium_api::app::bsky::embed::record::{
+    View as RecordView, ViewRecordEmbedsItem, ViewRecordRefs,
+};
+use atrium_api::app::bsky::embed::record_with_media::ViewMediaRefs;
+use atrium_api::app::bsky::embed::video::View as VideoView;
 use atrium_api::app::bsky::feed::defs::{FeedViewPost, PostView, PostViewEmbedRefs};
 use atrium_api::app::bsky::feed::post;
 use atrium_api::app::bsky::feed::{get_feed, get_feed_generators, get_posts, get_timeline};
@@ -104,11 +113,60 @@ pub enum PostEmbed {
         source: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         reading_time_minutes: Option<i64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        thumb: Option<String>,
         article: bool,
     },
     Images {
         images: Vec<PostImage>,
     },
+    Video {
+        playlist: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        thumbnail: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        alt: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        width: Option<u64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        height: Option<u64>,
+    },
+    Record {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        record: Option<QuotedPost>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        unavailable: Option<QuoteUnavailable>,
+    },
+    RecordWithMedia {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        record: Option<QuotedPost>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        unavailable: Option<QuoteUnavailable>,
+        media: Box<PostEmbed>,
+    },
+}
+
+/// Quoted post preview shown inside a record embed.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotedPost {
+    pub uri: String,
+    pub author: PostAuthor,
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media: Option<Box<PostEmbed>>,
+}
+
+/// Why a quoted record cannot be shown.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum QuoteUnavailable {
+    Blocked,
+    Detached,
+    NotFound,
+    Unsupported,
 }
 
 /// One image inside an images embed.
@@ -379,66 +437,218 @@ fn map_embed(embed: Option<Union<PostViewEmbedRefs>>) -> Option<PostEmbed> {
     };
 
     match refs {
-        PostViewEmbedRefs::AppBskyEmbedExternalView(view) => {
-            let Object { data: view, .. } = *view;
-            let Object { data: external, .. } = view.external;
-            if !is_http_url(&external.uri) {
+        PostViewEmbedRefs::AppBskyEmbedExternalView(view) => map_external_view(*view),
+        PostViewEmbedRefs::AppBskyEmbedImagesView(view) => map_images_view(*view),
+        PostViewEmbedRefs::AppBskyEmbedVideoView(view) => map_video_view(*view),
+        PostViewEmbedRefs::AppBskyEmbedGalleryView(view) => map_gallery_view(*view),
+        PostViewEmbedRefs::AppBskyEmbedRecordView(view) => Some(map_record_embed(*view)),
+        PostViewEmbedRefs::AppBskyEmbedRecordWithMediaView(view) => {
+            map_record_with_media_view(*view)
+        }
+    }
+}
+
+fn map_media_union(media: Union<ViewMediaRefs>) -> Option<PostEmbed> {
+    let Union::Refs(refs) = media else {
+        return None;
+    };
+    match refs {
+        ViewMediaRefs::AppBskyEmbedImagesView(view) => map_images_view(*view),
+        ViewMediaRefs::AppBskyEmbedVideoView(view) => map_video_view(*view),
+        ViewMediaRefs::AppBskyEmbedGalleryView(view) => map_gallery_view(*view),
+        ViewMediaRefs::AppBskyEmbedExternalView(view) => map_external_view(*view),
+    }
+}
+
+fn map_external_view(view: ExternalView) -> Option<PostEmbed> {
+    let Object { data: view, .. } = view;
+    let Object { data: external, .. } = view.external;
+    if !is_http_url(&external.uri) {
+        return None;
+    }
+
+    let article_data = match view.data {
+        Some(Union::Refs(ExternalViewDataRefs::ViewArticle(article))) => Some(*article),
+        _ => None,
+    };
+    let article = article_data.is_some();
+    let reading_time_minutes = external.reading_time.or_else(|| {
+        article_data.and_then(|article| {
+            let Object { data: article, .. } = article;
+            article
+                .reading_time
+                .and_then(|minutes| i64::try_from(minutes.get()).ok())
+        })
+    });
+    let source = external.source.map(|source| {
+        let Object { data: source, .. } = source;
+        source.title
+    });
+    let thumb = external.thumb.filter(|url| is_http_url(url));
+
+    Some(PostEmbed::External {
+        uri: external.uri,
+        title: external.title,
+        description: external.description,
+        source,
+        reading_time_minutes,
+        thumb,
+        article,
+    })
+}
+
+fn map_image(image: atrium_api::app::bsky::embed::images::ViewImage) -> Option<PostImage> {
+    let Object { data: image, .. } = image;
+    if !is_http_url(&image.fullsize) {
+        return None;
+    }
+    let width = image.aspect_ratio.as_ref().map(|ratio| ratio.width.get());
+    let height = image.aspect_ratio.as_ref().map(|ratio| ratio.height.get());
+    Some(PostImage {
+        url: image.fullsize,
+        alt: image.alt,
+        width,
+        height,
+    })
+}
+
+fn map_images_view(view: ImagesView) -> Option<PostEmbed> {
+    let Object { data: view, .. } = view;
+    let images = view
+        .images
+        .into_iter()
+        .filter_map(map_image)
+        .collect::<Vec<_>>();
+    (!images.is_empty()).then_some(PostEmbed::Images { images })
+}
+
+fn map_gallery_view(view: GalleryView) -> Option<PostEmbed> {
+    let Object { data: view, .. } = view;
+    let images = view
+        .items
+        .into_iter()
+        .filter_map(|item| {
+            let Union::Refs(ViewItemsItem::ViewImage(image)) = item else {
+                return None;
+            };
+            let Object { data: image, .. } = *image;
+            if !is_http_url(&image.fullsize) {
                 return None;
             }
+            Some(PostImage {
+                url: image.fullsize,
+                alt: image.alt,
+                width: Some(image.aspect_ratio.width.get()),
+                height: Some(image.aspect_ratio.height.get()),
+            })
+        })
+        .collect::<Vec<_>>();
+    (!images.is_empty()).then_some(PostEmbed::Images { images })
+}
 
-            let article_data = match view.data {
-                Some(Union::Refs(ExternalViewDataRefs::ViewArticle(article))) => Some(*article),
-                _ => None,
+fn map_video_view(view: VideoView) -> Option<PostEmbed> {
+    let Object { data: view, .. } = view;
+    if !is_http_url(&view.playlist) {
+        return None;
+    }
+    let width = view.aspect_ratio.as_ref().map(|ratio| ratio.width.get());
+    let height = view.aspect_ratio.as_ref().map(|ratio| ratio.height.get());
+    Some(PostEmbed::Video {
+        playlist: view.playlist,
+        thumbnail: view.thumbnail.filter(|url| is_http_url(url)),
+        alt: view.alt,
+        width,
+        height,
+    })
+}
+
+fn map_record_author(author: ProfileViewBasic) -> PostAuthor {
+    let Object { data: author, .. } = author;
+    PostAuthor {
+        did: author.did.into(),
+        display_name: author.display_name,
+        handle: author.handle.into(),
+        avatar: author.avatar.filter(|url| is_http_url(url)),
+    }
+}
+
+fn map_quoted_media(embed: Union<ViewRecordEmbedsItem>) -> Option<PostEmbed> {
+    let Union::Refs(refs) = embed else {
+        return None;
+    };
+    match refs {
+        ViewRecordEmbedsItem::AppBskyEmbedImagesView(view) => map_images_view(*view),
+        ViewRecordEmbedsItem::AppBskyEmbedVideoView(view) => map_video_view(*view),
+        ViewRecordEmbedsItem::AppBskyEmbedGalleryView(view) => map_gallery_view(*view),
+        ViewRecordEmbedsItem::AppBskyEmbedExternalView(view) => map_external_view(*view),
+        ViewRecordEmbedsItem::AppBskyEmbedRecordWithMediaView(view) => {
+            let Object { data: view, .. } = *view;
+            map_media_union(view.media)
+        }
+        ViewRecordEmbedsItem::AppBskyEmbedRecordView(_) => None,
+    }
+}
+
+fn map_record_view(view: RecordView) -> (Option<QuotedPost>, Option<QuoteUnavailable>) {
+    let Object { data: view, .. } = view;
+    let Union::Refs(refs) = view.record else {
+        return (None, Some(QuoteUnavailable::Unsupported));
+    };
+    match refs {
+        ViewRecordRefs::ViewRecord(record) => {
+            let Object { data: record, .. } = *record;
+            let Ok(post_record) = post::RecordData::try_from_unknown(record.value) else {
+                return (None, Some(QuoteUnavailable::Unsupported));
             };
-            let article = article_data.is_some();
-            let reading_time_minutes = external.reading_time.or_else(|| {
-                article_data.and_then(|article| {
-                    let Object { data: article, .. } = article;
-                    article
-                        .reading_time
-                        .and_then(|minutes| i64::try_from(minutes.get()).ok())
-                })
-            });
-            let source = external.source.map(|source| {
-                let Object { data: source, .. } = source;
-                source.title
-            });
+            let media = record
+                .embeds
+                .and_then(|embeds| embeds.into_iter().find_map(map_quoted_media));
+            (
+                Some(QuotedPost {
+                    uri: record.uri,
+                    author: map_record_author(record.author),
+                    text: post_record.text,
+                    created_at: Some(post_record.created_at.as_str().to_string()),
+                    media: media.map(Box::new),
+                }),
+                None,
+            )
+        }
+        ViewRecordRefs::ViewBlocked(_) => (None, Some(QuoteUnavailable::Blocked)),
+        ViewRecordRefs::ViewDetached(_) => (None, Some(QuoteUnavailable::Detached)),
+        ViewRecordRefs::ViewNotFound(_) => (None, Some(QuoteUnavailable::NotFound)),
+        _ => (None, Some(QuoteUnavailable::Unsupported)),
+    }
+}
 
-            Some(PostEmbed::External {
-                uri: external.uri,
-                title: external.title,
-                description: external.description,
-                source,
-                reading_time_minutes,
-                article,
+fn map_record_embed(view: RecordView) -> PostEmbed {
+    let (record, unavailable) = map_record_view(view);
+    PostEmbed::Record {
+        record,
+        unavailable,
+    }
+}
+
+fn map_record_with_media_view(
+    view: atrium_api::app::bsky::embed::record_with_media::View,
+) -> Option<PostEmbed> {
+    let Object { data: view, .. } = view;
+    let (record, unavailable) = map_record_view(view.record);
+    let media = map_media_union(view.media);
+    match media {
+        Some(media) if record.is_some() || unavailable.is_some() => {
+            Some(PostEmbed::RecordWithMedia {
+                record,
+                unavailable,
+                media: Box::new(media),
             })
         }
-        PostViewEmbedRefs::AppBskyEmbedImagesView(view) => {
-            let Object { data: view, .. } = *view;
-            let images: Vec<PostImage> = view
-                .images
-                .into_iter()
-                .filter(|image| is_http_url(&image.fullsize))
-                .map(|image| {
-                    let Object { data: image, .. } = image;
-                    let width = image.aspect_ratio.as_ref().map(|ratio| ratio.width.get());
-                    let height = image.aspect_ratio.as_ref().map(|ratio| ratio.height.get());
-                    PostImage {
-                        url: image.fullsize,
-                        alt: image.alt,
-                        width,
-                        height,
-                    }
-                })
-                .collect();
-
-            if images.is_empty() {
-                None
-            } else {
-                Some(PostEmbed::Images { images })
-            }
-        }
-        _ => None,
+        Some(media) => Some(media),
+        None if record.is_some() || unavailable.is_some() => Some(PostEmbed::Record {
+            record,
+            unavailable,
+        }),
+        None => None,
     }
 }
 
@@ -589,6 +799,7 @@ mod tests {
                             "uri": "https://example.com/article",
                             "title": "An article",
                             "description": "Desc",
+                            "thumb": "https://cdn.example/thumb.jpg",
                             "readingTime": 3,
                             "source": {
                                 "uri": "https://pub.example",
@@ -611,6 +822,7 @@ mod tests {
             uri,
             source,
             reading_time_minutes,
+            thumb,
             article,
             ..
         }) = post.embed
@@ -620,6 +832,7 @@ mod tests {
         assert_eq!(uri, "https://example.com/article");
         assert_eq!(source.as_deref(), Some("Pub"));
         assert_eq!(reading_time_minutes, Some(3));
+        assert_eq!(thumb.as_deref(), Some("https://cdn.example/thumb.jpg"));
         assert!(article);
     }
 
@@ -693,6 +906,187 @@ mod tests {
         assert_eq!(images[0].url, "https://cdn.example/full.jpg");
         assert_eq!(images[0].width, Some(4));
         assert_eq!(images[0].height, Some(3));
+    }
+
+    #[test]
+    fn maps_video_embed() {
+        let output = feed_from(serde_json::json!({
+            "feed": [{
+                "post": {
+                    "uri": "at://did:plc:alice/app.bsky.feed.post/v1",
+                    "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                    "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                    "record": {
+                        "$type": "app.bsky.feed.post",
+                        "createdAt": "2026-01-01T00:00:00.000Z",
+                        "text": "Watch this"
+                    },
+                    "indexedAt": "2026-01-01T00:00:01.000Z",
+                    "embed": {
+                        "$type": "app.bsky.embed.video#view",
+                        "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                        "playlist": "https://video.bsky.app/watch/abc/playlist.m3u8",
+                        "thumbnail": "https://cdn.example/video.jpg",
+                        "alt": "A clip",
+                        "aspectRatio": { "width": 16, "height": 9 }
+                    }
+                }
+            }]
+        }));
+        let post = map_feed_post(output.feed.into_iter().next().unwrap()).unwrap();
+        let Some(PostEmbed::Video {
+            playlist,
+            thumbnail,
+            alt,
+            width,
+            height,
+        }) = post.embed
+        else {
+            panic!("expected video embed");
+        };
+        assert_eq!(playlist, "https://video.bsky.app/watch/abc/playlist.m3u8");
+        assert_eq!(thumbnail.as_deref(), Some("https://cdn.example/video.jpg"));
+        assert_eq!(alt.as_deref(), Some("A clip"));
+        assert_eq!(width, Some(16));
+        assert_eq!(height, Some(9));
+    }
+
+    #[test]
+    fn maps_gallery_embed_as_images() {
+        let output = feed_from(serde_json::json!({
+            "feed": [{
+                "post": {
+                    "uri": "at://did:plc:alice/app.bsky.feed.post/g1",
+                    "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                    "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                    "record": {
+                        "$type": "app.bsky.feed.post",
+                        "createdAt": "2026-01-01T00:00:00.000Z",
+                        "text": "Gallery"
+                    },
+                    "indexedAt": "2026-01-01T00:00:01.000Z",
+                    "embed": {
+                        "$type": "app.bsky.embed.gallery#view",
+                        "items": [{
+                            "$type": "app.bsky.embed.gallery#viewImage",
+                            "fullsize": "https://cdn.example/g.jpg",
+                            "thumbnail": "https://cdn.example/gt.jpg",
+                            "alt": "Gallery photo",
+                            "aspectRatio": { "width": 4, "height": 3 }
+                        }]
+                    }
+                }
+            }]
+        }));
+        let post = map_feed_post(output.feed.into_iter().next().unwrap()).unwrap();
+        let Some(PostEmbed::Images { images }) = post.embed else {
+            panic!("expected gallery images");
+        };
+        assert_eq!(images.len(), 1);
+        assert_eq!(images[0].url, "https://cdn.example/g.jpg");
+        assert_eq!(images[0].alt, "Gallery photo");
+        assert_eq!(images[0].width, Some(4));
+    }
+
+    #[test]
+    fn maps_quote_and_record_with_media_embeds() {
+        let quoted = serde_json::json!({
+            "$type": "app.bsky.embed.record#viewRecord",
+            "uri": "at://did:plc:bob/app.bsky.feed.post/q1",
+            "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+            "author": { "did": "did:plc:bob", "handle": "bob.test", "displayName": "Bob" },
+            "value": {
+                "$type": "app.bsky.feed.post",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "text": "Quoted text"
+            },
+            "indexedAt": "2026-01-01T00:00:01.000Z",
+            "embeds": [{
+                "$type": "app.bsky.embed.images#view",
+                "images": [{
+                    "thumb": "https://cdn.example/qt.jpg",
+                    "fullsize": "https://cdn.example/qf.jpg",
+                    "alt": "Quoted photo"
+                }]
+            }]
+        });
+        let output = feed_from(serde_json::json!({
+            "feed": [{
+                "post": {
+                    "uri": "at://did:plc:alice/app.bsky.feed.post/q2",
+                    "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                    "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                    "record": {
+                        "$type": "app.bsky.feed.post",
+                        "createdAt": "2026-01-01T00:00:00.000Z",
+                        "text": "Look"
+                    },
+                    "indexedAt": "2026-01-01T00:00:01.000Z",
+                    "embed": {
+                        "$type": "app.bsky.embed.recordWithMedia#view",
+                        "record": { "record": quoted },
+                        "media": {
+                            "$type": "app.bsky.embed.video#view",
+                            "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                            "playlist": "https://video.bsky.app/watch/x/playlist.m3u8"
+                        }
+                    }
+                }
+            }]
+        }));
+        let post = map_feed_post(output.feed.into_iter().next().unwrap()).unwrap();
+        let Some(PostEmbed::RecordWithMedia {
+            record,
+            unavailable,
+            media,
+        }) = post.embed
+        else {
+            panic!("expected recordWithMedia embed");
+        };
+        assert!(unavailable.is_none());
+        let quote = record.expect("quoted post");
+        assert_eq!(quote.author.handle, "bob.test");
+        assert_eq!(quote.text, "Quoted text");
+        assert!(matches!(media.as_ref(), PostEmbed::Video { .. }));
+        let media = quote.media.expect("quoted media");
+        assert!(matches!(media.as_ref(), PostEmbed::Images { .. }));
+    }
+
+    #[test]
+    fn marks_unavailable_quote_embeds() {
+        let output = feed_from(serde_json::json!({
+            "feed": [{
+                "post": {
+                    "uri": "at://did:plc:alice/app.bsky.feed.post/q3",
+                    "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                    "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                    "record": {
+                        "$type": "app.bsky.feed.post",
+                        "createdAt": "2026-01-01T00:00:00.000Z",
+                        "text": "Gone"
+                    },
+                    "indexedAt": "2026-01-01T00:00:01.000Z",
+                    "embed": {
+                        "$type": "app.bsky.embed.record#view",
+                        "record": {
+                            "$type": "app.bsky.embed.record#viewDetached",
+                            "detached": true,
+                            "uri": "at://did:plc:bob/app.bsky.feed.post/q1"
+                        }
+                    }
+                }
+            }]
+        }));
+        let post = map_feed_post(output.feed.into_iter().next().unwrap()).unwrap();
+        let Some(PostEmbed::Record {
+            record,
+            unavailable,
+        }) = post.embed
+        else {
+            panic!("expected record embed");
+        };
+        assert!(record.is_none());
+        assert!(matches!(unavailable, Some(QuoteUnavailable::Detached)));
     }
 
     #[test]

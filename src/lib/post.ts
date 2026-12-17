@@ -16,6 +16,7 @@ export interface ExternalEmbed {
   description: string;
   source: string | null;
   readingTimeMinutes: number | null;
+  thumb?: string | null;
   article: boolean;
 }
 
@@ -31,7 +32,48 @@ export interface ImagesEmbed {
   images: PostImage[];
 }
 
-export type PostEmbed = ExternalEmbed | ImagesEmbed;
+export interface VideoEmbed {
+  kind: "video";
+  playlist: string;
+  thumbnail?: string | null;
+  alt?: string | null;
+  width?: number | null;
+  height?: number | null;
+}
+
+export interface QuotedPost {
+  uri: string;
+  author: PostAuthor;
+  text: string;
+  createdAt?: string | null;
+  media?: ExternalEmbed | ImagesEmbed | VideoEmbed | null;
+}
+
+export type QuoteUnavailable =
+  | "blocked"
+  | "detached"
+  | "notFound"
+  | "unsupported";
+
+export interface RecordEmbed {
+  kind: "record";
+  record?: QuotedPost | null;
+  unavailable?: QuoteUnavailable | null;
+}
+
+export interface RecordWithMediaEmbed {
+  kind: "recordWithMedia";
+  record?: QuotedPost | null;
+  unavailable?: QuoteUnavailable | null;
+  media: ExternalEmbed | ImagesEmbed | VideoEmbed;
+}
+
+export type PostEmbed =
+  | ExternalEmbed
+  | ImagesEmbed
+  | VideoEmbed
+  | RecordEmbed
+  | RecordWithMediaEmbed;
 
 export interface PostStats {
   replies: number;
@@ -55,6 +97,17 @@ export interface TimelinePost {
 }
 
 const tones: AuthorTone[] = ["teal", "amber", "rose", "ink"];
+
+const avatarColors: Record<AuthorTone, string> = {
+  teal: "#2d7a73",
+  amber: "#8f5a25",
+  rose: "#99514f",
+  ink: "#454b57",
+};
+
+export function avatarColor(tone: AuthorTone): string {
+  return avatarColors[tone];
+}
 
 export function toneFor(seed: string): AuthorTone {
   let hash = 0;

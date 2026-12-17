@@ -1,9 +1,14 @@
 import {
   initialFor,
   toneFor,
+  type ExternalEmbed,
+  type ImagesEmbed,
   type PostAuthor,
   type PostEmbed,
+  type QuotedPost,
+  type QuoteUnavailable,
   type TimelinePost,
+  type VideoEmbed,
 } from "$lib/post";
 
 export interface WireAuthor {
@@ -13,13 +18,43 @@ export interface WireAuthor {
   avatar?: string | null;
 }
 
+export interface WireQuotedPost {
+  uri: string;
+  author: WireAuthor;
+  text: string;
+  createdAt?: string | null;
+  media?: WireExternalEmbed | ImagesEmbed | VideoEmbed | null;
+}
+
+interface WireRecordEmbed {
+  kind: "record";
+  record?: WireQuotedPost | null;
+  unavailable?: QuoteUnavailable | null;
+}
+
+interface WireRecordWithMediaEmbed {
+  kind: "recordWithMedia";
+  record?: WireQuotedPost | null;
+  unavailable?: QuoteUnavailable | null;
+  media: WireExternalEmbed | ImagesEmbed | VideoEmbed;
+}
+
+type WireExternalEmbed = Omit<ExternalEmbed, "kind"> & { kind: "external" };
+
+export type WireEmbed =
+  | WireExternalEmbed
+  | ImagesEmbed
+  | VideoEmbed
+  | WireRecordEmbed
+  | WireRecordWithMediaEmbed;
+
 export interface WirePost {
   id: string;
   cid?: string;
   author: WireAuthor;
   createdAt: string;
   text: string;
-  embed?: PostEmbed | null;
+  embed?: WireEmbed | null;
   stats: { replies: number; reposts: number; likes: number };
   liked: boolean;
   reposted: boolean;
@@ -45,6 +80,47 @@ export function mapWireAuthor(author: WireAuthor): PostAuthor {
   };
 }
 
+function mapWireQuotedPost(quoted: WireQuotedPost): QuotedPost {
+  return {
+    uri: quoted.uri,
+    author: mapWireAuthor(quoted.author),
+    text: quoted.text,
+    createdAt: quoted.createdAt,
+    media: quoted.media
+      ? (mapWireMedia(quoted.media) as QuotedPost["media"])
+      : quoted.media,
+  };
+}
+
+function mapWireMedia(
+  embed: WireExternalEmbed | ImagesEmbed | VideoEmbed,
+): ExternalEmbed | ImagesEmbed | VideoEmbed {
+  return embed;
+}
+
+export function mapWireEmbed(
+  embed: WireEmbed | null | undefined,
+): PostEmbed | null | undefined {
+  if (!embed) return embed;
+  switch (embed.kind) {
+    case "record":
+      return {
+        kind: "record",
+        unavailable: embed.unavailable,
+        record: embed.record ? mapWireQuotedPost(embed.record) : embed.record,
+      };
+    case "recordWithMedia":
+      return {
+        kind: "recordWithMedia",
+        unavailable: embed.unavailable,
+        record: embed.record ? mapWireQuotedPost(embed.record) : embed.record,
+        media: mapWireMedia(embed.media),
+      };
+    default:
+      return mapWireMedia(embed);
+  }
+}
+
 export function mapWirePost(post: WirePost): TimelinePost {
   return {
     id: post.id,
@@ -52,7 +128,7 @@ export function mapWirePost(post: WirePost): TimelinePost {
     author: mapWireAuthor(post.author),
     createdAt: post.createdAt,
     text: post.text,
-    embed: post.embed,
+    embed: mapWireEmbed(post.embed),
     stats: post.stats,
     liked: post.liked,
     reposted: post.reposted,

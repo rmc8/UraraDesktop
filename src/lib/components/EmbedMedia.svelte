@@ -1,0 +1,328 @@
+<script lang="ts">
+  import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Link from "@lucide/svelte/icons/link";
+  import Play from "@lucide/svelte/icons/play";
+  import { openUrl } from "@tauri-apps/plugin-opener";
+  import EmbedVideo from "./EmbedVideo.svelte";
+  import StandardSiteLogo from "./StandardSiteLogo.svelte";
+  import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import { isTauriRuntime } from "$lib/auth.svelte";
+  import { extractExternalEmbedPlayer } from "$lib/externalPlayer";
+  import { t } from "$lib/i18n.svelte";
+  import {
+    hostOf,
+    type ExternalEmbed,
+    type ImagesEmbed,
+    type PostImage,
+    type VideoEmbed,
+  } from "$lib/post";
+  import { cn } from "$lib/utils";
+
+  let {
+    embed,
+    compact = false,
+  }: {
+    embed: ExternalEmbed | ImagesEmbed | VideoEmbed;
+    compact?: boolean;
+  } = $props();
+
+  let viewerOpen = $state(false);
+  let viewerIndex = $state(0);
+  let showPlayer = $state(false);
+
+  const externalEmbed = $derived(embed.kind === "external" ? embed : null);
+  const imageEmbed = $derived(embed.kind === "images" ? embed : null);
+  const videoEmbed = $derived(embed.kind === "video" ? embed : null);
+  const externalPlayer = $derived(
+    externalEmbed ? extractExternalEmbedPlayer(externalEmbed.uri) : null,
+  );
+  const embedSite = $derived(
+    externalEmbed
+      ? externalEmbed.source?.trim() || hostOf(externalEmbed.uri)
+      : "",
+  );
+  const embedMeta = $derived.by(() => {
+    const external = externalEmbed;
+    if (!external) return "";
+    if (external.readingTimeMinutes) {
+      return t("post.articleMeta", { n: external.readingTimeMinutes });
+    }
+    return external.article ? t("post.article") : "";
+  });
+  const images = $derived(imageEmbed?.images ?? []);
+  const activeImage = $derived(viewerOpen ? (images[viewerIndex] ?? null) : null);
+
+  function openImage(index: number) {
+    viewerIndex = index;
+    viewerOpen = true;
+  }
+
+  function stepImage(delta: number) {
+    if (images.length < 2) return;
+    viewerIndex = (viewerIndex + delta + images.length) % images.length;
+  }
+
+  function handleKeydown(event: KeyboardEvent) {
+    if (!viewerOpen) return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      stepImage(-1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      stepImage(1);
+    }
+  }
+
+  function imageStyle(image: PostImage, count: number): string | undefined {
+    if (count !== 1 || !image.width || !image.height) return undefined;
+    const ratio = Math.min(3 / 2, Math.max(2 / 3, image.width / image.height));
+    return `aspect-ratio: ${ratio};`;
+  }
+
+  async function openExternal(event: MouseEvent, uri: string) {
+    event.preventDefault();
+    if (isTauriRuntime()) {
+      try {
+        await openUrl(uri);
+        return;
+      } catch {
+        // Fall through to window.open for preview/web contexts.
+      }
+    }
+    window.open(uri, "_blank", "noopener,noreferrer");
+  }
+</script>
+
+<svelte:window onkeydown={handleKeydown} />
+
+{#if externalEmbed}
+  {@const external = externalEmbed}
+  <div class="overflow-hidden rounded-xl border border-line bg-panel">
+    {#if showPlayer && externalPlayer}
+      <div
+        class="bg-panel-2"
+        style="aspect-ratio: {externalPlayer.aspectRatio};"
+      >
+        <iframe
+          class="block size-full border-0"
+          src={externalPlayer.embedUrl}
+          title={external.title || embedSite}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"
+        ></iframe>
+      </div>
+    {:else if externalPlayer}
+      <button
+        type="button"
+        onclick={() => (showPlayer = true)}
+        class="group relative block w-full cursor-pointer"
+        aria-label={t("embed.playExternal", {
+          title: external.title || embedSite,
+        })}
+      >
+        {#if external.thumb}
+          <img
+            src={external.thumb}
+            alt=""
+            loading="lazy"
+            class={cn(
+              "block w-full object-cover",
+              compact ? "aspect-[2/1]" : "aspect-[1.91/1]",
+            )}
+          />
+        {:else}
+          <span
+            class={cn(
+              "grid w-full place-items-center bg-panel-2 text-ink-faint",
+              compact ? "aspect-[2/1]" : "aspect-[1.91/1]",
+            )}
+          >
+            <Link />
+          </span>
+        {/if}
+        <span
+          class="absolute inset-0 grid place-items-center bg-black/10 transition-colors group-hover:bg-black/20"
+        >
+          <span
+            class="grid size-11 place-items-center rounded-full bg-black/65 text-white"
+          >
+            <Play fill="currentColor" />
+          </span>
+        </span>
+      </button>
+    {:else if external.thumb}
+      <a
+        href={external.uri}
+        onclick={(event) => void openExternal(event, external.uri)}
+        class="block"
+      >
+        <img
+          src={external.thumb}
+          alt=""
+          loading="lazy"
+          class={cn(
+            "block w-full object-cover",
+            compact ? "aspect-[2/1]" : "aspect-[1.91/1]",
+          )}
+        />
+      </a>
+    {/if}
+
+    <div class={cn("px-4 pt-4", compact && "px-3 pt-3")}>
+      <a
+        href={external.uri}
+        onclick={(event) => void openExternal(event, external.uri)}
+        class="block"
+      >
+        <div class="flex items-start gap-3">
+          <span
+            class="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"
+          >
+            {#if external.article}
+              <StandardSiteLogo />
+            {:else}
+              <Link />
+            {/if}
+          </span>
+          <div class="min-w-0">
+            <div class="text-xs text-ink-faint">{embedSite}</div>
+            <div
+              class={cn(
+                "mt-1 font-medium leading-snug text-ink",
+                compact ? "text-sm" : "text-lg",
+              )}
+            >
+              {external.title || embedSite}
+            </div>
+          </div>
+        </div>
+        {#if external.description}
+          <p
+            class={cn(
+              "mt-3 text-sm leading-relaxed text-ink-muted",
+              compact && "line-clamp-2",
+            )}
+          >
+            {external.description}
+          </p>
+        {/if}
+      </a>
+    </div>
+    <div
+      class="mt-3 flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-xs text-ink-faint"
+    >
+      <span>{embedMeta}</span>
+      <a
+        href={external.uri}
+        onclick={(event) => void openExternal(event, external.uri)}
+        class="flex items-center gap-1 font-medium text-brand hover:underline"
+      >
+        {t("post.read")}
+        <ArrowUpRight />
+      </a>
+    </div>
+  </div>
+{:else if videoEmbed}
+  <EmbedVideo embed={videoEmbed} {compact} />
+{:else if imageEmbed}
+  <div
+    class={cn(
+      "grid gap-1 overflow-hidden rounded-xl border border-line",
+      images.length === 1
+        ? "grid-cols-1"
+        : images.length === 3 && !compact
+          ? "aspect-[4/3] grid-cols-2 grid-rows-2"
+          : images.length === 3
+            ? "grid-cols-3"
+            : "grid-cols-2",
+    )}
+  >
+    {#each images as image, index (index)}
+      <button
+        type="button"
+        onclick={() => openImage(index)}
+        class={cn(
+          "group relative block cursor-zoom-in overflow-hidden bg-panel",
+          images.length === 1
+            ? cn("aspect-[16/9] w-full", compact ? "max-h-56" : "max-h-[420px]")
+            : images.length === 3 && !compact && index === 0
+              ? "row-span-2 size-full"
+              : images.length === 3 && !compact
+                ? "size-full"
+                : "aspect-square w-full",
+        )}
+        style={imageStyle(image, images.length)}
+        aria-label={t("embed.openImage", { index: index + 1 })}
+      >
+        <img
+          src={image.url}
+          alt={image.alt}
+          loading="lazy"
+          class="block size-full object-cover transition-opacity group-hover:opacity-95"
+        />
+      </button>
+    {/each}
+  </div>
+{/if}
+
+<Dialog.Root bind:open={viewerOpen}>
+  <Dialog.Content
+    class="w-auto max-w-[min(92vw,960px)] gap-3 p-4 sm:max-w-[min(92vw,960px)]"
+  >
+    <Dialog.Header class="gap-1 pr-8">
+      <Dialog.Title class="text-sm font-medium text-ink">
+        {t("embed.imageViewer")}
+      </Dialog.Title>
+      {#if activeImage}
+        <Dialog.Description class="text-xs text-ink-muted">
+          {t("embed.imageCounter", {
+            current: viewerIndex + 1,
+            total: images.length,
+          })}
+        </Dialog.Description>
+      {/if}
+    </Dialog.Header>
+    <div class="flex items-center justify-center gap-2">
+      {#if images.length > 1}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("embed.previousImage")}
+          onclick={() => stepImage(-1)}
+          class="size-8 shrink-0 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink"
+        >
+          <ChevronLeft />
+        </Button>
+      {/if}
+      {#if activeImage}
+        <img
+          src={activeImage.url}
+          alt={activeImage.alt}
+          class="block max-h-[72vh] min-w-0 max-w-full rounded-lg bg-canvas object-contain"
+        />
+      {/if}
+      {#if images.length > 1}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("embed.nextImage")}
+          onclick={() => stepImage(1)}
+          class="size-8 shrink-0 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink"
+        >
+          <ChevronRight />
+        </Button>
+      {/if}
+    </div>
+    {#if activeImage?.alt}
+      <p
+        class="mx-auto max-w-[640px] text-xs leading-relaxed text-ink-muted"
+      >
+        {activeImage.alt}
+      </p>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>

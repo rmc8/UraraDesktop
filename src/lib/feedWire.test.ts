@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { mapWirePost } from "$lib/feedWire";
+
+describe("mapWirePost", () => {
+  it("maps quoted authors and nested media", () => {
+    const post = mapWirePost({
+      id: "at://did:plc:alice/app.bsky.feed.post/1",
+      author: { did: "did:plc:alice", handle: "alice.test" },
+      createdAt: "2026-01-01T00:00:00.000Z",
+      text: "Look",
+      embed: {
+        kind: "record",
+        record: {
+          uri: "at://did:plc:bob/app.bsky.feed.post/q1",
+          author: {
+            did: "did:plc:bob",
+            handle: "bob.test",
+            displayName: "Bob",
+          },
+          text: "Quoted",
+          media: {
+            kind: "images",
+            images: [
+              {
+                url: "https://cdn.example/q.jpg",
+                alt: "Quoted photo",
+                width: 4,
+                height: 3,
+              },
+            ],
+          },
+        },
+      },
+      stats: { replies: 0, reposts: 0, likes: 1 },
+      liked: false,
+      reposted: false,
+      bookmarked: false,
+    });
+
+    expect(post.embed?.kind).toBe("record");
+    if (post.embed?.kind !== "record") return;
+    expect(post.embed.record?.author.name).toBe("Bob");
+    expect(post.embed.record?.author.handle).toBe("bob.test");
+    expect(post.embed.record?.author.initial).toBe("B");
+    expect(post.embed.record?.media?.kind).toBe("images");
+  });
+});
