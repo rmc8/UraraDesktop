@@ -31,6 +31,8 @@ tokio = { version = "1.54.2", features = ["sync", "rt", "net", "time"] }
 keyring = "4.2.0"
 atrium-common = "0.1.4"
 futures-util = "0.3.34"
+# Supply one rustls crypto provider for the Jetstream WebSocket TLS connection.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"] }
 
 
