@@ -86,4 +86,18 @@ export const ko = {
   "post.article": "글",
 
   "timeline.loadingMore": "더 불러오는 중…",
+  "compose.title": "새 게시물",
+  "deck.addColumn": "열 추가",
+  "deck.columnMenu": "열 옵션",
+  "deck.refresh": "새로고침",
+  "deck.moveLeft": "왼쪽으로 이동",
+  "deck.moveRight": "오른쪽으로 이동",
+  "deck.remove": "열 삭제",
+  "deck.pickTitle": "열 추가",
+  "deck.pickDescription": "이 열에 표시할 피드를 선택하세요.",
+  "deck.customFeed": "사용자 지정 피드",
+  "deck.customFeeds": "저장한 피드",
+  "deck.loadingFeeds": "저장한 피드를 불러오는 중…",
+  "deck.feedsError": "저장한 피드를 불러오지 못했습니다",
+  "deck.noSavedFeeds": "저장한 사용자 지정 피드가 아직 없습니다",
 } as const;

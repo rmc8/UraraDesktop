@@ -1,7 +1,13 @@
+use std::collections::{HashMap, HashSet};
+
+use atrium_api::app::bsky::actor::defs::PreferencesItem;
+use atrium_api::app::bsky::actor::get_preferences;
+use atrium_api::app::bsky::bookmark::defs::{BookmarkView, BookmarkViewItemRefs};
+use atrium_api::app::bsky::bookmark::get_bookmarks;
 use atrium_api::app::bsky::embed::external::ViewDataRefs as ExternalViewDataRefs;
 use atrium_api::app::bsky::feed::defs::{FeedViewPost, PostView, PostViewEmbedRefs};
 use atrium_api::app::bsky::feed::post;
-use atrium_api::app::bsky::feed::{get_feed, get_posts, get_timeline};
+use atrium_api::app::bsky::feed::{get_feed, get_feed_generators, get_posts, get_timeline};
 use atrium_api::types::{Object, TryFromUnknown, Union};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -14,11 +20,21 @@ const DISCOVER_FEED_URI: &str =
     "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot";
 
 /// Which timeline feed to fetch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum TimelineFeed {
     Following,
     Discover,
+    Bookmarks,
+    Feed { uri: String },
+}
+
+/// One saved custom feed offered in the deck's add-column picker.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedFeedSummary {
+    pub uri: String,
+    pub title: String,
 }
 
 /// One page of the authenticated home timeline.
@@ -112,7 +128,7 @@ pub async fn fetch_timeline(
     feed_kind: TimelineFeed,
     cursor: Option<String>,
 ) -> Result<TimelinePage, AppError> {
-    let (feed, cursor) = match feed_kind {
+    match feed_kind {
         TimelineFeed::Following => {
             let params = get_timeline::ParametersData {
                 algorithm: None,
@@ -124,26 +140,139 @@ pub async fn fetch_timeline(
                 .get_timeline(params.into())
                 .await
                 .map_err(AppError::Timeline)?;
-            (output.feed, output.cursor)
+            Ok(page_from_feed(output.feed, output.cursor))
         }
-        TimelineFeed::Discover => {
-            let params = get_feed::ParametersData {
+        TimelineFeed::Discover => fetch_generator_page(agent, DISCOVER_FEED_URI, cursor).await,
+        TimelineFeed::Bookmarks => {
+            let params = get_bookmarks::ParametersData {
                 cursor,
-                feed: DISCOVER_FEED_URI.to_string(),
                 limit: None,
             };
             let output = agent
-                .get_feed(params.into())
+                .get_bookmarks(params.into())
                 .await
                 .map_err(AppError::Timeline)?;
-            (output.feed, output.cursor)
+            Ok(TimelinePage {
+                posts: output
+                    .bookmarks
+                    .into_iter()
+                    .filter_map(map_bookmark_view)
+                    .collect(),
+                cursor: output.cursor,
+            })
         }
-    };
+        TimelineFeed::Feed { uri } => {
+            validate_feed_uri(&uri)?;
+            fetch_generator_page(agent, &uri, cursor).await
+        }
+    }
+}
 
-    Ok(TimelinePage {
+async fn fetch_generator_page(
+    agent: &ViewerAgent,
+    uri: &str,
+    cursor: Option<String>,
+) -> Result<TimelinePage, AppError> {
+    let params = get_feed::ParametersData {
+        cursor,
+        feed: uri.to_string(),
+        limit: None,
+    };
+    let output = agent
+        .get_feed(params.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(page_from_feed(output.feed, output.cursor))
+}
+
+fn page_from_feed(feed: Vec<FeedViewPost>, cursor: Option<String>) -> TimelinePage {
+    TimelinePage {
         posts: feed.into_iter().filter_map(map_feed_post).collect(),
         cursor,
-    })
+    }
+}
+
+fn validate_feed_uri(uri: &str) -> Result<(), AppError> {
+    let valid = uri.starts_with("at://")
+        && uri.len() <= 2048
+        && !uri.chars().any(|c| c.is_whitespace() || c.is_control());
+    if valid {
+        Ok(())
+    } else {
+        Err(AppError::Timeline("invalid feed URI".into()))
+    }
+}
+
+/// Load saved custom feeds (from `SavedFeedsPrefV2` / legacy prefs) and resolve
+/// their display names with `getFeedGenerators`.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the preferences request fails.
+pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSummary>, AppError> {
+    let preferences = agent
+        .get_preferences(get_preferences::ParametersData {}.into())
+        .await
+        .map_err(AppError::Timeline)?;
+
+    let mut uris = Vec::new();
+    let mut seen = HashSet::new();
+    for preference in preferences.preferences {
+        match preference {
+            Union::Refs(PreferencesItem::SavedFeedsPrefV2(pref)) => {
+                let Object {
+                    data: pref_data, ..
+                } = *pref;
+                for item in pref_data.items {
+                    let Object { data: item, .. } = item;
+                    if item.r#type == "feed"
+                        && item.value != DISCOVER_FEED_URI
+                        && seen.insert(item.value.clone())
+                    {
+                        uris.push(item.value);
+                    }
+                }
+            }
+            Union::Refs(PreferencesItem::SavedFeedsPref(pref)) => {
+                let Object {
+                    data: pref_data, ..
+                } = *pref;
+                for uri in pref_data.pinned.into_iter().chain(pref_data.saved) {
+                    if uri.starts_with("at://")
+                        && uri != DISCOVER_FEED_URI
+                        && seen.insert(uri.clone())
+                    {
+                        uris.push(uri);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let mut titles = HashMap::new();
+    for chunk in uris.chunks(25) {
+        let params = get_feed_generators::ParametersData {
+            feeds: chunk.to_vec(),
+        };
+        match agent.get_feed_generators(params.into()).await {
+            Ok(output) => {
+                for view in output.feeds {
+                    let Object { data: view, .. } = view;
+                    titles.insert(view.uri, view.display_name);
+                }
+            }
+            Err(error) => eprintln!("failed to resolve saved feed names: {error}"),
+        }
+    }
+
+    Ok(uris
+        .into_iter()
+        .map(|uri| {
+            let title = titles.remove(&uri).unwrap_or_else(|| uri.clone());
+            SavedFeedSummary { uri, title }
+        })
+        .collect())
 }
 
 /// Hydrate posts by AT-URI for live timeline updates.
@@ -164,6 +293,18 @@ pub async fn fetch_posts(
         .await
         .map_err(AppError::Timeline)?;
     Ok(output.posts.into_iter().filter_map(map_post_view).collect())
+}
+
+fn map_bookmark_view(bookmark: BookmarkView) -> Option<TimelinePost> {
+    let Object { data: bookmark, .. } = bookmark;
+    match bookmark.item {
+        Union::Refs(BookmarkViewItemRefs::AppBskyFeedDefsPostView(view)) => map_post_view(*view)
+            .map(|mut post| {
+                post.bookmarked = true;
+                post
+            }),
+        _ => None,
+    }
 }
 
 fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
@@ -305,13 +446,67 @@ mod tests {
     #[test]
     fn deserializes_feed_names() {
         assert_eq!(
-            serde_json::from_str::<TimelineFeed>("\"following\"").unwrap(),
+            serde_json::from_str::<TimelineFeed>(r#"{"kind":"following"}"#).unwrap(),
             TimelineFeed::Following
         );
         assert_eq!(
-            serde_json::from_str::<TimelineFeed>("\"discover\"").unwrap(),
+            serde_json::from_str::<TimelineFeed>(r#"{"kind":"discover"}"#).unwrap(),
             TimelineFeed::Discover
         );
+        assert_eq!(
+            serde_json::from_str::<TimelineFeed>(r#"{"kind":"bookmarks"}"#).unwrap(),
+            TimelineFeed::Bookmarks
+        );
+        assert_eq!(
+            serde_json::from_str::<TimelineFeed>(
+                r#"{"kind":"feed","uri":"at://did:plc:x/app.bsky.feed.generator/y"}"#
+            )
+            .unwrap(),
+            TimelineFeed::Feed {
+                uri: "at://did:plc:x/app.bsky.feed.generator/y".into()
+            }
+        );
+    }
+
+    #[test]
+    fn validates_custom_feed_uris() {
+        assert!(validate_feed_uri("at://did:plc:x/app.bsky.feed.generator/y").is_ok());
+        assert!(validate_feed_uri("https://example.com/feed").is_err());
+        assert!(validate_feed_uri("at://bad feed").is_err());
+    }
+
+    #[test]
+    fn maps_bookmark_post_views_and_skips_other_items() {
+        let output: get_bookmarks::OutputData = serde_json::from_value(serde_json::json!({
+            "cursor": "next",
+            "bookmarks": [{
+                "subject": {
+                    "uri": "at://did:plc:alice/app.bsky.feed.post/1",
+                    "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"
+                },
+                "item": {
+                    "$type": "app.bsky.feed.defs#postView",
+                    "uri": "at://did:plc:alice/app.bsky.feed.post/1",
+                    "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                    "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                    "record": {
+                        "$type": "app.bsky.feed.post",
+                        "createdAt": "2026-01-01T00:00:00.000Z",
+                        "text": "Saved"
+                    },
+                    "indexedAt": "2026-01-01T00:00:01.000Z"
+                }
+            }]
+        }))
+        .unwrap();
+        let posts: Vec<_> = output
+            .bookmarks
+            .into_iter()
+            .filter_map(map_bookmark_view)
+            .collect();
+        assert_eq!(posts.len(), 1);
+        assert_eq!(posts[0].text, "Saved");
+        assert!(posts[0].bookmarked);
     }
 
     #[test]

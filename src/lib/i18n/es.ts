@@ -86,4 +86,18 @@ export const es = {
   "post.article": "Artículo",
 
   "timeline.loadingMore": "Cargando más…",
+  "compose.title": "Nueva publicación",
+  "deck.addColumn": "Añadir columna",
+  "deck.columnMenu": "Opciones de columna",
+  "deck.refresh": "Actualizar",
+  "deck.moveLeft": "Mover a la izquierda",
+  "deck.moveRight": "Mover a la derecha",
+  "deck.remove": "Quitar columna",
+  "deck.pickTitle": "Añadir una columna",
+  "deck.pickDescription": "Elige un feed para esta columna.",
+  "deck.customFeed": "Feed personalizado",
+  "deck.customFeeds": "Feeds guardados",
+  "deck.loadingFeeds": "Cargando feeds guardados…",
+  "deck.feedsError": "No se pudieron cargar los feeds guardados",
+  "deck.noSavedFeeds": "Aún no hay feeds personalizados guardados",
 } as const;

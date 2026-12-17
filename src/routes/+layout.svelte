@@ -2,6 +2,7 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { setLucideProps } from "@lucide/svelte/context";
+  import { initDeck } from "$lib/deck.svelte";
   import { initI18n } from "$lib/i18n.svelte";
   import { initAuthListener } from "$lib/auth.svelte";
   import { initLayout } from "$lib/layout.svelte";
@@ -14,6 +15,7 @@
   onMount(() => {
     initI18n();
     initLayout();
+    initDeck();
     initTheme();
     void initAuthListener();
   });

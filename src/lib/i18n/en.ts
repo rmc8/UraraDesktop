@@ -86,4 +86,18 @@ export const en = {
   "post.article": "Article",
 
   "timeline.loadingMore": "Loading more…",
+  "compose.title": "New post",
+  "deck.addColumn": "Add column",
+  "deck.columnMenu": "Column options",
+  "deck.refresh": "Refresh",
+  "deck.moveLeft": "Move left",
+  "deck.moveRight": "Move right",
+  "deck.remove": "Remove column",
+  "deck.pickTitle": "Add a column",
+  "deck.pickDescription": "Choose a feed to show in its own column.",
+  "deck.customFeed": "Custom feed",
+  "deck.customFeeds": "Saved feeds",
+  "deck.loadingFeeds": "Loading saved feeds…",
+  "deck.feedsError": "Couldn't load saved feeds",
+  "deck.noSavedFeeds": "No saved custom feeds yet",
 } as const;

@@ -86,4 +86,18 @@ export const de = {
   "post.article": "Artikel",
 
   "timeline.loadingMore": "Weitere Beiträge werden geladen…",
+  "compose.title": "Neuer Beitrag",
+  "deck.addColumn": "Spalte hinzufügen",
+  "deck.columnMenu": "Spaltenoptionen",
+  "deck.refresh": "Aktualisieren",
+  "deck.moveLeft": "Nach links verschieben",
+  "deck.moveRight": "Nach rechts verschieben",
+  "deck.remove": "Spalte entfernen",
+  "deck.pickTitle": "Spalte hinzufügen",
+  "deck.pickDescription": "Wähle einen Feed für diese Spalte.",
+  "deck.customFeed": "Eigener Feed",
+  "deck.customFeeds": "Gespeicherte Feeds",
+  "deck.loadingFeeds": "Gespeicherte Feeds werden geladen…",
+  "deck.feedsError": "Gespeicherte Feeds konnten nicht geladen werden",
+  "deck.noSavedFeeds": "Noch keine gespeicherten eigenen Feeds",
 } as const;

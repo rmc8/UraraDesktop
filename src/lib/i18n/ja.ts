@@ -86,4 +86,18 @@ export const ja = {
   "post.article": "記事",
 
   "timeline.loadingMore": "さらに読み込んでいます…",
+  "compose.title": "投稿を作成",
+  "deck.addColumn": "列を追加",
+  "deck.columnMenu": "列の操作",
+  "deck.refresh": "更新",
+  "deck.moveLeft": "左へ移動",
+  "deck.moveRight": "右へ移動",
+  "deck.remove": "列を削除",
+  "deck.pickTitle": "列を追加",
+  "deck.pickDescription": "列に表示するフィードを選びます。",
+  "deck.customFeed": "カスタムフィード",
+  "deck.customFeeds": "保存したフィード",
+  "deck.loadingFeeds": "保存したフィードを読み込んでいます…",
+  "deck.feedsError": "保存したフィードを読み込めませんでした",
+  "deck.noSavedFeeds": "保存したカスタムフィードはまだありません",
 } as const;

@@ -4,8 +4,9 @@ use atrium_common::store::Store;
 
 use atrium_api::agent::Agent;
 use atrium_api::agent::atp_agent::{CredentialSession, store::MemorySessionStore};
-use atrium_api::app::bsky::actor::get_profile;
-use atrium_api::app::bsky::feed::{get_feed, get_posts, get_timeline};
+use atrium_api::app::bsky::actor::{get_preferences, get_profile};
+use atrium_api::app::bsky::bookmark::get_bookmarks;
+use atrium_api::app::bsky::feed::{get_feed, get_feed_generators, get_posts, get_timeline};
 use atrium_api::app::bsky::graph::get_follows;
 use atrium_api::com::atproto::server::get_session;
 use atrium_api::types::string::Did;
@@ -180,6 +181,36 @@ impl ViewerAgent {
         params: get_posts::Parameters,
     ) -> Result<get_posts::OutputData, String> {
         viewer_call!(self, params, feed, get_posts)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_bookmarks(
+        &self,
+        params: get_bookmarks::Parameters,
+    ) -> Result<get_bookmarks::OutputData, String> {
+        viewer_call!(self, params, bookmark, get_bookmarks)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_preferences(
+        &self,
+        params: get_preferences::Parameters,
+    ) -> Result<get_preferences::OutputData, String> {
+        viewer_call!(self, params, actor, get_preferences)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_feed_generators(
+        &self,
+        params: get_feed_generators::Parameters,
+    ) -> Result<get_feed_generators::OutputData, String> {
+        viewer_call!(self, params, feed, get_feed_generators)
     }
 
     /// # Errors

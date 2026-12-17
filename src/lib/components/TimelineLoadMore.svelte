@@ -3,16 +3,31 @@
   import { Button } from "$lib/components/ui/button";
   import { t } from "$lib/i18n.svelte";
   import {
+    loadMoreColumnTimeline,
     loadMoreTimeline,
     timelineFor,
+    timelineForColumn,
     type FeedKind,
   } from "$lib/timeline.svelte";
 
-  let { feed, compact = false }: { feed: FeedKind; compact?: boolean } =
-    $props();
+  let {
+    feed,
+    columnId,
+    compact = false,
+  }: { feed?: FeedKind; columnId?: string; compact?: boolean } = $props();
 
-  const feedState = $derived(timelineFor(feed));
+  const feedState = $derived(
+    columnId !== undefined ? timelineForColumn(columnId) : timelineFor(feed!),
+  );
   let sentinel = $state<HTMLDivElement | null>(null);
+
+  function loadMore() {
+    if (columnId !== undefined) {
+      void loadMoreColumnTimeline(columnId);
+    } else if (feed) {
+      void loadMoreTimeline(feed);
+    }
+  }
 
   $effect(() => {
     const target = sentinel;
@@ -29,7 +44,7 @@
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          void loadMoreTimeline(feed);
+          loadMore();
         }
       },
       { rootMargin: "400px 0px" },
@@ -59,7 +74,7 @@
         variant="outline"
         size="sm"
         class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
-        onclick={() => void loadMoreTimeline(feed)}
+        onclick={loadMore}
       >
         {t("timeline.retry")}
       </Button>

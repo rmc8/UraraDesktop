@@ -11,7 +11,7 @@ use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
 use error::AppError;
 use stream::StreamControl;
 use tauri::State;
-use timeline::{TimelineFeed, TimelinePage};
+use timeline::{SavedFeedSummary, TimelineFeed, TimelinePage};
 use tokio::sync::{Mutex, OnceCell};
 
 #[derive(Default)]
@@ -136,6 +136,13 @@ async fn get_timeline(
 }
 
 #[tauri::command]
+async fn list_saved_feeds(state: State<'_, AppState>) -> Result<Vec<SavedFeedSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    timeline::fetch_saved_feeds(&agent).await
+}
+
+#[tauri::command]
 async fn start_following_stream(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
@@ -168,6 +175,7 @@ pub fn run() {
             switch_account,
             oauth_logout,
             get_timeline,
+            list_saved_feeds,
             start_following_stream,
             stop_following_stream
         ])

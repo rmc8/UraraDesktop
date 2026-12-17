@@ -86,4 +86,18 @@ export const fr = {
   "post.article": "Article",
 
   "timeline.loadingMore": "Chargement de la suite…",
+  "compose.title": "Nouvelle publication",
+  "deck.addColumn": "Ajouter une colonne",
+  "deck.columnMenu": "Options de colonne",
+  "deck.refresh": "Actualiser",
+  "deck.moveLeft": "Déplacer à gauche",
+  "deck.moveRight": "Déplacer à droite",
+  "deck.remove": "Supprimer la colonne",
+  "deck.pickTitle": "Ajouter une colonne",
+  "deck.pickDescription": "Choisissez un flux à afficher dans cette colonne.",
+  "deck.customFeed": "Flux personnalisé",
+  "deck.customFeeds": "Flux enregistrés",
+  "deck.loadingFeeds": "Chargement des flux enregistrés…",
+  "deck.feedsError": "Impossible de charger les flux enregistrés",
+  "deck.noSavedFeeds": "Aucun flux personnalisé enregistré pour le moment",
 } as const;

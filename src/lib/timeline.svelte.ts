@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
+import type { DeckColumn } from "$lib/deck.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import {
   initialFor,
@@ -42,6 +43,12 @@ interface WireTimelinePostsEvent {
 export type TimelineStatus = "idle" | "loading" | "ready" | "error";
 export type FeedKind = "following" | "discover";
 
+export type TimelineFeed =
+  | { kind: "following" }
+  | { kind: "discover" }
+  | { kind: "bookmarks" }
+  | { kind: "feed"; uri: string };
+
 export interface FeedState {
   status: TimelineStatus;
   posts: TimelinePost[];
@@ -49,6 +56,11 @@ export interface FeedState {
   loadingMore: boolean;
   error: AppError | null;
   loadMoreError: AppError | null;
+}
+
+interface FeedSlot {
+  feed: TimelineFeed;
+  state: FeedState;
 }
 
 function emptyFeedState(): FeedState {
@@ -62,13 +74,80 @@ function emptyFeedState(): FeedState {
   };
 }
 
-const feedStates = $state<Record<FeedKind, FeedState>>({
-  following: emptyFeedState(),
-  discover: emptyFeedState(),
+const IDLE_STATE: FeedState = emptyFeedState();
+
+function sameFeed(a: TimelineFeed, b: TimelineFeed): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "feed" && b.kind === "feed") return a.uri === b.uri;
+  return true;
+}
+
+const slots = $state<Record<string, FeedSlot>>({
+  "feed:following": {
+    feed: { kind: "following" },
+    state: emptyFeedState(),
+  },
+  "feed:discover": {
+    feed: { kind: "discover" },
+    state: emptyFeedState(),
+  },
 });
 
+function singleKey(feed: FeedKind): string {
+  return `feed:${feed}`;
+}
+
+function columnKey(id: string): string {
+  return `column:${id}`;
+}
+
+function slotFor(key: string, feed: TimelineFeed): FeedSlot {
+  const existing = slots[key];
+  if (existing) {
+    if (!sameFeed(existing.feed, feed)) {
+      existing.feed = feed;
+      existing.state = emptyFeedState();
+    }
+    return existing;
+  }
+  const slot: FeedSlot = { feed, state: emptyFeedState() };
+  slots[key] = slot;
+  return slot;
+}
+
+export function columnTimelineFeed(column: DeckColumn): TimelineFeed {
+  switch (column.kind) {
+    case "following":
+      return { kind: "following" };
+    case "discover":
+      return { kind: "discover" };
+    case "bookmarks":
+      return { kind: "bookmarks" };
+    case "feed":
+      return { kind: "feed", uri: column.target ?? "" };
+  }
+}
+
+export function syncDeckColumns(columns: readonly DeckColumn[]): void {
+  const active = new Set<string>();
+  for (const column of columns) {
+    const key = columnKey(column.id);
+    active.add(key);
+    slotFor(key, columnTimelineFeed(column));
+  }
+  for (const key of Object.keys(slots)) {
+    if (key.startsWith("column:") && !active.has(key)) {
+      delete slots[key];
+    }
+  }
+}
+
 export function timelineFor(feed: FeedKind): FeedState {
-  return feedStates[feed];
+  return slots[singleKey(feed)].state;
+}
+
+export function timelineForColumn(id: string): FeedState {
+  return slots[columnKey(id)]?.state ?? IDLE_STATE;
 }
 
 function mapAuthor(author: WireAuthor): PostAuthor {
@@ -97,50 +176,57 @@ function mapPost(post: WirePost): TimelinePost {
   };
 }
 
-export async function loadTimeline(feed: FeedKind): Promise<void> {
+async function loadSlot(key: string): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
-  const state = feedStates[feed];
-  if (state.status === "loading") return;
+  const slot = slots[key];
+  if (!slot || slot.state.status === "loading") return;
 
+  const selection = auth.selection;
+  const state = slot.state;
   state.status = "loading";
   state.error = null;
 
   try {
     const page = await invoke<WireTimelinePage>("get_timeline", {
-      feed,
+      feed: slot.feed,
       cursor: null,
     });
-    if (auth.status !== "ready") return;
+    if (auth.status !== "ready" || auth.selection !== selection) return;
     state.posts = page.posts.map(mapPost);
     state.cursor = page.cursor ?? null;
     state.status = "ready";
   } catch (error) {
-    if (auth.status !== "ready") return;
+    if (auth.status !== "ready" || auth.selection !== selection) return;
     state.error = toAppError(error, "timeline");
     state.status = "error";
   }
 }
 
-export async function loadMoreTimeline(feed: FeedKind): Promise<void> {
+async function loadMoreSlot(key: string): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
-  const state = feedStates[feed];
+  const slot = slots[key];
+  if (!slot) return;
+  const state = slot.state;
   if (state.status !== "ready" || state.loadingMore || !state.cursor) return;
 
+  const selection = auth.selection;
   state.loadingMore = true;
   state.loadMoreError = null;
 
   try {
     const page = await invoke<WireTimelinePage>("get_timeline", {
-      feed,
+      feed: slot.feed,
       cursor: state.cursor,
     });
-    if (auth.status !== "ready") return;
+    if (auth.status !== "ready" || auth.selection !== selection) return;
     const existing = new Set(state.posts.map((post) => post.id));
-    const next = page.posts.map(mapPost).filter((post) => !existing.has(post.id));
+    const next = page.posts
+      .map(mapPost)
+      .filter((post) => !existing.has(post.id));
     state.posts = [...state.posts, ...next];
     state.cursor = page.cursor ?? null;
   } catch (error) {
-    if (auth.status === "ready") {
+    if (auth.status === "ready" && auth.selection === selection) {
       state.loadMoreError = toAppError(error, "timeline");
     }
   } finally {
@@ -148,7 +234,7 @@ export async function loadMoreTimeline(feed: FeedKind): Promise<void> {
   }
 }
 
-const refreshing = new Set<FeedKind>();
+const refreshing = new Set<string>();
 
 function prependUnseen(state: FeedState, wirePosts: WirePost[]): void {
   const seen = new Set(state.posts.map((post) => post.id));
@@ -166,29 +252,76 @@ function prependUnseen(state: FeedState, wirePosts: WirePost[]): void {
 
 // Fetch the newest page and prepend unseen posts without touching the
 // pagination cursor, so older pages loaded below stay intact.
-export async function refreshTimeline(feed: FeedKind): Promise<void> {
+async function refreshSlot(key: string): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
-  const state = feedStates[feed];
-  if (state.status !== "ready" || refreshing.has(feed)) return;
-  refreshing.add(feed);
+  const slot = slots[key];
+  if (!slot || slot.state.status !== "ready" || refreshing.has(key)) return;
+  const selection = auth.selection;
+  refreshing.add(key);
 
   try {
     const page = await invoke<WireTimelinePage>("get_timeline", {
-      feed,
+      feed: slot.feed,
       cursor: null,
     });
-    if (auth.status !== "ready") return;
-    prependUnseen(state, page.posts);
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    prependUnseen(slot.state, page.posts);
   } catch {
     // Background refresh; keep the current timeline on transient errors.
   } finally {
-    refreshing.delete(feed);
+    refreshing.delete(key);
+  }
+}
+
+export function loadTimeline(feed: FeedKind): Promise<void> {
+  return loadSlot(singleKey(feed));
+}
+
+export function loadMoreTimeline(feed: FeedKind): Promise<void> {
+  return loadMoreSlot(singleKey(feed));
+}
+
+export function refreshTimeline(feed: FeedKind): Promise<void> {
+  return refreshSlot(singleKey(feed));
+}
+
+export function loadColumnTimeline(id: string): Promise<void> {
+  return loadSlot(columnKey(id));
+}
+
+export function loadMoreColumnTimeline(id: string): Promise<void> {
+  return loadMoreSlot(columnKey(id));
+}
+
+export function refreshColumnTimeline(id: string): Promise<void> {
+  return refreshSlot(columnKey(id));
+}
+
+export function refreshAllTimelines(): void {
+  for (const key of Object.keys(slots)) {
+    void refreshSlot(key);
+  }
+}
+
+export function loadColumnTimelinesIfIdle(
+  columns: readonly DeckColumn[],
+): void {
+  for (const column of columns) {
+    const state = timelineForColumn(column.id);
+    if (state.status === "idle") {
+      void loadColumnTimeline(column.id);
+    }
   }
 }
 
 let streamListener: UnlistenFn | null = null;
 let streamSetup: Promise<void> | null = null;
 let streamWanted = false;
+
+function matchesStreamFeed(feed: TimelineFeed, payloadFeed?: string): boolean {
+  if (payloadFeed === "discover") return feed.kind === "discover";
+  return feed.kind === "following";
+}
 
 export async function startTimelineStream(): Promise<void> {
   if (!isTauriRuntime() || streamSetup) return;
@@ -198,11 +331,11 @@ export async function startTimelineStream(): Promise<void> {
       const unlisten = await listen<WireTimelinePostsEvent>(
         "timeline-new-posts",
         (event) => {
-          const feed: FeedKind =
-            event.payload.feed === "discover" ? "discover" : "following";
-          const state = feedStates[feed];
-          if (state.status !== "ready") return;
-          prependUnseen(state, event.payload.posts);
+          for (const slot of Object.values(slots)) {
+            if (!matchesStreamFeed(slot.feed, event.payload.feed)) continue;
+            if (slot.state.status !== "ready") continue;
+            prependUnseen(slot.state, event.payload.posts);
+          }
         },
       );
       if (!streamWanted) {
@@ -244,12 +377,8 @@ export async function stopTimelineStream(): Promise<void> {
 }
 
 export function clearTimeline(): void {
-  for (const state of Object.values(feedStates)) {
-    state.status = "idle";
-    state.posts = [];
-    state.cursor = null;
-    state.loadingMore = false;
-    state.error = null;
-    state.loadMoreError = null;
+  refreshing.clear();
+  for (const slot of Object.values(slots)) {
+    slot.state = emptyFeedState();
   }
 }

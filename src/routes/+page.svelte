@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Composer from "$lib/components/Composer.svelte";
+  import ComposerDialog from "$lib/components/ComposerDialog.svelte";
   import DeckView from "$lib/components/DeckView.svelte";
   import PostCard from "$lib/components/PostCard.svelte";
   import RightRail from "$lib/components/RightRail.svelte";
@@ -9,27 +10,30 @@
   import TimelineState from "$lib/components/TimelineState.svelte";
   import * as Tabs from "$lib/components/ui/tabs";
   import { auth, isTauriRuntime, refreshSession } from "$lib/auth.svelte";
+  import { deck } from "$lib/deck.svelte";
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import { layout } from "$lib/layout.svelte";
-  import type { TimelinePost } from "$lib/post";
+  import { clearSavedFeeds } from "$lib/savedFeeds.svelte";
   import {
     clearTimeline,
+    loadColumnTimeline,
+    loadColumnTimelinesIfIdle,
     loadTimeline,
-    refreshTimeline,
+    refreshAllTimelines,
     restartTimelineStream,
     startTimelineStream,
     stopTimelineStream,
+    syncDeckColumns,
     timelineFor,
     type FeedKind,
   } from "$lib/timeline.svelte";
 
   let activeTab = $state<FeedKind>("following");
+  let composerOpen = $state(false);
 
   const preview = !isTauriRuntime();
   const demoPosts = $derived(preview ? getDemoPosts() : []);
-  const followingTimeline = timelineFor("following");
-  const discoverTimeline = timelineFor("discover");
   const activeTimeline = $derived(timelineFor(activeTab));
   const posts = $derived(preview ? demoPosts : activeTimeline.posts);
 
@@ -62,35 +66,15 @@
     return "loading";
   });
 
-  const deckFeedState = $derived.by((): FeedState => {
-    if (preview) return "preview";
-    if (isAuthBusy()) return "loading";
-    if (auth.status !== "ready") return "signed-out";
-    const states = [followingTimeline, discoverTimeline];
-    if (states.some((state) => state.status === "ready")) return "ready";
-    if (states.every((state) => state.status === "error")) return "error";
-    if (states.every((state) => state.status === "ready")) return "empty";
-    return "loading";
-  });
-
   const errorDetail = $derived(activeTimeline.error?.detail ?? "");
-  const deckErrorDetail = $derived(
-    followingTimeline.error?.detail ?? discoverTimeline.error?.detail ?? "",
-  );
-
-  const followingPosts = $derived(preview ? demoPosts : followingTimeline.posts);
-  const discoverPosts = $derived(preview ? demoPosts : discoverTimeline.posts);
-  const bookmarks = $derived.by((): TimelinePost[] => {
-    const byId = new Map<string, TimelinePost>();
-    for (const post of [...followingPosts, ...discoverPosts]) {
-      if (post.bookmarked) byId.set(post.id, post);
-    }
-    return [...byId.values()];
-  });
 
   function loadAllFeeds(): void {
+    syncDeckColumns(deck.columns);
     void loadTimeline("following");
     void loadTimeline("discover");
+    for (const column of deck.columns) {
+      void loadColumnTimeline(column.id);
+    }
   }
 
   let loadedSelection: number | null = null;
@@ -103,6 +87,7 @@
       if (loadedSelection !== selection) {
         loadedSelection = selection;
         untrack(() => {
+          clearSavedFeeds();
           clearTimeline();
           loadAllFeeds();
         });
@@ -115,8 +100,20 @@
       status !== "signingIn"
     ) {
       loadedSelection = null;
-      untrack(clearTimeline);
+      untrack(() => {
+        clearSavedFeeds();
+        clearTimeline();
+      });
     }
+  });
+
+  $effect(() => {
+    if (preview) return;
+    const columns = deck.columns;
+    untrack(() => {
+      syncDeckColumns(columns);
+      loadColumnTimelinesIfIdle(columns);
+    });
   });
 
   $effect(() => {
@@ -156,10 +153,7 @@
   $effect(() => {
     if (preview || auth.status !== "ready") return;
     const refreshVisible = () => {
-      if (document.visibilityState === "visible") {
-        void refreshTimeline("following");
-        void refreshTimeline("discover");
-      }
+      if (document.visibilityState === "visible") refreshAllTimelines();
     };
     const interval = window.setInterval(refreshVisible, REFRESH_INTERVAL_MS);
     window.addEventListener("focus", refreshVisible);
@@ -173,28 +167,16 @@
 </script>
 
 <div class="flex h-screen overflow-hidden">
-  <Sidebar />
+  <Sidebar onCompose={() => (composerOpen = true)} />
 
   {#if layout.mode === "deck"}
     <main class="flex min-w-0 flex-1">
-      {#if deckFeedState === "preview" || deckFeedState === "ready"}
-        <DeckView
-          {followingPosts}
-          {discoverPosts}
-          {bookmarks}
-          {preview}
-        />
-      {:else if deckFeedState === "loading"}
+      {#if preview || auth.status === "ready"}
+        <DeckView {preview} />
+      {:else if isAuthBusy()}
         <TimelineState loading message={t("timeline.loading")} />
-      {:else if deckFeedState === "error"}
-        <TimelineState
-          message={t("timeline.error", { detail: deckErrorDetail })}
-          onRetry={loadAllFeeds}
-        />
-      {:else if deckFeedState === "signed-out"}
-        <TimelineState message={t("timeline.signedOut")} />
       {:else}
-        <TimelineState message={t("timeline.empty")} />
+        <TimelineState message={t("timeline.signedOut")} />
       {/if}
     </main>
   {:else}
@@ -262,3 +244,5 @@
     </main>
   {/if}
 </div>
+
+<ComposerDialog bind:open={composerOpen} />
