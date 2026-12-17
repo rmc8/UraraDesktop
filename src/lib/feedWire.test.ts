@@ -8,6 +8,7 @@ describe("mapWirePost", () => {
       author: { did: "did:plc:alice", handle: "alice.test" },
       createdAt: "2026-01-01T00:00:00.000Z",
       text: "Look",
+      via: "Urara",
       embed: {
         kind: "record",
         record: {
@@ -37,6 +38,7 @@ describe("mapWirePost", () => {
       bookmarked: false,
     });
 
+    expect(post.via).toBe("Urara");
     expect(post.embed?.kind).toBe("record");
     if (post.embed?.kind !== "record") return;
     expect(post.embed.record?.author.name).toBe("Bob");

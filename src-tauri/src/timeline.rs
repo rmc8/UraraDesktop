@@ -66,6 +66,8 @@ pub struct TimelinePost {
     pub created_at: String,
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub embed: Option<PostEmbed>,
     pub stats: PostStats,
     pub liked: bool,
@@ -399,9 +401,17 @@ fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
     map_post_view(feed_item.post)
 }
 
+/// Reads the optional client name a post was published with.
+fn extract_via(record: &atrium_api::types::Unknown) -> Option<String> {
+    let value = serde_json::to_value(record).ok()?;
+    let via = value.get("via")?.as_str()?.trim();
+    (!via.is_empty()).then(|| via.to_owned())
+}
+
 pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
     let Object { data: post, .. } = post_view;
 
+    let via = extract_via(&post.record);
     let record = match post::RecordData::try_from_unknown(post.record) {
         Ok(record) => record,
         Err(error) => {
@@ -443,6 +453,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         },
         created_at,
         text,
+        via,
         embed,
         stats,
         liked,
@@ -863,6 +874,37 @@ mod tests {
         assert!(post.liked);
         assert!(!post.reposted);
         assert!(post.bookmarked);
+    }
+
+    #[test]
+    fn maps_trimmed_via_client_name() {
+        let map_via = |via: &str| {
+            let output = feed_from(serde_json::json!({
+                "feed": [{
+                    "post": {
+                        "uri": "at://did:plc:alice/app.bsky.feed.post/via",
+                        "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                        "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                        "record": {
+                            "$type": "app.bsky.feed.post",
+                            "createdAt": "2026-01-01T00:00:00.000Z",
+                            "text": "Hello",
+                            "via": via
+                        },
+                        "indexedAt": "2026-01-01T00:00:01.000Z"
+                    }
+                }]
+            }));
+            output
+                .feed
+                .into_iter()
+                .next()
+                .and_then(map_feed_post)
+                .unwrap()
+        };
+
+        assert_eq!(map_via("  Urara  ").via.as_deref(), Some("Urara"));
+        assert_eq!(map_via("   ").via, None);
     }
 
     #[test]

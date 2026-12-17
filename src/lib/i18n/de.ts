@@ -27,6 +27,7 @@ export const de = {
   "compose.audience": "Sichtbarkeit",
   "compose.submit": "Posten",
   "post.more": "Mehr",
+  "post.via": "über {client}",
   "post.share": "Teilen",
   "post.bookmark": "Lesezeichen",
   "post.read": "Lesen",

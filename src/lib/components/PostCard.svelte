@@ -84,6 +84,11 @@
         >
           · {formatRelativeTime(post.createdAt)}
         </button>
+        {#if post.via}
+          <span class="min-w-0 truncate text-xs text-ink-faint">
+            {t("post.via", { client: post.via })}
+          </span>
+        {/if}
         <Button
           variant="ghost"
           size="icon-sm"

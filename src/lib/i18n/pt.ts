@@ -27,6 +27,7 @@ export const pt = {
   "compose.audience": "Público",
   "compose.submit": "Publicar",
   "post.more": "Mais",
+  "post.via": "via {client}",
   "post.share": "Compartilhar",
   "post.bookmark": "Salvar",
   "post.read": "Ler",

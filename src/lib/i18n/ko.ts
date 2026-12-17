@@ -27,6 +27,7 @@ export const ko = {
   "compose.audience": "공개 범위",
   "compose.submit": "게시",
   "post.more": "더 보기",
+  "post.via": "{client} 경유",
   "post.share": "공유",
   "post.bookmark": "북마크",
   "post.read": "읽기",

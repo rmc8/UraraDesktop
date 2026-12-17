@@ -27,6 +27,7 @@ export const fr = {
   "compose.audience": "Audience",
   "compose.submit": "Publier",
   "post.more": "Plus",
+  "post.via": "via {client}",
   "post.share": "Partager",
   "post.bookmark": "Signet",
   "post.read": "Lire",

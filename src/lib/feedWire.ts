@@ -54,6 +54,7 @@ export interface WirePost {
   author: WireAuthor;
   createdAt: string;
   text: string;
+  via?: string | null;
   embed?: WireEmbed | null;
   stats: { replies: number; reposts: number; likes: number };
   liked: boolean;
@@ -128,6 +129,7 @@ export function mapWirePost(post: WirePost): TimelinePost {
     author: mapWireAuthor(post.author),
     createdAt: post.createdAt,
     text: post.text,
+    via: post.via,
     embed: mapWireEmbed(post.embed),
     stats: post.stats,
     liked: post.liked,

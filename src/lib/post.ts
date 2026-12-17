@@ -97,6 +97,7 @@ export interface TimelinePost {
   author: PostAuthor;
   createdAt: string;
   text: string;
+  via?: string | null;
   embed?: PostEmbed | null;
   stats: PostStats;
   liked?: boolean;

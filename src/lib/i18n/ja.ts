@@ -27,6 +27,7 @@ export const ja = {
   "compose.audience": "公開範囲",
   "compose.submit": "投稿",
   "post.more": "その他",
+  "post.via": "{client} 経由",
   "post.share": "共有",
   "post.bookmark": "ブックマーク",
   "post.read": "読む",
