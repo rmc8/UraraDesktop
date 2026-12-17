@@ -8,10 +8,10 @@ use atrium_api::agent::bluesky::AtprotoServiceType;
 use atrium_api::app::bsky::actor::{get_preferences, get_profile, search_actors};
 use atrium_api::app::bsky::bookmark::{create_bookmark, delete_bookmark, get_bookmarks};
 use atrium_api::app::bsky::feed::{
-    get_author_feed, get_feed, get_feed_generators, get_post_thread, get_posts, get_timeline,
-    search_posts,
+    get_actor_likes, get_author_feed, get_feed, get_feed_generators, get_list_feed,
+    get_post_thread, get_posts, get_timeline, search_posts,
 };
-use atrium_api::app::bsky::graph::{get_followers, get_follows};
+use atrium_api::app::bsky::graph::{get_followers, get_follows, get_lists};
 use atrium_api::app::bsky::notification::{
     get_unread_count as notification_get_unread_count, list_notifications,
     update_seen as notification_update_seen,
@@ -239,6 +239,36 @@ impl ViewerAgent {
         params: get_feed_generators::Parameters,
     ) -> Result<get_feed_generators::OutputData, String> {
         viewer_call!(self, params, feed, get_feed_generators)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_actor_likes(
+        &self,
+        params: get_actor_likes::Parameters,
+    ) -> Result<get_actor_likes::OutputData, String> {
+        viewer_call!(self, params, feed, get_actor_likes)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_list_feed(
+        &self,
+        params: get_list_feed::Parameters,
+    ) -> Result<get_list_feed::OutputData, String> {
+        viewer_call!(self, params, feed, get_list_feed)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_lists(
+        &self,
+        params: get_lists::Parameters,
+    ) -> Result<get_lists::OutputData, String> {
+        viewer_call!(self, params, graph, get_lists)
     }
 
     /// # Errors

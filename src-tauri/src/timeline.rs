@@ -18,15 +18,20 @@ use atrium_api::app::bsky::feed::defs::{
     FeedViewPost, FeedViewPostReasonRefs, PostView, PostViewEmbedRefs,
 };
 use atrium_api::app::bsky::feed::post;
-use atrium_api::app::bsky::feed::{get_feed, get_feed_generators, get_posts, get_timeline};
+use atrium_api::app::bsky::feed::{
+    get_actor_likes, get_feed, get_feed_generators, get_list_feed, get_posts, get_timeline,
+};
+use atrium_api::app::bsky::graph::get_lists;
 use atrium_api::app::bsky::richtext::facet;
 use atrium_api::app::bsky::richtext::facet::MainFeaturesItem;
 use atrium_api::com::atproto::repo::strong_ref;
+use atrium_api::types::string::AtIdentifier;
 use atrium_api::types::{Object, TryFromUnknown, Union};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::error::AppError;
+use crate::social::fetch_author_feed;
 use crate::viewer::ViewerAgent;
 
 /// Bluesky's curated Discover feed.
@@ -40,7 +45,10 @@ pub enum TimelineFeed {
     Following,
     Discover,
     Bookmarks,
+    Likes,
     Feed { uri: String },
+    Author { actor: String },
+    List { uri: String },
 }
 
 /// One saved custom feed offered in the deck's add-column picker.
@@ -49,6 +57,16 @@ pub enum TimelineFeed {
 pub struct SavedFeedSummary {
     pub uri: String,
     pub title: String,
+}
+
+/// One of the signed-in account's user lists offered in the column picker.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedListSummary {
+    pub uri: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
 }
 
 /// One page of the authenticated home timeline.
@@ -283,6 +301,37 @@ pub async fn fetch_timeline(
             validate_feed_uri(&uri)?;
             fetch_generator_page(agent, &uri, cursor).await
         }
+        TimelineFeed::Author { actor } => fetch_author_feed(agent, &actor, cursor).await,
+        TimelineFeed::Likes => {
+            let did = agent
+                .did()
+                .await
+                .ok_or_else(|| AppError::Timeline("no active session".into()))?;
+            let params = get_actor_likes::ParametersData {
+                actor: AtIdentifier::from(did),
+                cursor,
+                limit: None,
+            };
+            let output = agent
+                .get_actor_likes(params.into())
+                .await
+                .map_err(AppError::Timeline)?;
+            Ok(page_from_feed(output.feed, output.cursor))
+        }
+        TimelineFeed::List { uri } => {
+            validate_feed_uri(&uri)?;
+            let params = get_list_feed::ParametersData {
+                cursor,
+                limit: None,
+                list: uri,
+                since: None,
+            };
+            let output = agent
+                .get_list_feed(params.into())
+                .await
+                .map_err(AppError::Timeline)?;
+            Ok(page_from_feed(output.feed, output.cursor))
+        }
     }
 }
 
@@ -389,6 +438,43 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
         .map(|uri| {
             let title = titles.remove(&uri).unwrap_or_else(|| uri.clone());
             SavedFeedSummary { uri, title }
+        })
+        .collect())
+}
+
+/// Load the signed-in account's user lists (excluding moderation lists).
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when there is no session or the request fails.
+pub async fn fetch_saved_lists(agent: &ViewerAgent) -> Result<Vec<SavedListSummary>, AppError> {
+    let did = agent
+        .did()
+        .await
+        .ok_or_else(|| AppError::Timeline("no active session".into()))?;
+    let params = get_lists::ParametersData {
+        actor: AtIdentifier::from(did),
+        cursor: None,
+        limit: None,
+        purposes: None,
+    };
+    let output = agent
+        .get_lists(params.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(output
+        .lists
+        .into_iter()
+        .filter_map(|list| {
+            let Object { data, .. } = list;
+            if data.purpose == "app.bsky.graph.defs#modlist" {
+                return None;
+            }
+            Some(SavedListSummary {
+                uri: data.uri,
+                name: data.name,
+                avatar: data.avatar,
+            })
         })
         .collect())
 }

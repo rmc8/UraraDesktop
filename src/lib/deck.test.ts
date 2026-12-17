@@ -13,6 +13,7 @@ import {
   focusColumn,
   hasColumnKind,
   hasFeedColumn,
+  hasTargetColumn,
   initDeck,
   moveColumn,
   moveColumnTo,
@@ -101,6 +102,32 @@ describe("deck columns", () => {
 
     expect(addColumn("feed", FEED_URI)).toBeNull();
     expect(addColumn("feed", "   ")).toBeNull();
+  });
+
+  it("persists likes, author, and list columns without duplicates", () => {
+    const likes = addColumn("likes");
+    expect(likes).toEqual(expect.any(String));
+    expect(addColumn("likes")).toBeNull();
+
+    const author = addColumn("author", "did:plc:alice", "My posts");
+    expect(author).toEqual(expect.any(String));
+    expect(addColumn("author", "did:plc:alice")).toBeNull();
+    expect(addColumn("author", "  ")).toBeNull();
+
+    const listUri = "at://did:plc:alice/app.bsky.graph.list/1";
+    const list = addColumn("list", listUri, "Friends");
+    expect(list).toEqual(expect.any(String));
+    expect(hasTargetColumn("list", listUri)).toBe(true);
+    expect(addColumn("list", listUri)).toBeNull();
+
+    initDeck();
+    expect(deck.columns).toEqual(
+      expect.arrayContaining([
+        { id: likes, kind: "likes" },
+        { id: author, kind: "author", target: "did:plc:alice", title: "My posts" },
+        { id: list, kind: "list", target: listUri, title: "Friends" },
+      ]),
+    );
   });
 
   it("persists add, move, and remove", () => {

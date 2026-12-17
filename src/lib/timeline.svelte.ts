@@ -27,7 +27,10 @@ export type TimelineFeed =
   | { kind: "following" }
   | { kind: "discover" }
   | { kind: "bookmarks" }
-  | { kind: "feed"; uri: string };
+  | { kind: "likes" }
+  | { kind: "feed"; uri: string }
+  | { kind: "author"; actor: string }
+  | { kind: "list"; uri: string };
 
 export interface FeedState {
   status: TimelineStatus;
@@ -61,6 +64,8 @@ const IDLE_STATE: FeedState = emptyFeedState();
 function sameFeed(a: TimelineFeed, b: TimelineFeed): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === "feed" && b.kind === "feed") return a.uri === b.uri;
+  if (a.kind === "author" && b.kind === "author") return a.actor === b.actor;
+  if (a.kind === "list" && b.kind === "list") return a.uri === b.uri;
   return true;
 }
 
@@ -127,6 +132,12 @@ export function columnTimelineFeed(column: DeckFeedColumn): TimelineFeed {
       return { kind: "bookmarks" };
     case "feed":
       return { kind: "feed", uri: column.target ?? "" };
+    case "likes":
+      return { kind: "likes" };
+    case "author":
+      return { kind: "author", actor: column.target ?? "" };
+    case "list":
+      return { kind: "list", uri: column.target ?? "" };
   }
 }
 

@@ -2,8 +2,10 @@
   import Bell from "@lucide/svelte/icons/bell";
   import Bookmark from "@lucide/svelte/icons/bookmark";
   import Globe from "@lucide/svelte/icons/globe";
+  import Heart from "@lucide/svelte/icons/heart";
   import House from "@lucide/svelte/icons/house";
   import Layers from "@lucide/svelte/icons/layers";
+  import ListIcon from "@lucide/svelte/icons/list";
   import Mail from "@lucide/svelte/icons/mail";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Search from "@lucide/svelte/icons/search";
@@ -19,8 +21,14 @@
   <Globe />
 {:else if kind === "bookmarks"}
   <Bookmark />
+{:else if kind === "likes"}
+  <Heart />
 {:else if kind === "feed"}
   <Layers />
+{:else if kind === "author"}
+  <User />
+{:else if kind === "list"}
+  <ListIcon />
 {:else if kind === "notifications"}
   <Bell />
 {:else if kind === "messages"}

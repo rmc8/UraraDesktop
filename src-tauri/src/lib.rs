@@ -20,7 +20,7 @@ use social::{ActorListPage, ActorSearchPage, NotificationPage, ProfileSummary, T
 use standard_site::StandardSiteArticle;
 use stream::StreamControl;
 use tauri::State;
-use timeline::{SavedFeedSummary, TimelineFeed, TimelinePage};
+use timeline::{SavedFeedSummary, SavedListSummary, TimelineFeed, TimelinePage};
 use tokio::sync::{Mutex, OnceCell};
 
 #[derive(Default)]
@@ -149,6 +149,13 @@ async fn list_saved_feeds(state: State<'_, AppState>) -> Result<Vec<SavedFeedSum
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     timeline::fetch_saved_feeds(&agent).await
+}
+
+#[tauri::command]
+async fn list_saved_lists(state: State<'_, AppState>) -> Result<Vec<SavedListSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    timeline::fetch_saved_lists(&agent).await
 }
 
 #[tauri::command]
@@ -492,6 +499,7 @@ pub fn run() {
             oauth_logout,
             get_timeline,
             list_saved_feeds,
+            list_saved_lists,
             get_notifications,
             get_profile,
             list_standard_site_articles,

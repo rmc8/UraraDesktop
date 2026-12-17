@@ -19,9 +19,13 @@
   import { deckColumnTitle } from "$lib/deckPresentation";
   import { t } from "$lib/i18n.svelte";
   import { loadSavedFeeds } from "$lib/savedFeeds.svelte";
+  import { loadSavedLists } from "$lib/savedLists.svelte";
 
   $effect(() => {
-    if (deckManageUi.open) void loadSavedFeeds();
+    if (deckManageUi.open) {
+      void loadSavedFeeds();
+      void loadSavedLists();
+    }
   });
 
   function openColumnFromManage(columnId: string) {

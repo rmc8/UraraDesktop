@@ -4,7 +4,7 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/auth.svelte";
-import { initDeck } from "$lib/deck.svelte";
+import { addColumn, initDeck } from "$lib/deck.svelte";
 import {
   clearTimeline,
   loadColumnTimeline,
@@ -86,6 +86,32 @@ describe("timeline loading", () => {
 
     expect(timelineForColumn("bookmarks").status).toBe("ready");
     expect(timelineForColumn("bookmarks").posts[0].text).toBe("bookmarked");
+  });
+
+  it("loads likes, author, and list deck columns with their feed params", async () => {
+    invokeMock.mockResolvedValue(wirePage("ok"));
+
+    const likesId = addColumn("likes")!;
+    await loadColumnTimeline(likesId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "likes" },
+      cursor: null,
+    });
+
+    const authorId = addColumn("author", "did:plc:alice", "My posts")!;
+    await loadColumnTimeline(authorId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "author", actor: "did:plc:alice" },
+      cursor: null,
+    });
+
+    const listUri = "at://did:plc:alice/app.bsky.graph.list/1";
+    const listId = addColumn("list", listUri, "Friends")!;
+    await loadColumnTimeline(listId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "list", uri: listUri },
+      cursor: null,
+    });
   });
 
   it("ignores column ids that are not feed columns", async () => {

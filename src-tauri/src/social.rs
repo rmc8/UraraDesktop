@@ -112,7 +112,7 @@ pub struct ThreadView {
     pub replies: Vec<ThreadReply>,
 }
 
-fn parse_actor(actor: &str) -> Result<AtIdentifier, String> {
+pub(crate) fn parse_actor(actor: &str) -> Result<AtIdentifier, String> {
     let actor = actor.trim();
     if actor.is_empty() {
         return Err("actor is required".into());

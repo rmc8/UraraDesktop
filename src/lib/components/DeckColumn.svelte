@@ -11,6 +11,7 @@
   import type { TimelinePost } from "$lib/post";
   import { actionFor } from "$lib/postActions.svelte";
   import { savedFeeds } from "$lib/savedFeeds.svelte";
+  import { savedLists } from "$lib/savedLists.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
   import {
     loadColumnTimeline,
@@ -42,6 +43,8 @@
         return t("tabs.discover");
       case "bookmarks":
         return t("nav.bookmarks");
+      case "likes":
+        return t("deck.likes");
       case "feed": {
         const savedTitle =
           column.title?.trim() ||
@@ -49,6 +52,16 @@
             .find((feed) => feed.uri === column.target)
             ?.title.trim();
         return savedTitle || t("deck.customFeed");
+      }
+      case "author":
+        return column.title?.trim() || t("deck.myPosts");
+      case "list": {
+        const savedTitle =
+          column.title?.trim() ||
+          savedLists.items
+            .find((list) => list.uri === column.target)
+            ?.name.trim();
+        return savedTitle || t("nav.lists");
       }
     }
   });

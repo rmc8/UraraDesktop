@@ -11,10 +11,15 @@ import {
   removeSearchColumnState,
 } from "$lib/search.svelte";
 
-export type DeckFeedBuiltInKind = "following" | "discover" | "bookmarks";
+export type DeckFeedBuiltInKind =
+  | "following"
+  | "discover"
+  | "bookmarks"
+  | "likes";
 export type DeckUtilityKind = "notifications" | "messages" | "search";
 export type DeckBuiltInKind = DeckFeedBuiltInKind | DeckUtilityKind;
-export type DeckFeedKind = DeckFeedBuiltInKind | "feed";
+export type DeckTargetFeedKind = "feed" | "author" | "list";
+export type DeckFeedKind = DeckFeedBuiltInKind | DeckTargetFeedKind;
 export type DeckColumnKind =
   | DeckFeedKind
   | DeckUtilityKind
@@ -44,7 +49,7 @@ interface DeckColumnBase {
 
 export type DeckColumn =
   | (DeckColumnBase & { kind: DeckFeedBuiltInKind })
-  | (DeckColumnBase & { kind: "feed"; target: string })
+  | (DeckColumnBase & { kind: DeckTargetFeedKind; target: string })
   | (DeckColumnBase & { kind: DeckUtilityKind })
   | (DeckColumnBase & { kind: "profile"; target: string })
   | (DeckColumnBase & { kind: "thread"; target: string });
@@ -59,7 +64,10 @@ export function isDeckFeedColumn(column: DeckColumn): column is DeckFeedColumn {
     column.kind === "following" ||
     column.kind === "discover" ||
     column.kind === "bookmarks" ||
-    column.kind === "feed"
+    column.kind === "likes" ||
+    column.kind === "feed" ||
+    column.kind === "author" ||
+    column.kind === "list"
   );
 }
 
@@ -146,7 +154,10 @@ function isPersistedKind(
     value === "following" ||
     value === "discover" ||
     value === "bookmarks" ||
+    value === "likes" ||
     value === "feed" ||
+    value === "author" ||
+    value === "list" ||
     value === "notifications" ||
     value === "messages" ||
     value === "search"
@@ -184,7 +195,7 @@ function sanitizeColumns(value: unknown): DeckColumn[] | null {
       ...(typeof title === "string" ? { title } : {}),
       ...(cleanSettings ? { settings: cleanSettings } : {}),
     };
-    if (kind === "feed") {
+    if (kind === "feed" || kind === "author" || kind === "list") {
       if (typeof target !== "string" || !target.trim()) continue;
       seen.add(id);
       columns.push({ ...base, kind, target });
@@ -261,25 +272,29 @@ export function ensureColumn(kind: DeckBuiltInKind): string | null {
 }
 
 export function hasFeedColumn(uri: string): boolean {
+  return hasTargetColumn("feed", uri);
+}
+
+export function hasTargetColumn(kind: DeckTargetFeedKind, target: string): boolean {
   return deck.columns.some(
-    (column) => column.kind === "feed" && column.target === uri,
+    (column) => column.kind === kind && column.target === target,
   );
 }
 
 export function addColumn(kind: DeckBuiltInKind): string | null;
 export function addColumn(
-  kind: "feed",
+  kind: DeckTargetFeedKind,
   target: string,
   title?: string,
 ): string | null;
 export function addColumn(
-  kind: DeckBuiltInKind | "feed",
+  kind: DeckBuiltInKind | DeckTargetFeedKind,
   target?: string,
   title?: string,
 ): string | null {
-  if (kind === "feed") {
-    const uri = target?.trim();
-    if (!uri || hasFeedColumn(uri)) return null;
+  if (kind === "feed" || kind === "author" || kind === "list") {
+    const value = target?.trim();
+    if (!value || hasTargetColumn(kind, value)) return null;
     const id = nextId(kind);
     const trimmedTitle = title?.trim();
     deck.columns = [
@@ -287,7 +302,7 @@ export function addColumn(
       {
         id,
         kind,
-        target: uri,
+        target: value,
         ...(trimmedTitle ? { title: trimmedTitle } : {}),
       },
     ];
