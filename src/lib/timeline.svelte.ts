@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
 import {
+  deck,
   isDeckFeedColumn,
   type DeckColumn,
   type DeckFeedColumn,
@@ -257,6 +258,11 @@ export function refreshColumnTimeline(id: string): Promise<void> {
 
 export function refreshAllTimelines(): void {
   for (const key of Object.keys(slots)) {
+    if (key.startsWith("column:")) {
+      const id = key.slice("column:".length);
+      const column = deck.columns.find((item) => item.id === id);
+      if (column?.settings?.autoRefresh === false) continue;
+    }
     void refreshSlot(key);
   }
 }

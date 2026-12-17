@@ -14,7 +14,9 @@ use atrium_api::app::bsky::embed::record::{
 };
 use atrium_api::app::bsky::embed::record_with_media::ViewMediaRefs;
 use atrium_api::app::bsky::embed::video::View as VideoView;
-use atrium_api::app::bsky::feed::defs::{FeedViewPost, PostView, PostViewEmbedRefs};
+use atrium_api::app::bsky::feed::defs::{
+    FeedViewPost, FeedViewPostReasonRefs, PostView, PostViewEmbedRefs,
+};
 use atrium_api::app::bsky::feed::post;
 use atrium_api::app::bsky::feed::{get_feed, get_feed_generators, get_posts, get_timeline};
 use atrium_api::app::bsky::richtext::facet;
@@ -61,6 +63,8 @@ pub struct TimelinePage {
 /// A timeline post flattened for the frontend.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+// Flat wire shape consumed by the Svelte client; flags stay separate booleans.
+#[allow(clippy::struct_excessive_bools)]
 pub struct TimelinePost {
     pub id: String,
     pub cid: String,
@@ -77,6 +81,8 @@ pub struct TimelinePost {
     pub liked: bool,
     pub reposted: bool,
     pub bookmarked: bool,
+    pub is_reply: bool,
+    pub is_repost: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub like_uri: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -423,7 +429,15 @@ fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
     let Object {
         data: feed_item, ..
     } = item;
-    map_post_view(feed_item.post)
+    let is_repost = matches!(
+        feed_item.reason,
+        Some(Union::Refs(FeedViewPostReasonRefs::ReasonRepost(_)))
+    );
+    let is_reply = feed_item.reply.is_some();
+    let mut post = map_post_view(feed_item.post)?;
+    post.is_reply = post.is_reply || is_reply;
+    post.is_repost = is_repost;
+    Some(post)
 }
 
 /// Reads the optional client name a post was published with.
@@ -446,6 +460,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
     };
 
     let created_at = record.created_at.as_str().to_string();
+    let is_reply = record.reply.is_some();
     let facets = map_facets(&record.text, record.facets);
     let text = record.text;
 
@@ -486,6 +501,8 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         liked,
         reposted,
         bookmarked,
+        is_reply,
+        is_repost: false,
         like_uri,
         repost_uri,
     })
@@ -959,6 +976,64 @@ mod tests {
         assert!(post.liked);
         assert!(!post.reposted);
         assert!(post.bookmarked);
+    }
+
+    #[test]
+    fn maps_reply_and_repost_flags() {
+        let cid = "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku";
+        let output = feed_from(serde_json::json!({
+            "feed": [
+                {
+                    "post": {
+                        "uri": "at://did:plc:alice/app.bsky.feed.post/1",
+                        "cid": cid,
+                        "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                        "record": {
+                            "$type": "app.bsky.feed.post",
+                            "createdAt": "2026-01-01T00:00:00.000Z",
+                            "text": "Reply",
+                            "reply": {
+                                "root": {
+                                    "uri": "at://did:plc:bob/app.bsky.feed.post/0",
+                                    "cid": cid
+                                },
+                                "parent": {
+                                    "uri": "at://did:plc:bob/app.bsky.feed.post/0",
+                                    "cid": cid
+                                }
+                            }
+                        },
+                        "indexedAt": "2026-01-01T00:00:01.000Z"
+                    }
+                },
+                {
+                    "post": {
+                        "uri": "at://did:plc:bob/app.bsky.feed.post/2",
+                        "cid": cid,
+                        "author": { "did": "did:plc:bob", "handle": "bob.test" },
+                        "record": {
+                            "$type": "app.bsky.feed.post",
+                            "createdAt": "2026-01-01T00:00:00.000Z",
+                            "text": "Boosted"
+                        },
+                        "indexedAt": "2026-01-01T00:00:01.000Z"
+                    },
+                    "reason": {
+                        "$type": "app.bsky.feed.defs#reasonRepost",
+                        "by": { "did": "did:plc:alice", "handle": "alice.test" },
+                        "indexedAt": "2026-01-01T00:00:02.000Z"
+                    }
+                }
+            ]
+        }));
+        let get_timeline::OutputData { feed, .. } = output;
+        let posts: Vec<_> = feed.into_iter().filter_map(map_feed_post).collect();
+
+        assert_eq!(posts.len(), 2);
+        assert!(posts[0].is_reply);
+        assert!(!posts[0].is_repost);
+        assert!(!posts[1].is_reply);
+        assert!(posts[1].is_repost);
     }
 
     #[test]

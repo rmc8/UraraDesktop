@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  DECK_COLUMN_WIDTHS,
   addColumn,
+  columnWidth,
   deck,
   ensureColumn,
   hasColumnKind,
@@ -11,6 +13,7 @@ import {
   openThreadColumn,
   removeColumn,
   removeEphemeralColumns,
+  updateColumnSettings,
 } from "$lib/deck.svelte";
 
 const STORAGE_KEY = "urara-desktop.deck";
@@ -229,6 +232,61 @@ describe("deck columns", () => {
       "following",
       "discover",
       "bookmarks",
+    ]);
+  });
+
+  it("persists and restores column settings", () => {
+    const column = deck.columns[0];
+    expect(columnWidth(column)).toBe(DECK_COLUMN_WIDTHS.normal);
+
+    updateColumnSettings(column.id, {
+      width: "wide",
+      hideReplies: true,
+      hideReposts: true,
+      autoRefresh: false,
+    });
+
+    const updated = deck.columns[0];
+    expect(updated.settings).toEqual({
+      width: "wide",
+      hideReplies: true,
+      hideReposts: true,
+      autoRefresh: false,
+    });
+    expect(columnWidth(updated)).toBe(DECK_COLUMN_WIDTHS.wide);
+
+    initDeck();
+    expect(deck.columns[0].settings).toEqual({
+      width: "wide",
+      hideReplies: true,
+      hideReposts: true,
+      autoRefresh: false,
+    });
+  });
+
+  it("drops invalid saved column settings", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "a",
+          kind: "following",
+          settings: {
+            width: "huge",
+            hideReplies: "yes",
+            hideReposts: true,
+            autoRefresh: 1,
+          },
+        },
+        { id: "b", kind: "discover", settings: "bad" },
+      ]),
+    );
+
+    initDeck();
+
+    expect(deck.columns).toEqual([
+      { id: "a", kind: "following", settings: { hideReposts: true } },
+      { id: "b", kind: "discover" },
     ]);
   });
 });

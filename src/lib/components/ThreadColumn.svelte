@@ -4,7 +4,7 @@
   import PostCard from "./PostCard.svelte";
   import TimelineState from "./TimelineState.svelte";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
-  import type { DeckThreadColumn } from "$lib/deck.svelte";
+  import { columnWidth, type DeckThreadColumn } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
   import {
     loadThreadColumn,
@@ -19,6 +19,7 @@
   }: { column: DeckThreadColumn; index: number; preview?: boolean } = $props();
 
   const threadSlot = $derived(threadColumnState(column.id));
+  const width = $derived(columnWidth(column));
 
   $effect(() => {
     const target = column.target;
@@ -40,7 +41,8 @@
 
 <div
   data-column-id={column.id}
-  class="flex w-[340px] min-w-[340px] shrink-0 flex-col border-r border-line last:border-r-0"
+  style={`width:${width}px;min-width:${width}px`}
+  class="flex shrink-0 flex-col border-r border-line last:border-r-0"
 >
   <DeckColumnHeader
     {column}

@@ -3,7 +3,11 @@
   import PostCard from "./PostCard.svelte";
   import TimelineLoadMore from "./TimelineLoadMore.svelte";
   import TimelineState from "./TimelineState.svelte";
-  import type { DeckFeedColumn } from "$lib/deck.svelte";
+  import {
+    columnWidth,
+    type DeckColumnSettings,
+    type DeckFeedColumn,
+  } from "$lib/deck.svelte";
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import type { TimelinePost } from "$lib/post";
@@ -42,21 +46,37 @@
     }
   });
 
+  function filterPosts(
+    posts: TimelinePost[],
+    settings: DeckColumnSettings | undefined,
+  ): TimelinePost[] {
+    if (!settings) return posts;
+    return posts.filter((post) => {
+      if (settings.hideReplies && post.isReply) return false;
+      if (settings.hideReposts && post.isRepost) return false;
+      return true;
+    });
+  }
+
   function postsFor(column: DeckFeedColumn): TimelinePost[] {
     if (!preview) {
       const posts = timelineForColumn(column.id).posts;
-      return column.kind === "bookmarks"
-        ? posts.filter((post) => actionFor(post).bookmarked)
-        : posts;
+      const bookmarked =
+        column.kind === "bookmarks"
+          ? posts.filter((post) => actionFor(post).bookmarked)
+          : posts;
+      return filterPosts(bookmarked, column.settings);
     }
     const demo = getDemoPosts();
-    if (column.kind === "bookmarks") {
-      return demo.filter((post) => actionFor(post).bookmarked);
-    }
-    return demo;
+    const bookmarked =
+      column.kind === "bookmarks"
+        ? demo.filter((post) => actionFor(post).bookmarked)
+        : demo;
+    return filterPosts(bookmarked, column.settings);
   }
 
   const posts = $derived(postsFor(column));
+  const width = $derived(columnWidth(column));
 
   function refresh() {
     if (preview) return;
@@ -70,7 +90,8 @@
 
 <div
   data-column-id={column.id}
-  class="flex w-[340px] min-w-[340px] shrink-0 flex-col border-r border-line last:border-r-0"
+  style={`width:${width}px;min-width:${width}px`}
+  class="flex shrink-0 flex-col border-r border-line last:border-r-0"
 >
   <DeckColumnHeader
     {column}

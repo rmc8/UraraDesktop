@@ -14,7 +14,7 @@
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
   import { chatState, openConvoWithMember } from "$lib/chat.svelte";
-  import type { DeckProfileColumn } from "$lib/deck.svelte";
+  import { columnWidth, type DeckProfileColumn } from "$lib/deck.svelte";
   import { openFollowList } from "$lib/followList.svelte";
   import { i18n, t } from "$lib/i18n.svelte";
   import { openMessagesView } from "$lib/navigation.svelte";
@@ -41,6 +41,7 @@
   const isFollowing = $derived(Boolean(profile?.following));
   const initial = $derived([...displayName][0]?.toUpperCase() || "U");
   const title = $derived(displayName || t("profile.title"));
+  const width = $derived(columnWidth(column));
   const joinedDate = $derived.by(() => {
     const value = profileSlot.profile?.createdAt;
     if (!value) return "";
@@ -129,7 +130,8 @@
 
 <div
   data-column-id={column.id}
-  class="flex w-[340px] min-w-[340px] shrink-0 flex-col border-r border-line last:border-r-0"
+  style={`width:${width}px;min-width:${width}px`}
+  class="flex shrink-0 flex-col border-r border-line last:border-r-0"
 >
   <DeckColumnHeader
     {column}

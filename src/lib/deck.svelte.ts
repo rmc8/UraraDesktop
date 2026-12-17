@@ -17,9 +17,25 @@ export type DeckColumnKind =
   | "profile"
   | "thread";
 
+export type DeckColumnWidth = "narrow" | "normal" | "wide";
+
+export const DECK_COLUMN_WIDTHS: Record<DeckColumnWidth, number> = {
+  narrow: 300,
+  normal: 340,
+  wide: 420,
+};
+
+export interface DeckColumnSettings {
+  width?: DeckColumnWidth;
+  hideReplies?: boolean;
+  hideReposts?: boolean;
+  autoRefresh?: boolean;
+}
+
 interface DeckColumnBase {
   id: string;
   title?: string;
+  settings?: DeckColumnSettings;
 }
 
 export type DeckColumn =
@@ -48,6 +64,34 @@ export const deckUi = $state<{ focusColumnId: string | null }>({
   focusColumnId: null,
 });
 
+export const deckSettingsUi = $state<{ columnId: string | null }>({
+  columnId: null,
+});
+
+export function openColumnSettings(columnId: string): void {
+  deckSettingsUi.columnId = columnId;
+}
+
+export function closeColumnSettings(): void {
+  deckSettingsUi.columnId = null;
+}
+
+export function columnWidth(column: DeckColumn): number {
+  return DECK_COLUMN_WIDTHS[column.settings?.width ?? "normal"];
+}
+
+export function updateColumnSettings(
+  columnId: string,
+  patch: Partial<DeckColumnSettings>,
+): void {
+  deck.columns = deck.columns.map((column) =>
+    column.id === columnId
+      ? { ...column, settings: { ...column.settings, ...patch } }
+      : column,
+  );
+  persist();
+}
+
 const STORAGE_KEY = "urara-desktop.deck";
 
 function defaultColumns(): DeckColumn[] {
@@ -72,23 +116,44 @@ function isPersistedKind(
   );
 }
 
+function sanitizeSettings(value: unknown): DeckColumnSettings | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const settings: DeckColumnSettings = {};
+  if (raw.width === "narrow" || raw.width === "normal" || raw.width === "wide") {
+    settings.width = raw.width;
+  }
+  for (const key of ["hideReplies", "hideReposts", "autoRefresh"] as const) {
+    if (typeof raw[key] === "boolean") settings[key] = raw[key];
+  }
+  return Object.keys(settings).length > 0 ? settings : undefined;
+}
+
 function sanitizeColumns(value: unknown): DeckColumn[] | null {
   if (!Array.isArray(value)) return null;
   const seen = new Set<string>();
   const columns: DeckColumn[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object") continue;
-    const { id, kind, target, title } = item as Record<string, unknown>;
+    const { id, kind, target, title, settings } = item as Record<
+      string,
+      unknown
+    >;
     if (typeof id !== "string" || !id || seen.has(id)) continue;
     if (typeof kind !== "string" || !isPersistedKind(kind)) continue;
-    const columnTitle = typeof title === "string" ? { title } : {};
+    const cleanSettings = sanitizeSettings(settings);
+    const base = {
+      id,
+      ...(typeof title === "string" ? { title } : {}),
+      ...(cleanSettings ? { settings: cleanSettings } : {}),
+    };
     if (kind === "feed") {
       if (typeof target !== "string" || !target.trim()) continue;
       seen.add(id);
-      columns.push({ id, kind, target, ...columnTitle });
+      columns.push({ ...base, kind, target });
     } else {
       seen.add(id);
-      columns.push({ id, kind, ...columnTitle });
+      columns.push({ ...base, kind });
     }
   }
   return columns.length > 0 ? columns : null;

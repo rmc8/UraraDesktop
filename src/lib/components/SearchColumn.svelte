@@ -8,7 +8,7 @@
   import { Input } from "$lib/components/ui/input";
   import * as Tabs from "$lib/components/ui/tabs";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
-  import type { DeckUtilityColumn } from "$lib/deck.svelte";
+  import { columnWidth, type DeckUtilityColumn } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
   import { openProfileView } from "$lib/navigation.svelte";
   import {
@@ -24,6 +24,7 @@
     preview = false,
   }: { column: DeckUtilityColumn; index: number; preview?: boolean } = $props();
 
+  const width = $derived(columnWidth(column));
   const activeCursor = $derived(
     searchState.tab === "posts"
       ? searchState.postsCursor
@@ -119,7 +120,8 @@
 
 <div
   data-column-id={column.id}
-  class="flex w-[340px] min-w-[340px] shrink-0 flex-col border-r border-line last:border-r-0"
+  style={`width:${width}px;min-width:${width}px`}
+  class="flex shrink-0 flex-col border-r border-line last:border-r-0"
 >
   <DeckColumnHeader
     {column}

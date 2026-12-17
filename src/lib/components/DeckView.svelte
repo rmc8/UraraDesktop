@@ -3,6 +3,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import DeckAddColumnDialog from "./DeckAddColumnDialog.svelte";
   import DeckColumn from "./DeckColumn.svelte";
+  import DeckColumnSettingsDialog from "./DeckColumnSettingsDialog.svelte";
   import MessagesColumn from "./MessagesColumn.svelte";
   import NotificationsColumn from "./NotificationsColumn.svelte";
   import ProfileColumn from "./ProfileColumn.svelte";
@@ -74,3 +75,5 @@
 </section>
 
 <DeckAddColumnDialog bind:open={pickerOpen} {preview} />
+
+<DeckColumnSettingsDialog />

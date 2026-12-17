@@ -50,4 +50,24 @@ describe("mapWirePost", () => {
     expect(post.embed.record?.author.initial).toBe("B");
     expect(post.embed.record?.media?.kind).toBe("images");
   });
+
+  it("maps reply and repost flags", () => {
+    const base = {
+      id: "at://did:plc:alice/app.bsky.feed.post/1",
+      author: { did: "did:plc:alice", handle: "alice.test" },
+      createdAt: "2026-01-01T00:00:00.000Z",
+      text: "Hello",
+      stats: { replies: 0, reposts: 0, likes: 0 },
+      liked: false,
+      reposted: false,
+      bookmarked: false,
+    };
+    const reply = mapWirePost({ ...base, isReply: true });
+    const repost = mapWirePost({ ...base, isRepost: true });
+
+    expect(reply.isReply).toBe(true);
+    expect(reply.isRepost).toBeUndefined();
+    expect(repost.isRepost).toBe(true);
+    expect(repost.isReply).toBeUndefined();
+  });
 });

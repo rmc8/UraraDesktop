@@ -4,12 +4,14 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import {
     deck,
     moveColumn,
+    openColumnSettings,
     removeColumn,
     type DeckColumn,
   } from "$lib/deck.svelte";
@@ -59,6 +61,11 @@
       {/snippet}
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="w-44">
+      <DropdownMenu.Item onSelect={() => openColumnSettings(column.id)}>
+        <SlidersHorizontal data-icon="inline-start" />
+        {t("deck.settingsTitle")}
+      </DropdownMenu.Item>
+      <DropdownMenu.Separator />
       <DropdownMenu.Item
         disabled={preview || refreshing || !refresh}
         onSelect={() => refresh?.()}
