@@ -133,6 +133,34 @@ describe("timeline loading", () => {
       feed: { kind: "list", uri: listUri },
       cursor: null,
     });
+
+    const authorMediaId = addColumn("author-media", "alice.test")!;
+    await loadColumnTimeline(authorMediaId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "media", actor: "alice.test" },
+      cursor: null,
+    });
+
+    const authorRepliesId = addColumn("author-replies", "alice.test")!;
+    await loadColumnTimeline(authorRepliesId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "replies", actor: "alice.test" },
+      cursor: null,
+    });
+
+    const authorRepostsId = addColumn("author-reposts", "alice.test")!;
+    await loadColumnTimeline(authorRepostsId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "reposts", actor: "alice.test" },
+      cursor: null,
+    });
+
+    const authorLikesId = addColumn("author-likes", "alice.test")!;
+    await loadColumnTimeline(authorLikesId);
+    expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
+      feed: { kind: "likes", actor: "alice.test" },
+      cursor: null,
+    });
   });
 
   it("ignores column ids that are not feed columns", async () => {

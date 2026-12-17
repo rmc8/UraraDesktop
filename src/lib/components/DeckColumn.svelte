@@ -70,6 +70,14 @@
           );
         return savedTitle || t("nav.lists");
       }
+      case "author-likes":
+        return displayColumnTitle(column.title) || t("deck.likes");
+      case "author-media":
+        return displayColumnTitle(column.title) || t("deck.myMedia");
+      case "author-replies":
+        return displayColumnTitle(column.title) || t("deck.replies");
+      case "author-reposts":
+        return displayColumnTitle(column.title) || t("deck.reposts");
     }
   });
 

@@ -32,7 +32,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::error::AppError;
-use crate::social::fetch_author_feed;
+use crate::social::{fetch_author_feed, parse_actor};
 use crate::viewer::ViewerAgent;
 
 /// Bluesky's curated Discover feed.
@@ -46,13 +46,31 @@ pub enum TimelineFeed {
     Following,
     Discover,
     Bookmarks,
-    Likes,
-    Media,
-    Replies,
-    Reposts,
-    Feed { uri: String },
-    Author { actor: String },
-    List { uri: String },
+    Likes {
+        #[serde(default)]
+        actor: Option<String>,
+    },
+    Media {
+        #[serde(default)]
+        actor: Option<String>,
+    },
+    Replies {
+        #[serde(default)]
+        actor: Option<String>,
+    },
+    Reposts {
+        #[serde(default)]
+        actor: Option<String>,
+    },
+    Feed {
+        uri: String,
+    },
+    Author {
+        actor: String,
+    },
+    List {
+        uri: String,
+    },
 }
 
 /// One saved custom feed offered in the deck's add-column picker.
@@ -61,6 +79,12 @@ pub enum TimelineFeed {
 pub struct SavedFeedSummary {
     pub uri: String,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_handle: Option<String>,
 }
 
 /// One of the signed-in account's user lists offered in the column picker.
@@ -71,6 +95,10 @@ pub struct SavedListSummary {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_handle: Option<String>,
 }
 
 /// One page of the authenticated home timeline.
@@ -306,20 +334,27 @@ pub async fn fetch_timeline(
             fetch_generator_page(agent, &uri, cursor).await
         }
         TimelineFeed::Author { actor } => fetch_author_feed(agent, &actor, cursor, None).await,
-        TimelineFeed::Media => {
-            let did = agent
-                .did()
-                .await
-                .ok_or_else(|| AppError::Timeline("no active session".into()))?;
-            fetch_author_feed(agent, did.as_ref(), cursor, Some("posts_with_media")).await
+        TimelineFeed::Media { actor } => {
+            let actor = match actor
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+            {
+                Some(actor) => actor,
+                None => {
+                    let did = agent
+                        .did()
+                        .await
+                        .ok_or_else(|| AppError::Timeline("no active session".into()))?;
+                    let did_ref: &str = did.as_ref();
+                    did_ref.to_string()
+                }
+            };
+            fetch_author_feed(agent, &actor, cursor, Some("posts_with_media")).await
         }
-        TimelineFeed::Likes => {
-            let did = agent
-                .did()
-                .await
-                .ok_or_else(|| AppError::Timeline("no active session".into()))?;
+        TimelineFeed::Likes { actor } => {
+            let actor = resolve_actor(agent, actor.as_deref()).await?;
             let params = get_actor_likes::ParametersData {
-                actor: AtIdentifier::from(did),
+                actor,
                 cursor,
                 limit: None,
             };
@@ -329,8 +364,14 @@ pub async fn fetch_timeline(
                 .map_err(AppError::Timeline)?;
             Ok(page_from_feed(output.feed, output.cursor))
         }
-        TimelineFeed::Replies => fetch_replies_page(agent, cursor).await,
-        TimelineFeed::Reposts => fetch_reposts_page(agent, cursor).await,
+        TimelineFeed::Replies { actor } => {
+            let actor = resolve_actor(agent, actor.as_deref()).await?;
+            fetch_replies_page(agent, actor, cursor).await
+        }
+        TimelineFeed::Reposts { actor } => {
+            let actor = resolve_actor(agent, actor.as_deref()).await?;
+            fetch_reposts_page(agent, actor, cursor).await
+        }
         TimelineFeed::List { uri } => {
             validate_feed_uri(&uri)?;
             let params = get_list_feed::ParametersData {
@@ -430,7 +471,15 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
         }
     }
 
-    let mut titles = HashMap::new();
+    #[derive(Default)]
+    struct FeedMeta {
+        title: String,
+        avatar: Option<String>,
+        description: Option<String>,
+        creator_handle: Option<String>,
+    }
+
+    let mut metas: HashMap<String, FeedMeta> = HashMap::new();
     for chunk in uris.chunks(25) {
         let params = get_feed_generators::ParametersData {
             feeds: chunk.to_vec(),
@@ -439,9 +488,23 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
             Ok(output) => {
                 for view in output.feeds {
                     let Object { data: view, .. } = view;
-                    if !view.display_name.trim().is_empty() {
-                        titles.insert(view.uri, view.display_name);
+                    let title = view.display_name.trim().to_string();
+                    if title.is_empty() {
+                        continue;
                     }
+                    let Object { data: creator, .. } = view.creator;
+                    metas.insert(
+                        view.uri,
+                        FeedMeta {
+                            title,
+                            avatar: view.avatar.filter(|url| is_http_url(url)),
+                            description: view
+                                .description
+                                .map(|value| value.trim().to_string())
+                                .filter(|value| !value.is_empty()),
+                            creator_handle: Some(creator.handle.as_str().to_string()),
+                        },
+                    );
                 }
             }
             Err(error) => eprintln!("failed to resolve saved feed names: {error}"),
@@ -453,24 +516,40 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
         .map(|uri| {
             // Leave unresolved names empty instead of leaking raw AT-URIs; the
             // client falls back to a localized "Custom feed" label.
-            let title = titles.remove(&uri).unwrap_or_default();
-            SavedFeedSummary { uri, title }
+            let meta = metas.remove(&uri).unwrap_or_default();
+            SavedFeedSummary {
+                uri,
+                title: meta.title,
+                avatar: meta.avatar,
+                description: meta.description,
+                creator_handle: meta.creator_handle,
+            }
         })
         .collect())
+}
+
+/// Use an explicit actor from the column target, or the signed-in DID when
+/// omitted (the built-in "my ..." columns).
+async fn resolve_actor(agent: &ViewerAgent, actor: Option<&str>) -> Result<AtIdentifier, AppError> {
+    if let Some(actor) = actor.map(str::trim).filter(|value| !value.is_empty()) {
+        return parse_actor(actor).map_err(AppError::Timeline);
+    }
+    let did = agent
+        .did()
+        .await
+        .ok_or_else(|| AppError::Timeline("no active session".into()))?;
+    Ok(AtIdentifier::from(did))
 }
 
 /// One page of the signed-in account's replies via `searchPostsV2`.
 async fn fetch_replies_page(
     agent: &ViewerAgent,
+    actor: AtIdentifier,
     cursor: Option<String>,
 ) -> Result<TimelinePage, AppError> {
-    let did = agent
-        .did()
-        .await
-        .ok_or_else(|| AppError::Timeline("no active session".into()))?;
     let params = search_posts_v2::ParametersData {
         all_time: Some(true),
-        authors: Some(vec![AtIdentifier::from(did)]),
+        authors: Some(vec![actor]),
         cursor,
         domains: None,
         embedded_at_uris: None,
@@ -509,23 +588,20 @@ async fn fetch_replies_page(
     })
 }
 
-/// One page of the signed-in account's reposts: list the repost records and
+/// One page of the account's reposts: list the repost records and
 /// hydrate their subject posts.
 async fn fetch_reposts_page(
     agent: &ViewerAgent,
+    actor: AtIdentifier,
     cursor: Option<String>,
 ) -> Result<TimelinePage, AppError> {
-    let did = agent
-        .did()
-        .await
-        .ok_or_else(|| AppError::Timeline("no active session".into()))?;
     let collection = Nsid::new("app.bsky.feed.repost".into())
         .map_err(|error| AppError::Timeline(error.to_string()))?;
     let params = list_records::ParametersData {
         collection,
         cursor,
         limit: None,
-        repo: AtIdentifier::from(did),
+        repo: actor,
         reverse: None,
     };
     let output = agent
@@ -589,7 +665,12 @@ pub async fn fetch_saved_lists(agent: &ViewerAgent) -> Result<Vec<SavedListSumma
             Some(SavedListSummary {
                 uri: data.uri,
                 name: data.name,
-                avatar: data.avatar,
+                avatar: data.avatar.filter(|url| is_http_url(url)),
+                description: data
+                    .description
+                    .map(|value| value.trim().to_string())
+                    .filter(|value| !value.is_empty()),
+                creator_handle: Some(data.creator.data.handle.as_str().to_string()),
             })
         })
         .collect())
@@ -1092,10 +1173,28 @@ mod tests {
             }
         );
         for (json, expected) in [
-            (r#"{"kind":"likes"}"#, TimelineFeed::Likes),
-            (r#"{"kind":"media"}"#, TimelineFeed::Media),
-            (r#"{"kind":"replies"}"#, TimelineFeed::Replies),
-            (r#"{"kind":"reposts"}"#, TimelineFeed::Reposts),
+            (r#"{"kind":"likes"}"#, TimelineFeed::Likes { actor: None }),
+            (r#"{"kind":"media"}"#, TimelineFeed::Media { actor: None }),
+            (
+                r#"{"kind":"replies"}"#,
+                TimelineFeed::Replies { actor: None },
+            ),
+            (
+                r#"{"kind":"reposts"}"#,
+                TimelineFeed::Reposts { actor: None },
+            ),
+            (
+                r#"{"kind":"likes","actor":"alice.test"}"#,
+                TimelineFeed::Likes {
+                    actor: Some("alice.test".into()),
+                },
+            ),
+            (
+                r#"{"kind":"replies","actor":"did:plc:alice"}"#,
+                TimelineFeed::Replies {
+                    actor: Some("did:plc:alice".into()),
+                },
+            ),
             (
                 r#"{"kind":"author","actor":"did:plc:alice"}"#,
                 TimelineFeed::Author {

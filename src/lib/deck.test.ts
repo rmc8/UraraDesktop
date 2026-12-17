@@ -159,6 +159,35 @@ describe("deck columns", () => {
     );
   });
 
+  it("persists targeted author feed columns without duplicates", () => {
+    const media = addColumn("author-media", "alice.test", "Media (alice.test)");
+    expect(media).toEqual(expect.any(String));
+    expect(addColumn("author-media", "alice.test")).toBeNull();
+    expect(addColumn("author-media", "  ")).toBeNull();
+
+    const replies = addColumn("author-replies", "did:plc:alice");
+    const reposts = addColumn("author-reposts", "did:plc:alice");
+    const likes = addColumn("author-likes", "did:plc:alice");
+    expect(replies).toEqual(expect.any(String));
+    expect(reposts).toEqual(expect.any(String));
+    expect(likes).toEqual(expect.any(String));
+
+    initDeck();
+    expect(deck.columns).toEqual(
+      expect.arrayContaining([
+        {
+          id: media,
+          kind: "author-media",
+          target: "alice.test",
+          title: "Media (alice.test)",
+        },
+        { id: replies, kind: "author-replies", target: "did:plc:alice" },
+        { id: reposts, kind: "author-reposts", target: "did:plc:alice" },
+        { id: likes, kind: "author-likes", target: "did:plc:alice" },
+      ]),
+    );
+  });
+
   it("persists add, move, and remove", () => {
     const id = addColumn("feed", FEED_URI, "Custom");
     expect(id).not.toBeNull();

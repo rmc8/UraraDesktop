@@ -21,8 +21,31 @@ export type DeckFeedBuiltInKind =
   | "reposts";
 export type DeckUtilityKind = "notifications" | "messages" | "search";
 export type DeckBuiltInKind = DeckFeedBuiltInKind | DeckUtilityKind;
-export type DeckTargetFeedKind = "feed" | "author" | "list";
+export type DeckTargetFeedKind =
+  | "feed"
+  | "author"
+  | "list"
+  | "author-likes"
+  | "author-media"
+  | "author-replies"
+  | "author-reposts";
 export type DeckFeedKind = DeckFeedBuiltInKind | DeckTargetFeedKind;
+
+const TARGET_FEED_KINDS: readonly DeckTargetFeedKind[] = [
+  "feed",
+  "author",
+  "list",
+  "author-likes",
+  "author-media",
+  "author-replies",
+  "author-reposts",
+];
+
+export function isDeckTargetFeedKind(
+  value: string,
+): value is DeckTargetFeedKind {
+  return (TARGET_FEED_KINDS as readonly string[]).includes(value);
+}
 export type DeckColumnKind =
   | DeckFeedKind
   | DeckUtilityKind
@@ -71,9 +94,7 @@ export function isDeckFeedColumn(column: DeckColumn): column is DeckFeedColumn {
     column.kind === "media" ||
     column.kind === "replies" ||
     column.kind === "reposts" ||
-    column.kind === "feed" ||
-    column.kind === "author" ||
-    column.kind === "list"
+    isDeckTargetFeedKind(column.kind)
   );
 }
 
@@ -167,6 +188,7 @@ function isPersistedKind(
     value === "feed" ||
     value === "author" ||
     value === "list" ||
+    isDeckTargetFeedKind(value) ||
     value === "notifications" ||
     value === "messages" ||
     value === "search"
@@ -204,7 +226,7 @@ function sanitizeColumns(value: unknown): DeckColumn[] | null {
       ...(typeof title === "string" ? { title } : {}),
       ...(cleanSettings ? { settings: cleanSettings } : {}),
     };
-    if (kind === "feed" || kind === "author" || kind === "list") {
+    if (isDeckTargetFeedKind(kind)) {
       if (typeof target !== "string" || !target.trim()) continue;
       seen.add(id);
       columns.push({ ...base, kind, target });
@@ -301,7 +323,7 @@ export function addColumn(
   target?: string,
   title?: string,
 ): string | null {
-  if (kind === "feed" || kind === "author" || kind === "list") {
+  if (isDeckTargetFeedKind(kind)) {
     const value = target?.trim();
     if (!value || hasTargetColumn(kind, value)) return null;
     const id = nextId(kind);

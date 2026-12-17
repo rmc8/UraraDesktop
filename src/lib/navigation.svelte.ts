@@ -3,6 +3,7 @@ import {
   deckUi,
   ensureColumn,
   focusColumn,
+  isDeckFeedColumn,
   openProfileColumn,
   openThreadColumn,
 } from "$lib/deck.svelte";
@@ -58,16 +59,7 @@ export function openPrimaryView(view: AppView): void {
       deckUi.activeColumnId = null;
       const firstHome = deck.columns.find(
         (column) =>
-          column.kind === "following" ||
-          column.kind === "discover" ||
-          column.kind === "bookmarks" ||
-          column.kind === "likes" ||
-          column.kind === "media" ||
-          column.kind === "replies" ||
-          column.kind === "reposts" ||
-          column.kind === "feed" ||
-          column.kind === "author" ||
-          column.kind === "list" ||
+          isDeckFeedColumn(column) ||
           column.kind === "profile" ||
           column.kind === "thread",
       );

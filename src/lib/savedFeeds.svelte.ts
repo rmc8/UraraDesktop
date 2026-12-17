@@ -5,6 +5,9 @@ import { toAppError, type AppError } from "$lib/errors";
 export interface SavedFeedSummary {
   uri: string;
   title: string;
+  avatar?: string | null;
+  description?: string | null;
+  creatorHandle?: string | null;
 }
 
 export const savedFeeds = $state<{

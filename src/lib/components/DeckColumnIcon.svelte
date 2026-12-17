@@ -38,6 +38,14 @@
   <User />
 {:else if kind === "list"}
   <ListIcon />
+{:else if kind === "author-likes"}
+  <Heart />
+{:else if kind === "author-media"}
+  <Image />
+{:else if kind === "author-replies"}
+  <MessageCircle />
+{:else if kind === "author-reposts"}
+  <Repeat />
 {:else if kind === "notifications"}
   <Bell />
 {:else if kind === "messages"}

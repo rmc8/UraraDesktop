@@ -27,10 +27,10 @@ export type TimelineFeed =
   | { kind: "following" }
   | { kind: "discover" }
   | { kind: "bookmarks" }
-  | { kind: "likes" }
-  | { kind: "media" }
-  | { kind: "replies" }
-  | { kind: "reposts" }
+  | { kind: "likes"; actor?: string }
+  | { kind: "media"; actor?: string }
+  | { kind: "replies"; actor?: string }
+  | { kind: "reposts"; actor?: string }
   | { kind: "feed"; uri: string }
   | { kind: "author"; actor: string }
   | { kind: "list"; uri: string };
@@ -64,12 +64,26 @@ function emptyFeedState(): FeedState {
 
 const IDLE_STATE: FeedState = emptyFeedState();
 
+function feedIdentity(feed: TimelineFeed): string {
+  switch (feed.kind) {
+    case "feed":
+      return `feed:${feed.uri}`;
+    case "list":
+      return `list:${feed.uri}`;
+    case "author":
+      return `author:${feed.actor}`;
+    case "likes":
+    case "media":
+    case "replies":
+    case "reposts":
+      return `${feed.kind}:${feed.actor ?? ""}`;
+    default:
+      return feed.kind;
+  }
+}
+
 function sameFeed(a: TimelineFeed, b: TimelineFeed): boolean {
-  if (a.kind !== b.kind) return false;
-  if (a.kind === "feed" && b.kind === "feed") return a.uri === b.uri;
-  if (a.kind === "author" && b.kind === "author") return a.actor === b.actor;
-  if (a.kind === "list" && b.kind === "list") return a.uri === b.uri;
-  return true;
+  return feedIdentity(a) === feedIdentity(b);
 }
 
 const slots = $state<Record<string, FeedSlot>>({
@@ -147,6 +161,14 @@ export function columnTimelineFeed(column: DeckFeedColumn): TimelineFeed {
       return { kind: "author", actor: column.target ?? "" };
     case "list":
       return { kind: "list", uri: column.target ?? "" };
+    case "author-likes":
+      return { kind: "likes", actor: column.target ?? "" };
+    case "author-media":
+      return { kind: "media", actor: column.target ?? "" };
+    case "author-replies":
+      return { kind: "replies", actor: column.target ?? "" };
+    case "author-reposts":
+      return { kind: "reposts", actor: column.target ?? "" };
   }
 }
 
