@@ -9,9 +9,24 @@ import { refreshAllTimelines } from "$lib/timeline.svelte";
 
 export type ComposeMode = "new" | "reply" | "quote";
 
-interface PostRef {
+export interface PostRef {
   uri: string;
   cid: string;
+}
+
+/** Base64-encoded image attachment passed to the `create_post` command. */
+export interface ComposeImage {
+  data: string;
+  mimeType: string;
+  alt: string;
+  width?: number;
+  height?: number;
+}
+
+export interface PublishOptions {
+  images?: ComposeImage[];
+  replyRoot?: PostRef;
+  replyParent?: PostRef;
 }
 
 interface WireThreadRef {
@@ -79,12 +94,14 @@ export async function publishPost(
   text: string,
   mode: ComposeMode,
   target: TimelinePost | null,
-): Promise<void> {
+  options: PublishOptions = {},
+): Promise<PostRef> {
   if (!isTauriRuntime() || auth.status !== "ready") {
     throw composeError("not authenticated");
   }
   const trimmed = text.trim();
-  if (mode !== "quote" && !trimmed) {
+  const images = options.images ?? [];
+  if (mode !== "quote" && !trimmed && images.length === 0) {
     throw composeError("post text is empty");
   }
 
@@ -93,7 +110,10 @@ export async function publishPost(
   let replyParent: PostRef | undefined;
   let quote: PostRef | undefined;
   try {
-    if (mode === "reply") {
+    if (options.replyRoot && options.replyParent) {
+      replyRoot = options.replyRoot;
+      replyParent = options.replyParent;
+    } else if (mode === "reply") {
       if (!target) throw composeError("reply target is missing");
       const reply = await resolveReply(target);
       replyRoot = reply.root;
@@ -102,24 +122,29 @@ export async function publishPost(
       if (!target) throw composeError("quote target is missing");
       quote = postRef(target);
     }
-    if (auth.status !== "ready" || auth.selection !== selection) return;
-    await invoke<string>("create_post", {
+    if (auth.status !== "ready" || auth.selection !== selection) {
+      throw composeError("account changed");
+    }
+    const created = await invoke<PostRef>("create_post", {
       text: trimmed,
       replyRoot: replyRoot ?? null,
       replyParent: replyParent ?? null,
       quote: quote ?? null,
+      images,
     });
+    if (auth.status !== "ready" || auth.selection !== selection) {
+      return created;
+    }
+    refreshAllTimelines();
+    if (nav.view.kind === "thread" && threadState.uri) {
+      void loadThread(threadState.uri, true);
+    }
+    if (nav.view.kind === "profile") {
+      void loadProfile(nav.view.actor, true);
+    }
+    return created;
   } catch (error) {
     throw toAppError(error, "compose");
-  }
-  if (auth.status !== "ready" || auth.selection !== selection) return;
-
-  refreshAllTimelines();
-  if (nav.view.kind === "thread" && threadState.uri) {
-    void loadThread(threadState.uri, true);
-  }
-  if (nav.view.kind === "profile") {
-    void loadProfile(nav.view.actor, true);
   }
 }
 

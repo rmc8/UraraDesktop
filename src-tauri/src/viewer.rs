@@ -24,6 +24,7 @@ use atrium_api::chat::bsky::convo::{
 use atrium_api::com::atproto::identity::resolve_handle;
 use atrium_api::com::atproto::repo::{create_record, delete_record, list_records};
 use atrium_api::com::atproto::server::get_session;
+use atrium_api::types::BlobRef;
 use atrium_api::types::string::{Did, Handle};
 use atrium_identity::did::CommonDidResolver;
 use atrium_identity::handle::AtprotoHandleResolver;
@@ -449,6 +450,21 @@ impl ViewerAgent {
             Self::Password { agent, .. } => agent.api.com.atproto.repo.delete_record(input).await,
         };
         result.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// Upload an image blob referenced by a post record.
+    ///
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn upload_blob(&self, bytes: Vec<u8>) -> Result<BlobRef, String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.repo.upload_blob(bytes).await,
+            Self::Password { agent, .. } => agent.api.com.atproto.repo.upload_blob(bytes).await,
+        };
+        result
+            .map(|output| output.data.blob)
+            .map_err(|error| error.to_string())
     }
 
     /// # Errors

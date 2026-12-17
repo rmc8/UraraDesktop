@@ -475,6 +475,18 @@ export async function stopTimelineStream(): Promise<void> {
   }
 }
 
+/** Remove a deleted post from every loaded timeline slot. */
+export function removePostFromTimelines(uri: string): void {
+  for (const slot of Object.values(slots)) {
+    if (slot.state.posts.some((post) => post.id === uri)) {
+      slot.state.posts = slot.state.posts.filter((post) => post.id !== uri);
+    }
+    if (slot.state.pending.some((post) => post.id === uri)) {
+      slot.state.pending = slot.state.pending.filter((post) => post.id !== uri);
+    }
+  }
+}
+
 export function clearTimeline(): void {
   refreshing.clear();
   for (const slot of Object.values(slots)) {

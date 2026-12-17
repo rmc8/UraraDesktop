@@ -136,6 +136,24 @@ export function loadThreadColumn(
   return fetchThreadInto(threadColumnState(columnId), uri, force);
 }
 
+function removeFromThreadState(state: ThreadState, uri: string): void {
+  if (state.focus?.id === uri) state.focus = null;
+  state.parents = state.parents.filter((post) => post.id !== uri);
+  const prune = (replies: ThreadReply[]): ThreadReply[] =>
+    replies
+      .filter((reply) => reply.post.id !== uri)
+      .map((reply) => ({ ...reply, replies: prune(reply.replies) }));
+  state.replies = prune(state.replies);
+}
+
+/** Remove a deleted post from loaded thread views. */
+export function removePostFromThread(uri: string): void {
+  removeFromThreadState(threadState, uri);
+  for (const state of Object.values(columnStates)) {
+    removeFromThreadState(state, uri);
+  }
+}
+
 export function clearThread(): void {
   resetThreadState(threadState);
   for (const key of Object.keys(columnStates)) delete columnStates[key];

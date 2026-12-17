@@ -23,6 +23,11 @@ const post: TimelinePost = {
   stats: { replies: 0, reposts: 0, likes: 0 },
 };
 
+const created = {
+  uri: "at://did:plc:alice/app.bsky.feed.post/new",
+  cid: "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+};
+
 describe("compose", () => {
   beforeEach(() => {
     invokeMock.mockReset();
@@ -41,9 +46,7 @@ describe("compose", () => {
   });
 
   it("publishes a quote with the quoted record", async () => {
-    invokeMock.mockResolvedValueOnce(
-      "at://did:plc:alice/app.bsky.feed.post/new",
-    );
+    invokeMock.mockResolvedValueOnce(created);
 
     await publishPost(" Nice ", "quote", post);
 
@@ -52,6 +55,7 @@ describe("compose", () => {
       replyRoot: null,
       replyParent: null,
       quote: { uri: post.id, cid: post.cid },
+      images: [],
     });
   });
 
@@ -64,7 +68,7 @@ describe("compose", () => {
           parents: [{ id: rootId, cid: "root-cid" }],
         });
       }
-      return Promise.resolve("at://did:plc:alice/app.bsky.feed.post/new");
+      return Promise.resolve(created);
     });
 
     await publishPost("Reply", "reply", post);
@@ -77,6 +81,54 @@ describe("compose", () => {
       replyRoot: { uri: rootId, cid: "root-cid" },
       replyParent: { uri: post.id, cid: post.cid },
       quote: null,
+      images: [],
+    });
+  });
+
+  it("publishes images and allows an empty caption", async () => {
+    invokeMock.mockResolvedValueOnce(created);
+    const images = [
+      {
+        data: "aGVsbG8=",
+        mimeType: "image/png",
+        alt: "Greeting",
+        width: 10,
+        height: 10,
+      },
+    ];
+
+    const result = await publishPost("", "new", null, { images });
+
+    expect(result).toEqual(created);
+    expect(invokeMock).toHaveBeenCalledWith("create_post", {
+      text: "",
+      replyRoot: null,
+      replyParent: null,
+      quote: null,
+      images,
+    });
+  });
+
+  it("chains thread posts without resolving the root again", async () => {
+    invokeMock.mockResolvedValueOnce(created);
+    const replyRoot = { uri: post.id, cid: post.cid ?? "" };
+
+    await publishPost("Second", "new", null, {
+      images: [],
+      replyRoot,
+      replyParent: created,
+    });
+
+    expect(invokeMock).not.toHaveBeenCalledWith(
+      "get_post_thread",
+      expect.anything(),
+    );
+    expect(invokeMock).toHaveBeenCalledWith("create_post", {
+      text: "Second",
+      replyRoot,
+      replyParent: { uri: created.uri, cid: created.cid },
+      quote: null,
+      images: [],
     });
   });
 

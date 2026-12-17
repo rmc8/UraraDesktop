@@ -422,6 +422,20 @@ export function toggleFollowColumn(columnId: string): Promise<void> {
   return toggleProfileFollow(profileColumnState(columnId));
 }
 
+function removeFromProfileState(state: ProfileState, uri: string): void {
+  if (state.posts.some((post) => post.id === uri)) {
+    state.posts = state.posts.filter((post) => post.id !== uri);
+  }
+}
+
+/** Remove a deleted post from loaded profile views. */
+export function removePostFromProfile(uri: string): void {
+  removeFromProfileState(profileState, uri);
+  for (const state of Object.values(columnStates)) {
+    removeFromProfileState(state, uri);
+  }
+}
+
 export function clearProfile(): void {
   resetProfileState(profileState);
   for (const key of Object.keys(columnStates)) delete columnStates[key];

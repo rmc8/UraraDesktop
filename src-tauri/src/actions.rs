@@ -2,12 +2,17 @@ use atrium_api::app::bsky::bookmark::{create_bookmark, delete_bookmark};
 use atrium_api::com::atproto::repo::{create_record, delete_record};
 use atrium_api::types::string::{AtIdentifier, Cid, Datetime, Did, Nsid, RecordKey};
 use atrium_api::types::{TryIntoUnknown, Unknown};
-use serde::Deserialize;
+use base64::Engine as _;
+use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
 use crate::viewer::ViewerAgent;
 
 const POST_COLLECTION: &str = "app.bsky.feed.post";
+const MAX_POST_IMAGES: usize = 4;
+const MAX_IMAGE_BYTES: usize = 1_000_000;
+const MAX_IMAGE_ALT_CHARS: usize = 1000;
+const ALLOWED_IMAGE_MIME_TYPES: [&str; 3] = ["image/jpeg", "image/png", "image/webp"];
 const FOLLOW_COLLECTION: &str = "app.bsky.graph.follow";
 const STANDARD_DOCUMENT_COLLECTION: &str = "site.standard.document";
 const STANDARD_PUBLICATION_COLLECTION: &str = "site.standard.publication";
@@ -20,6 +25,36 @@ const STANDARD_SUBSCRIPTION_COLLECTION: &str = "site.standard.graph.subscription
 pub struct PostReference {
     pub uri: String,
     pub cid: String,
+}
+
+/// Result of creating a post, used by the composer to chain thread posts.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedPost {
+    pub uri: String,
+    pub cid: String,
+}
+
+/// Image attachment supplied by the frontend as base64-encoded bytes.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostImageInput {
+    pub data: String,
+    #[serde(default)]
+    pub alt: String,
+    pub mime_type: String,
+    #[serde(default)]
+    pub width: Option<u32>,
+    #[serde(default)]
+    pub height: Option<u32>,
+}
+
+#[derive(Debug, Clone)]
+struct UploadedImage {
+    blob: serde_json::Value,
+    alt: String,
+    width: Option<u32>,
+    height: Option<u32>,
 }
 
 enum FacetCandidate {
@@ -556,14 +591,92 @@ fn validate_post_ref(reference: &PostReference) -> Result<serde_json::Value, Str
     }))
 }
 
+fn decode_image(image: &PostImageInput) -> Result<Vec<u8>, String> {
+    let mime = image.mime_type.trim().to_ascii_lowercase();
+    if !ALLOWED_IMAGE_MIME_TYPES.contains(&mime.as_str()) {
+        return Err("unsupported image type".into());
+    }
+    if image.alt.trim().chars().count() > MAX_IMAGE_ALT_CHARS {
+        return Err("image alt text is too long".into());
+    }
+    let encoded = image.data.rsplit(',').next().unwrap_or_default().trim();
+    if encoded.is_empty() {
+        return Err("image data is empty".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .map_err(|_| "invalid image data".to_string())?;
+    if bytes.is_empty() {
+        return Err("image data is empty".into());
+    }
+    if bytes.len() > MAX_IMAGE_BYTES {
+        return Err("image is too large".into());
+    }
+    Ok(bytes)
+}
+
+async fn upload_post_images(
+    agent: &ViewerAgent,
+    images: &[PostImageInput],
+) -> Result<Vec<UploadedImage>, AppError> {
+    if images.len() > MAX_POST_IMAGES {
+        return Err(AppError::Compose("too many images".into()));
+    }
+    let decoded = images
+        .iter()
+        .map(|image| decode_image(image).map(|bytes| (bytes, image)))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(AppError::Compose)?;
+    let mut uploaded = Vec::with_capacity(decoded.len());
+    for (bytes, image) in decoded {
+        let blob = agent.upload_blob(bytes).await.map_err(AppError::Compose)?;
+        let blob =
+            serde_json::to_value(&blob).map_err(|error| AppError::Compose(error.to_string()))?;
+        uploaded.push(UploadedImage {
+            blob,
+            alt: image.alt.trim().to_owned(),
+            width: image.width.filter(|width| *width > 0),
+            height: image.height.filter(|height| *height > 0),
+        });
+    }
+    Ok(uploaded)
+}
+
+fn build_images_embed(images: &[UploadedImage]) -> serde_json::Value {
+    let items = images
+        .iter()
+        .map(|image| {
+            let mut item = serde_json::json!({
+                "alt": image.alt,
+                "image": image.blob,
+            });
+            if let (Some(width), Some(height)) = (image.width, image.height) {
+                item["aspectRatio"] = serde_json::json!({
+                    "width": width,
+                    "height": height,
+                });
+            }
+            item
+        })
+        .collect::<Vec<_>>();
+    serde_json::json!({
+        "$type": "app.bsky.embed.images",
+        "images": items,
+    })
+}
+
 fn build_post_record(
     text: &str,
     reply_root: Option<&PostReference>,
     reply_parent: Option<&PostReference>,
     quote: Option<&PostReference>,
     facets: Vec<serde_json::Value>,
+    images: &[UploadedImage],
 ) -> Result<Unknown, String> {
-    if text.is_empty() && quote.is_none() {
+    if images.len() > MAX_POST_IMAGES {
+        return Err("too many images".into());
+    }
+    if text.is_empty() && quote.is_none() && images.is_empty() {
         return Err("post text is empty".into());
     }
     if text.chars().count() > 3000 {
@@ -588,11 +701,27 @@ fn build_post_record(
         (None, None) => {}
         _ => return Err("reply requires both root and parent".into()),
     }
-    if let Some(quote) = quote {
-        record["embed"] = serde_json::json!({
-            "$type": "app.bsky.embed.record",
-            "record": validate_post_ref(quote)?,
-        });
+    match (quote, images.is_empty()) {
+        (Some(quote), true) => {
+            record["embed"] = serde_json::json!({
+                "$type": "app.bsky.embed.record",
+                "record": validate_post_ref(quote)?,
+            });
+        }
+        (Some(quote), false) => {
+            record["embed"] = serde_json::json!({
+                "$type": "app.bsky.embed.recordWithMedia",
+                "record": {
+                    "$type": "app.bsky.embed.record",
+                    "record": validate_post_ref(quote)?,
+                },
+                "media": build_images_embed(images),
+            });
+        }
+        (None, false) => {
+            record["embed"] = build_images_embed(images);
+        }
+        (None, true) => {}
     }
     record.try_into_unknown().map_err(|error| error.to_string())
 }
@@ -601,23 +730,29 @@ fn build_post_record(
 ///
 /// # Errors
 ///
-/// Returns [`AppError::Compose`] when validation or record creation fails.
+/// Returns [`AppError::Compose`] when validation, image upload, or record
+/// creation fails.
 pub async fn create_post(
     agent: &ViewerAgent,
     text: &str,
     reply_root: Option<&PostReference>,
     reply_parent: Option<&PostReference>,
     quote: Option<&PostReference>,
-) -> Result<String, AppError> {
+    images: &[PostImageInput],
+) -> Result<CreatedPost, AppError> {
     let text = text.trim();
-    if text.is_empty() && quote.is_none() {
+    if images.len() > MAX_POST_IMAGES {
+        return Err(AppError::Compose("too many images".into()));
+    }
+    if text.is_empty() && quote.is_none() && images.is_empty() {
         return Err(AppError::Compose("post text is empty".into()));
     }
     if text.chars().count() > 3000 {
         return Err(AppError::Compose("post text is too long".into()));
     }
+    let uploaded = upload_post_images(agent, images).await?;
     let facets = build_facets(agent, text).await;
-    let record = build_post_record(text, reply_root, reply_parent, quote, facets)
+    let record = build_post_record(text, reply_root, reply_parent, quote, facets, &uploaded)
         .map_err(AppError::Compose)?;
     let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
     let collection =
@@ -634,7 +769,19 @@ pub async fn create_post(
         .create_record(input.into())
         .await
         .map_err(AppError::Compose)?;
-    Ok(output.uri)
+    Ok(CreatedPost {
+        uri: output.uri,
+        cid: output.cid.as_ref().to_string(),
+    })
+}
+
+/// Delete one of the active account's posts.
+///
+/// # Errors
+///
+/// Returns [`AppError::PostAction`] when the record cannot be deleted.
+pub async fn delete_post(agent: &ViewerAgent, post_uri: &str) -> Result<(), AppError> {
+    delete_own_record(agent, post_uri, POST_COLLECTION).await
 }
 
 #[cfg(test)]
@@ -754,8 +901,15 @@ mod tests {
             uri: "at://did:plc:alice/app.bsky.feed.post/parent".into(),
             cid: POST_CID.into(),
         };
-        let record =
-            build_post_record("Hello", Some(&root), Some(&parent), Some(&root), vec![]).unwrap();
+        let record = build_post_record(
+            "Hello",
+            Some(&root),
+            Some(&parent),
+            Some(&root),
+            vec![],
+            &[],
+        )
+        .unwrap();
         let json = serde_json::to_value(record).unwrap();
         assert_eq!(json["$type"], "app.bsky.feed.post");
         assert_eq!(json["text"], "Hello");
@@ -765,15 +919,76 @@ mod tests {
         assert_eq!(json["embed"]["$type"], "app.bsky.embed.record");
         assert_eq!(json["embed"]["record"]["uri"], POST_URI);
 
-        assert!(build_post_record("", None, None, None, vec![]).is_err());
-        assert!(build_post_record("Hi", Some(&root), None, None, vec![]).is_err());
-        assert!(build_post_record("", None, None, Some(&root), vec![]).is_ok());
+        assert!(build_post_record("", None, None, None, vec![], &[]).is_err());
+        assert!(build_post_record("Hi", Some(&root), None, None, vec![], &[]).is_err());
+        assert!(build_post_record("", None, None, Some(&root), vec![], &[]).is_ok());
 
         let bad = PostReference {
             uri: POST_URI.into(),
             cid: "not-a-cid".into(),
         };
-        assert!(build_post_record("Hi", None, None, Some(&bad), vec![]).is_err());
+        assert!(build_post_record("Hi", None, None, Some(&bad), vec![], &[]).is_err());
+    }
+
+    #[test]
+    fn builds_image_and_record_with_media_embeds() {
+        let image = UploadedImage {
+            blob: serde_json::json!({
+                "$type": "blob",
+                "ref": { "$link": POST_CID },
+                "mimeType": "image/jpeg",
+                "size": 10,
+            }),
+            alt: "A cat".into(),
+            width: Some(640),
+            height: Some(480),
+        };
+        let quote = PostReference {
+            uri: POST_URI.into(),
+            cid: POST_CID.into(),
+        };
+
+        let images_only =
+            build_post_record("", None, None, None, vec![], &[image.clone()]).unwrap();
+        let json = serde_json::to_value(images_only).unwrap();
+        assert_eq!(json["embed"]["$type"], "app.bsky.embed.images");
+        assert_eq!(json["embed"]["images"][0]["alt"], "A cat");
+        assert_eq!(json["embed"]["images"][0]["image"]["$type"], "blob");
+        assert_eq!(json["embed"]["images"][0]["aspectRatio"]["width"], 640);
+        assert_eq!(json["embed"]["images"][0]["aspectRatio"]["height"], 480);
+
+        let combined =
+            build_post_record("Look", None, None, Some(&quote), vec![], &[image.clone()]).unwrap();
+        let json = serde_json::to_value(combined).unwrap();
+        assert_eq!(json["embed"]["$type"], "app.bsky.embed.recordWithMedia");
+        assert_eq!(json["embed"]["record"]["$type"], "app.bsky.embed.record");
+        assert_eq!(json["embed"]["record"]["record"]["uri"], POST_URI);
+        assert_eq!(json["embed"]["media"]["$type"], "app.bsky.embed.images");
+
+        let too_many = vec![image; MAX_POST_IMAGES + 1];
+        assert!(build_post_record("Hi", None, None, None, vec![], &too_many).is_err());
+    }
+
+    #[test]
+    fn validates_base64_image_payloads() {
+        let mut input = PostImageInput {
+            data: "aGVsbG8=".into(),
+            alt: "Greeting".into(),
+            mime_type: "image/png".into(),
+            width: Some(1),
+            height: Some(1),
+        };
+        assert_eq!(decode_image(&input).unwrap(), b"hello");
+
+        input.data = "data:image/png;base64,aGVsbG8=".into();
+        assert_eq!(decode_image(&input).unwrap(), b"hello");
+
+        input.mime_type = "image/svg+xml".into();
+        assert!(decode_image(&input).is_err());
+
+        input.mime_type = "image/png".into();
+        input.data = "not base64!".into();
+        assert!(decode_image(&input).is_err());
     }
 
     #[test]

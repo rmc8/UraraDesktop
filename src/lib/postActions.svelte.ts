@@ -2,6 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import type { TimelinePost } from "$lib/post";
+import { removePostFromProfile } from "$lib/profile.svelte";
+import { removePostFromThread } from "$lib/thread.svelte";
+import { removePostFromTimelines } from "$lib/timeline.svelte";
 
 interface PostActionOverlay {
   liked?: boolean;
@@ -12,6 +15,7 @@ interface PostActionOverlay {
   pendingLike?: boolean;
   pendingRepost?: boolean;
   pendingBookmark?: boolean;
+  pendingDelete?: boolean;
   error?: AppError | null;
 }
 
@@ -24,6 +28,7 @@ export interface PostActionState {
   pendingLike: boolean;
   pendingRepost: boolean;
   pendingBookmark: boolean;
+  pendingDelete: boolean;
   error: AppError | null;
 }
 
@@ -48,6 +53,7 @@ export function actionFor(post: TimelinePost): PostActionState {
     pendingLike: overlay?.pendingLike ?? false,
     pendingRepost: overlay?.pendingRepost ?? false,
     pendingBookmark: overlay?.pendingBookmark ?? false,
+    pendingDelete: overlay?.pendingDelete ?? false,
     error: overlay?.error ?? null,
   };
 }
@@ -189,6 +195,32 @@ export async function toggleBookmark(post: TimelinePost): Promise<void> {
     update(post.id, {
       bookmarked: current.bookmarked,
       pendingBookmark: false,
+      error: toAppError(error, "postAction"),
+    });
+  }
+}
+
+export async function deletePost(post: TimelinePost): Promise<void> {
+  if (actionFor(post).pendingDelete) return;
+  if (!isTauriRuntime() || auth.status !== "ready") {
+    update(post.id, {
+      error: { code: "postAction", detail: "not authenticated" },
+    });
+    return;
+  }
+  const selection = auth.selection;
+  update(post.id, { pendingDelete: true, error: null });
+  try {
+    await invoke("delete_post", { uri: post.id });
+    if (auth.selection !== selection) return;
+    removePostFromTimelines(post.id);
+    removePostFromThread(post.id);
+    removePostFromProfile(post.id);
+    update(post.id, { pendingDelete: false });
+  } catch (error) {
+    if (auth.selection !== selection) return;
+    update(post.id, {
+      pendingDelete: false,
       error: toAppError(error, "postAction"),
     });
   }

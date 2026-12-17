@@ -440,8 +440,9 @@ async fn create_post(
     reply_root: Option<actions::PostReference>,
     reply_parent: Option<actions::PostReference>,
     quote: Option<actions::PostReference>,
+    images: Option<Vec<actions::PostImageInput>>,
     state: State<'_, AppState>,
-) -> Result<String, AppError> {
+) -> Result<actions::CreatedPost, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     actions::create_post(
@@ -450,8 +451,16 @@ async fn create_post(
         reply_root.as_ref(),
         reply_parent.as_ref(),
         quote.as_ref(),
+        images.as_deref().unwrap_or(&[]),
     )
     .await
+}
+
+#[tauri::command]
+async fn delete_post(uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::delete_post(&agent, &uri).await
 }
 
 #[tauri::command]
@@ -536,6 +545,7 @@ pub fn run() {
             unbookmark_post,
             toggle_standard_site_reaction,
             create_post,
+            delete_post,
             follow_actor,
             unfollow_actor,
             start_following_stream,

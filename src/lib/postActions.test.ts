@@ -8,6 +8,7 @@ import type { TimelinePost } from "$lib/post";
 import {
   actionFor,
   clearPostActions,
+  deletePost,
   toggleBookmark,
   toggleLike,
   toggleRepost,
@@ -94,6 +95,18 @@ describe("post actions", () => {
       uri: post.id,
     });
     expect(actionFor(post).bookmarked).toBe(false);
+  });
+
+  it("deletes own posts and reports failures", async () => {
+    invokeMock.mockResolvedValueOnce(undefined);
+    await deletePost(post);
+    expect(invokeMock).toHaveBeenCalledWith("delete_post", { uri: post.id });
+    expect(actionFor(post).pendingDelete).toBe(false);
+
+    invokeMock.mockRejectedValueOnce({ code: "postAction", detail: "denied" });
+    await deletePost(post);
+    expect(actionFor(post).pendingDelete).toBe(false);
+    expect(actionFor(post).error?.detail).toBe("denied");
   });
 
   it("toggles locally in the browser preview", async () => {

@@ -4925,6 +4925,7 @@ dependencies = [
  "atrium-identity",
  "atrium-oauth",
  "atrium-xrpc-client",
+ "base64 0.22.1",
  "futures-util",
  "keyring",
  "rustls",

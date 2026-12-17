@@ -13,12 +13,13 @@
   import Repeat2 from "@lucide/svelte/icons/repeat-2";
   import Reply from "@lucide/svelte/icons/reply";
   import Share from "@lucide/svelte/icons/share";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import PostAvatar from "./PostAvatar.svelte";
   import PostEmbed from "./PostEmbed.svelte";
   import RichText from "./RichText.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-  import { isTauriRuntime } from "$lib/auth.svelte";
+  import { auth, isTauriRuntime } from "$lib/auth.svelte";
   import { copyToClipboard } from "$lib/clipboard";
   import { openQuote, openReply } from "$lib/compose.svelte";
   import { t } from "$lib/i18n.svelte";
@@ -30,6 +31,7 @@
   import { postWebUrl, type TimelinePost } from "$lib/post";
   import {
     actionFor,
+    deletePost,
     toggleBookmark,
     toggleLike,
     toggleRepost,
@@ -74,6 +76,9 @@
     window.open(uri, "_blank", "noopener,noreferrer");
   }
 
+  const isOwn = $derived(
+    Boolean(post.author.did && post.author.did === auth.account?.did),
+  );
   const action = $derived(actionFor(post));
   const liked = $derived(action.liked);
   const reposted = $derived(action.reposted);
@@ -182,6 +187,16 @@
               <Copy data-icon="inline-start" />
               {t("post.copyText")}
             </DropdownMenu.Item>
+            {#if isOwn}
+              <DropdownMenu.Separator />
+              <DropdownMenu.Item
+                disabled={action.pendingDelete}
+                onSelect={() => void deletePost(post)}
+              >
+                <Trash2 data-icon="inline-start" />
+                {t("post.delete")}
+              </DropdownMenu.Item>
+            {/if}
           </DropdownMenu.Content>
         </DropdownMenu.Root>
       </div>
