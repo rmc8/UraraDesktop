@@ -12,9 +12,8 @@ use atrium_identity::handle::{
 };
 use atrium_oauth::store::state::MemoryStateStore;
 use atrium_oauth::{
-    AtprotoLocalhostClientMetadata, AuthorizeOptions, CallbackOptions, CallbackParams,
-    DefaultHttpClient, KnownScope, OAuthClient, OAuthClientConfig, OAuthResolverConfig,
-    OAuthSession, Scope,
+    AtprotoLocalhostClientMetadata, AuthorizeOptions, CallbackOptions, CallbackParams, KnownScope,
+    OAuthClient, OAuthClientConfig, OAuthResolverConfig, Scope,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
@@ -23,17 +22,11 @@ use url::Url;
 
 use crate::error::AppError;
 use crate::session_store::KeychainSessionStore;
+use crate::viewer::{HttpClient, OAuth, ViewerAgent};
 
 const DOH_SERVICE_URL: &str = "https://cloudflare-dns.com/dns-query";
 /// Bluesky entryway used as the authorization server for handle-less login.
 const OAUTH_ENTRYWAY: &str = "https://bsky.social";
-
-type HttpClient = DefaultHttpClient;
-type DidResolver = CommonDidResolver<HttpClient>;
-type HandleResolver = AtprotoHandleResolver<DohDnsTxtResolver<HttpClient>, HttpClient>;
-type OAuth = OAuthClient<MemoryStateStore, KeychainSessionStore, DidResolver, HandleResolver>;
-type Session = OAuthSession<HttpClient, DidResolver, HandleResolver, KeychainSessionStore>;
-pub(crate) type ViewerAgent = Agent<Session>;
 
 fn scopes() -> Vec<Scope> {
     vec![
@@ -70,7 +63,7 @@ pub struct AccountSummary {
 pub struct AuthService {
     client: OAuth,
     redirect_uri: String,
-    agent: Mutex<Option<Arc<ViewerAgent>>>,
+    agent: Mutex<Option<ViewerAgent>>,
     account: Mutex<Option<AccountSummary>>,
 }
 
@@ -148,8 +141,8 @@ impl AuthService {
                 return;
             }
         };
-        let agent = Arc::new(Agent::new(session));
-        *self.agent.lock().await = Some(Arc::clone(&agent));
+        let agent = ViewerAgent::OAuth(Arc::new(Agent::new(session)));
+        *self.agent.lock().await = Some(agent.clone());
         match fetch_profile(&agent).await {
             Ok(account) => *self.account.lock().await = Some(account),
             Err(error) => eprintln!("failed to restore account profile: {error}"),
@@ -199,10 +192,10 @@ impl AuthService {
             .await
             .map_err(|error| AppError::Callback(error.to_string()))?;
 
-        let agent = Arc::new(Agent::new(session));
+        let agent = ViewerAgent::OAuth(Arc::new(Agent::new(session)));
         let account = fetch_profile(&agent).await?;
 
-        *self.agent.lock().await = Some(Arc::clone(&agent));
+        *self.agent.lock().await = Some(agent);
         *self.account.lock().await = Some(account.clone());
         Ok(account)
     }
@@ -226,7 +219,7 @@ impl AuthService {
     }
 
     /// Return the authenticated agent, or `NotAuthenticated` when signed out.
-    pub(crate) async fn viewer_agent(&self) -> Result<Arc<ViewerAgent>, AppError> {
+    pub(crate) async fn viewer_agent(&self) -> Result<ViewerAgent, AppError> {
         self.agent
             .lock()
             .await
@@ -234,14 +227,43 @@ impl AuthService {
             .ok_or(AppError::NotAuthenticated)
     }
 
+    /// Sign in with a handle/DID and an app password for manual testing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AppError::PasswordLogin`] when the credentials are rejected.
+    pub async fn sign_in_with_password(
+        &self,
+        identifier: &str,
+        password: &str,
+    ) -> Result<AccountSummary, AppError> {
+        let identifier = identifier.trim();
+        if identifier.is_empty() || password.is_empty() {
+            return Err(AppError::PasswordLogin(
+                "handle/DID and app password are required".into(),
+            ));
+        }
+        let agent = ViewerAgent::login_with_password(identifier, password)
+            .await
+            .map_err(AppError::PasswordLogin)?;
+        let account = fetch_profile(&agent).await?;
+        *self.agent.lock().await = Some(agent);
+        *self.account.lock().await = Some(account.clone());
+        Ok(account)
+    }
+
     /// Revoke the active session and clear both in-memory and keychain state.
     pub async fn sign_out(&self) -> Result<(), AppError> {
         let account = self.account.lock().await.take();
-        *self.agent.lock().await = None;
+        let agent = self.agent.lock().await.take();
 
         let Some(account) = account else {
             return Ok(());
         };
+        if !matches!(agent, Some(ViewerAgent::OAuth(_))) {
+            // App-password sessions are memory-only; dropping the agent logs out.
+            return Ok(());
+        }
         let did = Did::new(account.did).map_err(|error| AppError::Revoke(error.to_string()))?;
         let revoke_result = self.client.revoke(&did).await;
         // Always clear local credentials, even if the server-side revoke fails.
@@ -258,13 +280,9 @@ async fn fetch_profile(agent: &ViewerAgent) -> Result<AccountSummary, AppError> 
         actor: did.clone().into(),
     };
     let profile = agent
-        .api
-        .app
-        .bsky
-        .actor
         .get_profile(params.into())
         .await
-        .map_err(|error| AppError::Profile(error.to_string()))?;
+        .map_err(AppError::Profile)?;
 
     Ok(AccountSummary {
         did: profile.did.as_ref().to_string(),

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import ExternalLink from "@lucide/svelte/icons/external-link";
+  import Globe from "@lucide/svelte/icons/globe";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
@@ -10,11 +11,13 @@
     CardHeader,
     CardTitle,
   } from "$lib/components/ui/card";
+  import { Input } from "$lib/components/ui/input";
   import { Separator } from "$lib/components/ui/separator";
   import {
     auth,
     isTauriRuntime,
     signIn,
+    signInWithPassword,
     signOut,
     verifyProfile,
   } from "$lib/auth.svelte";
@@ -23,6 +26,9 @@
   let { plain = false }: { plain?: boolean } = $props();
 
   let tauri = $state(true);
+  let showPassword = $state(false);
+  let identifier = $state("");
+  let password = $state("");
 
   onMount(() => {
     tauri = isTauriRuntime();
@@ -31,7 +37,8 @@
   const inProgress = $derived(
     auth.status === "starting" ||
       auth.status === "waiting" ||
-      auth.status === "exchanging",
+      auth.status === "exchanging" ||
+      auth.status === "signingIn",
   );
 
   const profileName = $derived(
@@ -40,6 +47,12 @@
 
   function shortDid(did: string): string {
     return did.length > 28 ? `${did.slice(0, 18)}…${did.slice(-6)}` : did;
+  }
+
+  async function submitPassword(event: SubmitEvent) {
+    event.preventDefault();
+    if (!identifier.trim() || !password || inProgress) return;
+    await signInWithPassword(identifier, password);
   }
 
   const status = $derived(
@@ -120,6 +133,8 @@
         {t("login.starting")}
       {:else if auth.status === "waiting"}
         {t("login.waiting")}
+      {:else if auth.status === "signingIn"}
+        {t("login.signingIn")}
       {:else}
         {t("login.exchanging")}
       {/if}
@@ -145,6 +160,63 @@
     <p class="mt-3 text-xs leading-relaxed text-ink-faint">
       {t("login.passwordNote")}
     </p>
+    <div class="mt-4 border-t border-line pt-3">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="h-8 rounded-lg px-2 text-xs text-ink-muted hover:text-ink"
+        aria-expanded={showPassword}
+        onclick={() => (showPassword = !showPassword)}
+      >
+        {showPassword
+          ? t("login.appPasswordHide")
+          : t("login.appPasswordToggle")}
+      </Button>
+      {#if showPassword}
+        <form onsubmit={submitPassword} class="mt-2 flex flex-col gap-3">
+          <label class="flex flex-col gap-1">
+            <span class="text-xs text-ink-muted">
+              {t("login.identifierLabel")}
+            </span>
+            <span class="relative block">
+              <Globe
+                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"
+              />
+              <Input
+                type="text"
+                bind:value={identifier}
+                placeholder="handle.bsky.social"
+                autocomplete="username"
+                spellcheck="false"
+                class="h-9 rounded-lg border-line bg-panel pl-9 text-sm text-ink placeholder:text-ink-faint focus-visible:border-brand/50 focus-visible:ring-brand/20"
+              />
+            </span>
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-xs text-ink-muted">
+              {t("login.appPasswordLabel")}
+            </span>
+            <Input
+              type="password"
+              bind:value={password}
+              autocomplete="current-password"
+              class="h-9 rounded-lg border-line bg-panel text-sm text-ink focus-visible:border-brand/50 focus-visible:ring-brand/20"
+            />
+          </label>
+          <Button
+            type="submit"
+            disabled={!tauri || !identifier.trim() || !password}
+            class="h-9 w-full gap-2 rounded-lg text-sm font-medium"
+          >
+            {t("login.appPasswordSubmit")}
+          </Button>
+        </form>
+        <p class="mt-2 text-xs leading-relaxed text-ink-faint">
+          {t("login.appPasswordNote")}
+        </p>
+      {/if}
+    </div>
     {#if !tauri}
       <p
         class="mt-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs leading-relaxed text-ink-muted"

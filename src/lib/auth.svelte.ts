@@ -25,6 +25,7 @@ export type AuthStatus =
   | "starting"
   | "waiting"
   | "exchanging"
+  | "signingIn"
   | "ready"
   | "error";
 
@@ -134,6 +135,32 @@ export async function signIn(): Promise<void> {
     await openUrl(authorizationUrl);
   } catch (error) {
     fail(error, "authorize");
+  }
+}
+
+export async function signInWithPassword(
+  identifier: string,
+  password: string,
+): Promise<void> {
+  if (!isTauriRuntime()) {
+    auth.status = "error";
+    auth.error = { code: "missingTauri" };
+    return;
+  }
+
+  await initAuthListener();
+  auth.status = "signingIn";
+  auth.error = null;
+
+  try {
+    const account = await invoke<AccountSummary>("password_login", {
+      identifier,
+      password,
+    });
+    auth.account = account;
+    auth.status = "ready";
+  } catch (error) {
+    fail(error, "passwordLogin");
   }
 }
 

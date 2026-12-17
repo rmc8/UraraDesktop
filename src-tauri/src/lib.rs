@@ -3,6 +3,7 @@ mod error;
 mod session_store;
 mod stream;
 mod timeline;
+mod viewer;
 
 use std::sync::Arc;
 
@@ -37,6 +38,18 @@ async fn oauth_start(
 ) -> Result<String, AppError> {
     let service = auth_service(app, &state).await?;
     service.start().await
+}
+
+#[tauri::command]
+async fn password_login(
+    identifier: String,
+    password: String,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<AccountSummary, AppError> {
+    stream::stop(&state.stream).await;
+    let service = auth_service(app, &state).await?;
+    service.sign_in_with_password(&identifier, &password).await
 }
 
 #[tauri::command]
@@ -105,6 +118,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             oauth_start,
+            password_login,
             oauth_complete,
             oauth_refresh_profile,
             oauth_current_account,

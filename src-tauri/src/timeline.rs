@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use atrium_api::app::bsky::embed::external::ViewDataRefs as ExternalViewDataRefs;
 use atrium_api::app::bsky::feed::defs::{FeedViewPost, PostView, PostViewEmbedRefs};
 use atrium_api::app::bsky::feed::post;
@@ -8,8 +6,8 @@ use atrium_api::types::{Object, TryFromUnknown, Union};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::auth::ViewerAgent;
 use crate::error::AppError;
+use crate::viewer::ViewerAgent;
 
 /// Bluesky's curated Discover feed.
 const DISCOVER_FEED_URI: &str =
@@ -110,7 +108,7 @@ pub struct PostImage {
 ///
 /// Returns [`AppError::Timeline`] when the `AppView` request fails.
 pub async fn fetch_timeline(
-    agent: &Arc<ViewerAgent>,
+    agent: &ViewerAgent,
     feed_kind: TimelineFeed,
     cursor: Option<String>,
 ) -> Result<TimelinePage, AppError> {
@@ -123,14 +121,10 @@ pub async fn fetch_timeline(
                 since: None,
             };
             let output = agent
-                .api
-                .app
-                .bsky
-                .feed
                 .get_timeline(params.into())
                 .await
-                .map_err(|error| AppError::Timeline(error.to_string()))?;
-            (output.data.feed, output.data.cursor)
+                .map_err(AppError::Timeline)?;
+            (output.feed, output.cursor)
         }
         TimelineFeed::Discover => {
             let params = get_feed::ParametersData {
@@ -139,14 +133,10 @@ pub async fn fetch_timeline(
                 limit: None,
             };
             let output = agent
-                .api
-                .app
-                .bsky
-                .feed
                 .get_feed(params.into())
                 .await
-                .map_err(|error| AppError::Timeline(error.to_string()))?;
-            (output.data.feed, output.data.cursor)
+                .map_err(AppError::Timeline)?;
+            (output.feed, output.cursor)
         }
     };
 
@@ -162,7 +152,7 @@ pub async fn fetch_timeline(
 ///
 /// Returns [`AppError::Timeline`] when the `getPosts` request fails.
 pub async fn fetch_posts(
-    agent: &Arc<ViewerAgent>,
+    agent: &ViewerAgent,
     uris: Vec<String>,
 ) -> Result<Vec<TimelinePost>, AppError> {
     if uris.is_empty() {
@@ -170,19 +160,10 @@ pub async fn fetch_posts(
     }
     let params = get_posts::ParametersData { uris };
     let output = agent
-        .api
-        .app
-        .bsky
-        .feed
         .get_posts(params.into())
         .await
-        .map_err(|error| AppError::Timeline(error.to_string()))?;
-    Ok(output
-        .data
-        .posts
-        .into_iter()
-        .filter_map(map_post_view)
-        .collect())
+        .map_err(AppError::Timeline)?;
+    Ok(output.posts.into_iter().filter_map(map_post_view).collect())
 }
 
 fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {

@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::sync::Arc;
 use std::time::Duration;
 
 use atrium_api::app::bsky::graph::get_follows;
@@ -13,8 +12,8 @@ use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 use url::Url;
 
-use crate::auth::ViewerAgent;
 use crate::timeline::{self, TimelinePost};
+use crate::viewer::ViewerAgent;
 
 const JETSTREAM_ENDPOINT: &str =
     "wss://jetstream.us-east.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents";
@@ -35,7 +34,7 @@ pub struct StreamControl {
 }
 
 /// Start the following-feed stream once for the active session.
-pub async fn start(app: AppHandle, slot: &Mutex<Option<StreamControl>>, agent: Arc<ViewerAgent>) {
+pub async fn start(app: AppHandle, slot: &Mutex<Option<StreamControl>>, agent: ViewerAgent) {
     let mut guard = slot.lock().await;
     if guard.is_some() {
         return;
@@ -74,7 +73,7 @@ struct JetstreamPayload {
     operation: Option<String>,
 }
 
-async fn run(app: AppHandle, agent: Arc<ViewerAgent>) {
+async fn run(app: AppHandle, agent: ViewerAgent) {
     let mut backoff = RECONNECT_INITIAL;
     loop {
         match stream_once(&app, &agent).await {
@@ -86,7 +85,7 @@ async fn run(app: AppHandle, agent: Arc<ViewerAgent>) {
     }
 }
 
-async fn stream_once(app: &AppHandle, agent: &Arc<ViewerAgent>) -> Result<(), String> {
+async fn stream_once(app: &AppHandle, agent: &ViewerAgent) -> Result<(), String> {
     let followed: HashSet<String> = fetch_followed_dids(agent).await?.into_iter().collect();
     if followed.is_empty() {
         tokio::time::sleep(Duration::from_secs(60)).await;
@@ -158,19 +157,14 @@ async fn fetch_followed_dids(agent: &ViewerAgent) -> Result<Vec<String>, String>
             limit: None,
             sort: None,
         };
-        let output = agent
-            .api
-            .app
-            .bsky
-            .graph
-            .get_follows(params.into())
-            .await
-            .map_err(|error| format!("failed to load follows: {error}"))?;
         let get_follows::OutputData {
             follows,
             cursor: next,
             ..
-        } = output.data;
+        } = agent
+            .get_follows(params.into())
+            .await
+            .map_err(|error| format!("failed to load follows: {error}"))?;
         dids.extend(follows.into_iter().map(|profile| {
             let Object { data: profile, .. } = profile;
             profile.did.as_ref().to_string()
@@ -229,7 +223,7 @@ fn parse_new_post(text: &str, followed: &HashSet<String>) -> Option<String> {
 
 async fn flush_posts(
     app: &AppHandle,
-    agent: &Arc<ViewerAgent>,
+    agent: &ViewerAgent,
     pending: &mut Vec<String>,
     pending_set: &mut HashSet<String>,
 ) {

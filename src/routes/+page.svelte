@@ -45,7 +45,8 @@
       auth.status === "restoring" ||
       auth.status === "starting" ||
       auth.status === "waiting" ||
-      auth.status === "exchanging"
+      auth.status === "exchanging" ||
+      auth.status === "signingIn"
     );
   }
 
@@ -100,7 +101,8 @@
       status !== "restoring" &&
       status !== "starting" &&
       status !== "waiting" &&
-      status !== "exchanging"
+      status !== "exchanging" &&
+      status !== "signingIn"
     ) {
       untrack(() => clearTimeline());
     }

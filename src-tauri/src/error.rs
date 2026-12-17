@@ -11,6 +11,8 @@ pub enum AppError {
     Init(String),
     #[error("Failed to start OAuth: {0}")]
     Authorize(String),
+    #[error("Failed to sign in with an app password: {0}")]
+    PasswordLogin(String),
     #[error("OAuth callback is incomplete")]
     IncompleteCallback,
     #[error("Failed to complete OAuth: {0}")]
@@ -32,6 +34,7 @@ impl AppError {
         match self {
             Self::Init(_) => "init",
             Self::Authorize(_) => "authorize",
+            Self::PasswordLogin(_) => "passwordLogin",
             Self::IncompleteCallback => "incompleteCallback",
             Self::Callback(_) => "callback",
             Self::NotAuthenticated => "notAuthenticated",
@@ -46,6 +49,7 @@ impl AppError {
         match self {
             Self::Init(detail)
             | Self::Authorize(detail)
+            | Self::PasswordLogin(detail)
             | Self::Callback(detail)
             | Self::Profile(detail)
             | Self::Timeline(detail)

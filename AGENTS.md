@@ -17,11 +17,12 @@
 | Translations | `src/lib/i18n/*.ts` |
 
 ## Key Conventions
-- Never commit `.env` or real credentials; `.example.env` holds placeholders for manual/QA test accounts only. The app itself signs in with OAuth, not app passwords.
+- Never commit `.env` or real credentials; `.example.env` holds placeholders for manual/QA test accounts only.
 - Frontend (pnpm) is UI only; put network, AT Protocol, OAuth, and DPoP logic in Rust (cargo) behind Tauri commands.
 - ATrium (`atrium-oauth`, `atrium-api`, `atrium-identity`) owns OAuth 2.1 / PAR / PKCE / DPoP and `Agent` calls; see `src-tauri/src/auth.rs`; register new commands in `src-tauri/src/lib.rs`.
 - The OAuth loopback listener binds `127.0.0.1:<random>/callback` once per app run against a single `OAuthClient`.
 - Login is handle-less: `oauth_start` authorizes against the Bluesky entryway (`https://bsky.social`), whose page collects the account handle. This covers bsky.social accounts; custom PDS accounts would need an explicit handle/PDS input.
+- Optional app-password login for manual QA: the account dialog toggle calls `password_login`; `ViewerAgent` (`src-tauri/src/viewer.rs`) wraps OAuth and `CredentialSession` agents behind the same XRPC methods. Password sessions stay in memory only (not persisted in the keychain); use test accounts from `.env`.
 - OAuth requires the Tauri runtime (`isTauriRuntime()`); the browser preview shows a disabled login with a `pnpm tauri dev` notice.
 - OAuth sessions and DPoP keys persist in the OS keychain via `KeychainSessionStore` (`src-tauri/src/session_store.rs`; keyring service `com.rmc8.desktop.urara`, single entry for one active account). Never call the real keychain from tests. If keychain access fails (locked keychain, bare dev binary), `set` keeps the session in memory for the run and logs a warning instead of failing sign-in. `AuthService::initialize` restores the stored session; `initAuthListener()` runs once from `src/routes/+layout.svelte` so restoration works in every layout (`auth.status === "restoring"` while waiting).
 - No hardcoded user-facing text: use `t(key, params)` from `src/lib/i18n.svelte.ts` and add every key to all 7 catalogs (`en`, `ja`, `de`, `es`, `fr`, `ko`, `pt`). Locale detection/persistence (`urara-desktop.locale`) and `<html lang>` live there; demo content/times in `src/lib/demo.ts` are localized too.

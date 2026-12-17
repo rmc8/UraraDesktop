@@ -36,7 +36,7 @@ Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAu
 
 ## Test credentials
 
-Copy `.example.env` to `.env` and fill in throwaway Bluesky test accounts. `.env` is gitignored; never commit real credentials. These values are for manual QA and future integration tests that call XRPC directly — the app itself signs in interactively via OAuth and does not read app passwords.
+Copy `.example.env` to `.env` and fill in throwaway Bluesky test accounts. `.env` is gitignored; never commit real credentials. To test multiple accounts in the app, open the account dialog from the sidebar and choose "Use app password" with the values from `.env` (app-password sessions are memory-only). The same values work for scripts that call XRPC directly.
 
 ## Authentication (ATrium)
 
@@ -46,11 +46,12 @@ The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
 - A loopback listener is bound on `127.0.0.1:<random port>/callback` exactly once per app run.
 - The client uses the AT Protocol localhost development metadata (`client_id` derived from `http://localhost`) with scopes `atproto transition:generic transition:chat.bsky`.
 - `OAuthClient::authorize` is called with the Bluesky entryway `https://bsky.social` and performs PAR + PKCE + DPoP; the entryway's sign-in page collects the account handle, so the UI needs no handle/DID input. `OAuthClient::callback` exchanges the code and stores the session via `KeychainSessionStore`. `OAuthSession` refreshes access tokens automatically on API calls. Custom PDS accounts would need an explicit handle/PDS input later.
+- An optional app-password login is available from the same account dialog for manual QA (`password_login`): `ViewerAgent` in `src-tauri/src/viewer.rs` wraps both the OAuth agent and an Atrium `CredentialSession` (`atrium-xrpc-client`). Password sessions stay in memory and are not written to the keychain.
 - `get_timeline` fetches the Following feed (`app.bsky.feed.getTimeline`) or the Discover feed (`app.bsky.feed.getFeed` with Bluesky's curated Discover feed) based on a `feed` argument; deck columns keep bookmark filtering local for now.
 - `start_following_stream` opens a Jetstream v2 WebSocket (`wss://jetstream.us-east.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents`) filtered to followed DIDs, hydrates new `app.bsky.feed.post` commits with `getPosts`, and emits `timeline-new-posts`; `stop_following_stream` (and logout) cancels it. Discover still refreshes via the 20s polling fallback.
-- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `oauth_complete`, `oauth_refresh_profile`, `oauth_current_account`, `oauth_logout`, `get_timeline`, `start_following_stream`, `stop_following_stream`. The account dialog opens from the sidebar account row in every layout.
+- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `password_login`, `oauth_complete`, `oauth_refresh_profile`, `oauth_current_account`, `oauth_logout`, `get_timeline`, `start_following_stream`, `stop_following_stream`. The account dialog opens from the sidebar account row in every layout.
 
-> **Storage note:** sessions and DPoP keys are stored as a single encrypted entry in the OS keychain (macOS Keychain / Windows Credential Manager / Linux Secret Service) under service `com.rmc8.desktop.urara`. `src-tauri/src/session_store.rs` wraps `keyring` and is restored on launch by `oauth_current_account`; sign-out always clears the local entry even if server-side revocation fails. When the keychain refuses access (locked keychain or an unbundled dev binary), the session stays in memory for the current run and a warning is logged instead of failing login.
+> **Storage note:** OAuth sessions and DPoP keys are stored as a single encrypted entry in the OS keychain (macOS Keychain / Windows Credential Manager / Linux Secret Service) under service `com.rmc8.desktop.urara`. `src-tauri/src/session_store.rs` wraps `keyring` and is restored on launch by `oauth_current_account`; sign-out always clears the local entry even if server-side revocation fails. When the keychain refuses access (locked keychain or an unbundled dev binary), the session stays in memory for the current run and a warning is logged instead of failing login.
 
 ## Project layout
 
@@ -62,7 +63,8 @@ src/                     SvelteKit frontend
   lib/auth.svelte.ts     Thin frontend auth state calling Rust commands
 src-tauri/               Tauri + Rust backend
   src/lib.rs             Tauri commands and app setup
-  src/auth.rs            ATrium OAuth service and loopback callback server
+  src/auth.rs            ATrium OAuth service, password login, and loopback callback server
+  src/viewer.rs          ViewerAgent wrapping OAuth and app-password ATrium agents
   src/session_store.rs   OS keychain-backed session store (`keyring`)
   src/timeline.rs        Home timeline fetch and DTO mapping
   src/stream.rs          Jetstream live following-feed stream
