@@ -25,6 +25,7 @@
     toggleFollowColumn,
   } from "$lib/profile.svelte";
   import { cn } from "$lib/utils";
+  import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
 
   let {
     column,
@@ -42,6 +43,9 @@
   const initial = $derived([...displayName][0]?.toUpperCase() || "U");
   const title = $derived(displayName || t("profile.title"));
   const width = $derived(columnWidth(column));
+  const scrollKey = $derived(
+    accountScrollKey(auth.account?.did, `column:${column.id}`),
+  );
   const joinedDate = $derived.by(() => {
     const value = profileSlot.profile?.createdAt;
     if (!value) return "";
@@ -143,7 +147,10 @@
     refreshing={profileSlot.status === "loading"}
   />
 
-  <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+  <div
+    use:scrollMemory={scrollKey}
+    class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+  >
     {#if preview ||
       !isTauriRuntime() ||
       (auth.status !== "ready" && !isAuthInProgress())}

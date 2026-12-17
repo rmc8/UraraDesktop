@@ -10,13 +10,18 @@
   import SearchColumn from "./SearchColumn.svelte";
   import ThreadColumn from "./ThreadColumn.svelte";
   import { Button } from "$lib/components/ui/button";
+  import { auth } from "$lib/auth.svelte";
   import { deck, deckUi, isDeckFeedColumn } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
+  import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
 
   let { preview = false }: { preview?: boolean } = $props();
 
   let pickerOpen = $state(false);
   let scroller = $state<HTMLElement | null>(null);
+  const deckScrollKey = $derived(
+    accountScrollKey(auth.account?.did, "deck:horizontal"),
+  );
 
   $effect(() => {
     const id = deckUi.focusColumnId;
@@ -35,6 +40,7 @@
 
 <section
   bind:this={scroller}
+  use:scrollMemory={{ key: deckScrollKey, axis: "x" }}
   class="flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
 >
   {#each deck.columns as column, index (column.id)}

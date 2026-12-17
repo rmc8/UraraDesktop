@@ -3,16 +3,14 @@
   import PostCard from "./PostCard.svelte";
   import TimelineLoadMore from "./TimelineLoadMore.svelte";
   import TimelineState from "./TimelineState.svelte";
-  import {
-    columnWidth,
-    type DeckColumnSettings,
-    type DeckFeedColumn,
-  } from "$lib/deck.svelte";
+  import { columnWidth, type DeckColumnSettings, type DeckFeedColumn } from "$lib/deck.svelte";
+  import { auth } from "$lib/auth.svelte";
   import { getDemoPosts } from "$lib/demo";
   import { t } from "$lib/i18n.svelte";
   import type { TimelinePost } from "$lib/post";
   import { actionFor } from "$lib/postActions.svelte";
   import { savedFeeds } from "$lib/savedFeeds.svelte";
+  import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
   import {
     loadColumnTimeline,
     refreshColumnTimeline,
@@ -77,6 +75,9 @@
 
   const posts = $derived(postsFor(column));
   const width = $derived(columnWidth(column));
+  const scrollKey = $derived(
+    accountScrollKey(auth.account?.did, `column:${column.id}`),
+  );
 
   function refresh() {
     if (preview) return;
@@ -103,7 +104,10 @@
     refreshing={!preview && state?.status === "loading"}
   />
 
-  <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+  <div
+    use:scrollMemory={scrollKey}
+    class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+  >
     {#if !preview && state && (state.status === "idle" || state.status === "loading")}
       <TimelineState loading message={t("timeline.loading")} />
     {:else if !preview && state && state.status === "error"}

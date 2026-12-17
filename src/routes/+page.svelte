@@ -20,6 +20,7 @@
   import { t } from "$lib/i18n.svelte";
   import { layout } from "$lib/layout.svelte";
   import { nav } from "$lib/navigation.svelte";
+  import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
   import { initTimelineLifecycle } from "$lib/timelineLifecycle.svelte";
   import {
     loadTimeline,
@@ -33,6 +34,9 @@
   const demoPosts = $derived(preview ? getDemoPosts() : []);
   const activeTimeline = $derived(timelineFor(activeTab));
   const posts = $derived(preview ? demoPosts : activeTimeline.posts);
+  const timelineScrollKey = $derived(
+    accountScrollKey(auth.account?.did, `feed:${activeTab}`),
+  );
 
   initTimelineLifecycle(preview);
 
@@ -113,7 +117,10 @@
           </div>
         </div>
 
-        <div class="flex-1 overflow-y-auto">
+        <div
+          use:scrollMemory={timelineScrollKey}
+          class="flex-1 overflow-y-auto"
+        >
           <div class="mx-auto w-full max-w-[720px]">
             <div class="border-b border-line px-6 py-4">
               <Composer />

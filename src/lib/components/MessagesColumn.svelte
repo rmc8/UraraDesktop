@@ -22,6 +22,7 @@
   } from "$lib/chat.svelte";
   import { columnWidth, type DeckUtilityColumn } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
+  import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
   import { formatRelativeTime } from "$lib/time";
   import { cn } from "$lib/utils";
 
@@ -32,6 +33,9 @@
   }: { column: DeckUtilityColumn; index: number; preview?: boolean } = $props();
 
   const width = $derived(columnWidth(column));
+  const scrollKey = $derived(
+    accountScrollKey(auth.account?.did, `column:${column.id}`),
+  );
   let draft = $state("");
   let messageScroll = $state<HTMLDivElement | null>(null);
 
@@ -141,7 +145,10 @@
   {:else if auth.status !== "ready"}
     <TimelineState loading message={t("timeline.loading")} />
   {:else if !showThread}
-    <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+    <div
+      use:scrollMemory={scrollKey}
+      class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+    >
       {#if chatState.status === "idle" || chatState.status === "loading"}
         <TimelineState loading message={t("messages.loading")} />
       {:else if chatState.status === "error"}

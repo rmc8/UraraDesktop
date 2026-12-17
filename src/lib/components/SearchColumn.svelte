@@ -10,6 +10,7 @@
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
   import { columnWidth, type DeckUtilityColumn } from "$lib/deck.svelte";
   import { t } from "$lib/i18n.svelte";
+  import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
   import { openProfileView } from "$lib/navigation.svelte";
   import {
     loadMoreSearch,
@@ -25,6 +26,9 @@
   }: { column: DeckUtilityColumn; index: number; preview?: boolean } = $props();
 
   const width = $derived(columnWidth(column));
+  const scrollKey = $derived(
+    accountScrollKey(auth.account?.did, `column:${column.id}`),
+  );
   const activeCursor = $derived(
     searchState.tab === "posts"
       ? searchState.postsCursor
@@ -187,7 +191,10 @@
     </div>
   </header>
 
-  <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+  <div
+    use:scrollMemory={scrollKey}
+    class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+  >
     {#if preview ||
       !isTauriRuntime() ||
       (auth.status !== "ready" && !isAuthInProgress())}
