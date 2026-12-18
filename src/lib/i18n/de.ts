@@ -121,6 +121,8 @@ export const de = {
   "post.reply": "Antworten",
   "post.quote": "Zitieren",
   "post.repost": "Teilen",
+  "post.repostedBy": "{name} hat repostet",
+  "post.replyingTo": "Antwort an {handle}",
   "post.unrepost": "Teilen aufheben",
   "post.share": "Teilen",
   "post.bookmark": "Lesezeichen",

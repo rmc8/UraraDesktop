@@ -51,16 +51,16 @@ pub(super) fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
     let Object {
         data: feed_item, ..
     } = item;
-    let (is_repost, reposted_by) = match feed_item.reason {
+    let (is_repost, reposted_by, reposted_by_name) = match feed_item.reason {
         Some(Union::Refs(FeedViewPostReasonRefs::ReasonRepost(reason))) => {
             let Object { data: reason, .. } = *reason;
             let Object { data: by, .. } = reason.by;
-            (true, Some(by.handle.as_str().to_string()))
+            (true, Some(by.handle.as_str().to_string()), by.display_name)
         }
-        _ => (false, None),
+        _ => (false, None, None),
     };
     let is_reply = feed_item.reply.is_some();
-    let (reply_parent_did, reply_parent_following) = feed_item
+    let (reply_parent_did, reply_parent_handle, reply_parent_following) = feed_item
         .reply
         .as_ref()
         .and_then(|reply| match &reply.data.parent {
@@ -71,16 +71,22 @@ pub(super) fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
                     .viewer
                     .as_ref()
                     .is_some_and(|viewer| viewer.data.following.is_some());
-                Some((Some(author.did.as_str().to_string()), following))
+                Some((
+                    Some(author.did.as_str().to_string()),
+                    Some(author.handle.as_str().to_string()),
+                    following,
+                ))
             }
             _ => None,
         })
-        .unwrap_or((None, false));
+        .unwrap_or((None, None, false));
     let mut post = map_post_view(feed_item.post)?;
     post.is_reply = post.is_reply || is_reply;
     post.is_repost = is_repost;
     post.reposted_by = reposted_by;
+    post.reposted_by_name = reposted_by_name;
     post.reply_parent_did = reply_parent_did;
+    post.reply_parent_handle = reply_parent_handle;
     post.reply_parent_following = reply_parent_following;
     Some(post)
 }
@@ -185,7 +191,9 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         is_reply,
         is_repost: false,
         reposted_by: None,
+        reposted_by_name: None,
         reply_parent_did: None,
+        reply_parent_handle: None,
         reply_parent_following: false,
         like_uri,
         repost_uri,

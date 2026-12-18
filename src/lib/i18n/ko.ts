@@ -121,6 +121,8 @@ export const ko = {
   "post.reply": "답글",
   "post.quote": "인용",
   "post.repost": "리포스트",
+  "post.repostedBy": "{name}님이 리포스트함",
+  "post.replyingTo": "{handle}님에게 답장",
   "post.unrepost": "리포스트 취소",
   "post.share": "공유",
   "post.bookmark": "북마크",

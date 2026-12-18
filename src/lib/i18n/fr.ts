@@ -121,6 +121,8 @@ export const fr = {
   "post.reply": "Répondre",
   "post.quote": "Citer",
   "post.repost": "Repartager",
+  "post.repostedBy": "{name} a reposté",
+  "post.replyingTo": "En réponse à {handle}",
   "post.unrepost": "Annuler le repartage",
   "post.share": "Partager",
   "post.bookmark": "Signet",

@@ -121,6 +121,8 @@ export const ja = {
   "post.reply": "返信",
   "post.quote": "引用",
   "post.repost": "リポスト",
+  "post.repostedBy": "{name}さんがリポスト",
+  "post.replyingTo": "返信先: {handle}",
   "post.unrepost": "リポストを取り消す",
   "post.share": "共有",
   "post.bookmark": "ブックマーク",

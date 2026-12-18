@@ -215,7 +215,7 @@ fn maps_reply_and_repost_flags() {
                 },
                 "reason": {
                     "$type": "app.bsky.feed.defs#reasonRepost",
-                    "by": { "did": "did:plc:alice", "handle": "alice.test" },
+                    "by": { "did": "did:plc:alice", "handle": "alice.test", "displayName": "Alice" },
                     "indexedAt": "2026-01-01T00:00:02.000Z"
                 }
             }
@@ -229,6 +229,8 @@ fn maps_reply_and_repost_flags() {
     assert!(!posts[0].is_repost);
     assert!(!posts[1].is_reply);
     assert!(posts[1].is_repost);
+    assert_eq!(posts[1].reposted_by.as_deref(), Some("alice.test"));
+    assert_eq!(posts[1].reposted_by_name.as_deref(), Some("Alice"));
 }
 
 #[test]
@@ -290,6 +292,7 @@ fn maps_reply_parent_author_and_following() {
 
     assert_eq!(posts.len(), 1);
     assert_eq!(posts[0].reply_parent_did.as_deref(), Some("did:plc:bob"));
+    assert_eq!(posts[0].reply_parent_handle.as_deref(), Some("bob.test"));
     assert!(posts[0].reply_parent_following);
 }
 

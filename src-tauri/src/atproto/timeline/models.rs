@@ -162,7 +162,11 @@ pub struct TimelinePost {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reposted_by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub reposted_by_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub reply_parent_did: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reply_parent_handle: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reply_parent_following: bool,
     #[serde(skip_serializing_if = "Option::is_none")]

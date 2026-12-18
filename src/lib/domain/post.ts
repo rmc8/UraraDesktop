@@ -135,9 +135,12 @@ export interface TimelinePost {
   isRepost?: boolean;
   /** Author DID of the parent post when the feed supplied reply context. */
   replyParentDid?: string | null;
+  /** Author handle of the parent post when the feed supplied reply context. */
+  replyParentHandle?: string | null;
   /** Whether the active account follows the parent post's author. */
   replyParentFollowing?: boolean;
   repostedBy?: string | null;
+  repostedByName?: string | null;
   likeUri?: string | null;
   repostUri?: string | null;
   /** Locally inserted post waiting to be replaced by the server copy. */

@@ -361,22 +361,25 @@ async fn flush_posts(
             StreamEvent::Post { .. } => None,
         })
         .collect();
-    let actor_names: HashMap<String, String> = join_all(actors.into_iter().map(|actor| async {
-        let profile = social::fetch_profile(agent, actor).await.ok();
-        let name = profile.map_or_else(
-            || actor.to_string(),
-            |profile| {
-                profile
-                    .display_name
-                    .filter(|name| !name.trim().is_empty())
-                    .unwrap_or(profile.handle)
-            },
-        );
-        (actor.to_string(), name)
-    }))
-    .await
-    .into_iter()
-    .collect();
+    let actor_names: HashMap<String, (String, String)> =
+        join_all(actors.into_iter().map(|actor| async {
+            let profile = social::fetch_profile(agent, actor).await.ok();
+            let (handle, name) = profile.map_or_else(
+                || (actor.to_string(), actor.to_string()),
+                |profile| {
+                    let handle = profile.handle;
+                    let name = profile
+                        .display_name
+                        .filter(|name| !name.trim().is_empty())
+                        .unwrap_or_else(|| handle.clone());
+                    (handle, name)
+                },
+            );
+            (actor.to_string(), (handle, name))
+        }))
+        .await
+        .into_iter()
+        .collect();
 
     let mut posts = Vec::new();
     for event in items {
@@ -390,9 +393,13 @@ async fn flush_posts(
                 let Some(mut reposted) = by_uri.remove(&uri) else {
                     continue;
                 };
-                let actor_name = actor_names.get(&actor).cloned().unwrap_or(actor);
+                let (handle, actor_name) = actor_names
+                    .get(&actor)
+                    .cloned()
+                    .unwrap_or_else(|| (actor.clone(), actor));
                 reposted.is_repost = true;
-                reposted.reposted_by = Some(actor_name);
+                reposted.reposted_by = Some(handle);
+                reposted.reposted_by_name = Some(actor_name);
                 posts.push(reposted);
             }
         }
