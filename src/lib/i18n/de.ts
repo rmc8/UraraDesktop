@@ -394,4 +394,10 @@ export const de = {
   "messages.actionError": "Nachricht konnte nicht aktualisiert werden: {detail}",
   "messages.react": "Reaktion hinzufügen",
   "messages.reactWith": "Mit {emoji} reagieren",
+  "chat.error.notFollowedBySender": "Dieses Konto akzeptiert nur Nachrichten von Personen, denen es folgt",
+  "chat.error.messagesDisabled": "Für dieses Konto sind Nachrichten deaktiviert",
+  "chat.error.blockedActor": "Du kannst diesem Konto keine Nachricht senden, da du es blockiert hast",
+  "chat.error.blockedSubject": "Du kannst diesem Konto keine Nachricht senden, da es dich blockiert hat",
+  "chat.error.recipientNotFound": "Dieses Konto konnte nicht gefunden werden",
+  "chat.error.accountSuspended": "Dieses Konto ist gesperrt",
 } as const;

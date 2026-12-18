@@ -35,6 +35,7 @@
     type ConvoSummary,
   } from "$lib/domain/chatModel";
   import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
+  import { errorText } from "$lib/state/errorText";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { formatRelativeTime } from "$lib/domain/time";
@@ -278,9 +279,7 @@
     </div>
     {#if listTab === "requests" && chatState.actionError}
       <p class="border-b border-line px-4 py-2 text-xs text-danger">
-        {t("messages.actionError", {
-          detail: chatState.actionError.detail ?? "",
-        })}
+        {errorText("messages.actionError", chatState.actionError)}
       </p>
     {/if}
     <div class="shrink-0 border-b border-line px-4 py-2">
@@ -303,9 +302,7 @@
         <TimelineState loading message={t("messages.loading")} />
       {:else if listStatus === "error"}
         <TimelineState
-          message={t("messages.listError", {
-            detail: listError?.detail ?? "",
-          })}
+          message={errorText("messages.listError", listError)}
           onRetry={retryList}
         />
       {:else if listConvos.length === 0}
@@ -445,9 +442,7 @@
       <TimelineState loading message={t("messages.loadingMessages")} />
     {:else if chatState.messagesStatus === "error"}
       <TimelineState
-        message={t("messages.error", {
-          detail: chatState.messagesError?.detail ?? "",
-        })}
+        message={errorText("messages.error", chatState.messagesError)}
         onRetry={() => {
           if (chatState.activeConvoId) {
             void loadMessages(chatState.activeConvoId, true);
@@ -493,9 +488,7 @@
 
           {#if chatState.messagesLoadMoreError}
             <p class="text-center text-xs text-danger">
-              {t("messages.error", {
-                detail: chatState.messagesLoadMoreError.detail ?? "",
-              })}
+              {errorText("messages.error", chatState.messagesLoadMoreError)}
             </p>
           {/if}
         </div>
@@ -526,16 +519,12 @@
         </div>
         {#if chatState.sendError}
           <p class="mt-1 text-xs text-danger">
-            {t("messages.sendError", {
-              detail: chatState.sendError.detail ?? "",
-            })}
+            {errorText("messages.sendError", chatState.sendError)}
           </p>
         {/if}
         {#if chatState.actionError}
           <p class="mt-1 text-xs text-danger">
-            {t("messages.actionError", {
-              detail: chatState.actionError.detail ?? "",
-            })}
+            {errorText("messages.actionError", chatState.actionError)}
           </p>
         {/if}
       </form>

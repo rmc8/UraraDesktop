@@ -15,6 +15,21 @@ function readStructuredError(value: unknown): AppError | null {
   };
 }
 
+const ERROR_CODE_KEYS: Record<string, string> = {
+  chatNotFollowedBySender: "chat.error.notFollowedBySender",
+  chatMessagesDisabled: "chat.error.messagesDisabled",
+  chatBlockedActor: "chat.error.blockedActor",
+  chatBlockedSubject: "chat.error.blockedSubject",
+  chatRecipientNotFound: "chat.error.recipientNotFound",
+  chatAccountSuspended: "chat.error.accountSuspended",
+};
+
+/** Translation key for a code-specific error message, if one is defined. */
+export function errorCodeKey(code: string | undefined): string | null {
+  if (!code) return null;
+  return ERROR_CODE_KEYS[code] ?? null;
+}
+
 export function toAppError(error: unknown, fallbackCode: string): AppError {
   const structured = readStructuredError(error);
   if (structured) return structured;

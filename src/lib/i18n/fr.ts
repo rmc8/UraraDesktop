@@ -394,4 +394,10 @@ export const fr = {
   "messages.actionError": "Impossible de mettre à jour le message : {detail}",
   "messages.react": "Ajouter une réaction",
   "messages.reactWith": "Réagir avec {emoji}",
+  "chat.error.notFollowedBySender": "Ce compte n'accepte que les messages des personnes qu'il suit",
+  "chat.error.messagesDisabled": "Ce compte a désactivé les messages",
+  "chat.error.blockedActor": "Vous ne pouvez pas envoyer de message à ce compte car vous l'avez bloqué",
+  "chat.error.blockedSubject": "Vous ne pouvez pas envoyer de message à ce compte car il vous a bloqué",
+  "chat.error.recipientNotFound": "Ce compte est introuvable",
+  "chat.error.accountSuspended": "Ce compte est suspendu",
 } as const;

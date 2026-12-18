@@ -15,6 +15,7 @@
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { chatState, openConvoWithMember } from "$lib/state/chat.svelte";
+  import { errorText } from "$lib/state/errorText";
   import { columnWidth, type DeckProfileColumn } from "$lib/domain/deckModel";
   import { openFollowList } from "$lib/state/followList.svelte";
   import { i18n, t } from "$lib/state/i18n.svelte";
@@ -106,9 +107,7 @@
     if (ok) {
       openMessagesView();
     } else {
-      messageError = t("messages.startError", {
-        detail: chatState.error?.detail ?? "",
-      });
+      messageError = errorText("messages.startError", chatState.error);
     }
   }
 

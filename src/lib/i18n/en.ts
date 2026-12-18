@@ -394,4 +394,10 @@ export const en = {
   "messages.actionError": "Couldn't update the message: {detail}",
   "messages.react": "Add reaction",
   "messages.reactWith": "React with {emoji}",
+  "chat.error.notFollowedBySender": "This account only accepts messages from people it follows",
+  "chat.error.messagesDisabled": "This account has messages turned off",
+  "chat.error.blockedActor": "You can't message this account because you've blocked it",
+  "chat.error.blockedSubject": "You can't message this account because it has blocked you",
+  "chat.error.recipientNotFound": "This account could not be found",
+  "chat.error.accountSuspended": "This account is suspended",
 } as const;

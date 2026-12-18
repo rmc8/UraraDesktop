@@ -6,6 +6,7 @@
   import { Input } from "$lib/components/ui/input";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { toAppError } from "$lib/domain/errors";
+  import { errorText } from "$lib/state/errorText";
   import {
     isGroupConvo,
     type ChatMember,
@@ -56,9 +57,7 @@
       members = page.members;
     } catch (loadError) {
       if (seq !== requestSeq) return;
-      error = t("messages.groupError", {
-        detail: toAppError(loadError, "chat").detail ?? "",
-      });
+      error = errorText("messages.groupError", toAppError(loadError, "chat"));
     } finally {
       if (seq === requestSeq) loading = false;
     }
@@ -85,9 +84,7 @@
     const ok = await renameGroupChat(convo.id, name);
     pending = false;
     if (!ok) {
-      error = t("messages.groupError", {
-        detail: chatState.actionError?.detail ?? "",
-      });
+      error = errorText("messages.groupError", chatState.actionError);
     }
   }
 
@@ -99,9 +96,7 @@
     const ok = await addGroupMember(convo.id, newMember.trim());
     pending = false;
     if (!ok) {
-      error = t("messages.groupError", {
-        detail: chatState.actionError?.detail ?? "",
-      });
+      error = errorText("messages.groupError", chatState.actionError);
       return;
     }
     newMember = "";
@@ -115,9 +110,7 @@
     const ok = await removeGroupMember(convo.id, memberDid);
     pending = false;
     if (!ok) {
-      error = t("messages.groupError", {
-        detail: chatState.actionError?.detail ?? "",
-      });
+      error = errorText("messages.groupError", chatState.actionError);
       return;
     }
     members = members.filter((member) => member.did !== memberDid);
@@ -130,9 +123,7 @@
     const ok = await leaveGroupChat(convo.id);
     pending = false;
     if (!ok) {
-      error = t("messages.groupError", {
-        detail: chatState.actionError?.detail ?? "",
-      });
+      error = errorText("messages.groupError", chatState.actionError);
       return;
     }
     open = false;

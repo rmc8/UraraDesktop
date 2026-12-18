@@ -5,6 +5,7 @@
   import { Textarea } from "$lib/components/ui/textarea";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { createGroupChat, chatState } from "$lib/state/chat.svelte";
+  import { errorText } from "$lib/state/errorText";
   import { t } from "$lib/state/i18n.svelte";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -43,9 +44,7 @@
       open = false;
       return;
     }
-    error = t("messages.groupError", {
-      detail: chatState.actionError?.detail ?? "",
-    });
+    error = errorText("messages.groupError", chatState.actionError);
   }
 </script>
 

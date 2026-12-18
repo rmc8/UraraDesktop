@@ -394,4 +394,10 @@ export const ko = {
   "messages.actionError": "메시지를 업데이트하지 못했습니다: {detail}",
   "messages.react": "리액션 추가",
   "messages.reactWith": "{emoji}(으)로 리액션",
+  "chat.error.notFollowedBySender": "이 계정은 팔로우하는 사람의 메시지만 받습니다",
+  "chat.error.messagesDisabled": "이 계정은 메시지를 받지 않습니다",
+  "chat.error.blockedActor": "차단한 계정에는 메시지를 보낼 수 없습니다",
+  "chat.error.blockedSubject": "이 계정이 나를 차단하여 메시지를 보낼 수 없습니다",
+  "chat.error.recipientNotFound": "이 계정을 찾을 수 없습니다",
+  "chat.error.accountSuspended": "이 계정은 정지되었습니다",
 } as const;

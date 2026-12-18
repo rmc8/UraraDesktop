@@ -18,6 +18,26 @@ use crate::atproto::timeline::is_http_url;
 use crate::atproto::viewer::ViewerAgent;
 use crate::error::AppError;
 
+/// Map a chat XRPC error message to a code-specific [`AppError`] when the
+/// server error name is known, otherwise keep the generic chat error.
+fn chat_error(error: String) -> AppError {
+    if error.contains("NotFollowedBySender") {
+        AppError::ChatNotFollowedBySender(error)
+    } else if error.contains("MessagesDisabled") {
+        AppError::ChatMessagesDisabled(error)
+    } else if error.contains("BlockedActor") {
+        AppError::ChatBlockedActor(error)
+    } else if error.contains("BlockedSubject") {
+        AppError::ChatBlockedSubject(error)
+    } else if error.contains("RecipientNotFound") {
+        AppError::ChatRecipientNotFound(error)
+    } else if error.contains("AccountSuspended") {
+        AppError::ChatAccountSuspended(error)
+    } else {
+        AppError::Chat(error)
+    }
+}
+
 /// A conversation member shown in the chat list and message rows.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -222,10 +242,7 @@ pub async fn fetch_convos(
         read_state: None,
         status: None,
     };
-    let output = agent
-        .list_convos(params.into())
-        .await
-        .map_err(AppError::Chat)?;
+    let output = agent.list_convos(params.into()).await.map_err(chat_error)?;
     Ok(ConvoPage {
         convos: output.convos.into_iter().map(map_convo).collect(),
         cursor: output.cursor,
@@ -249,10 +266,7 @@ pub async fn fetch_convo_requests(
         read_state: None,
         status: Some("request".to_string()),
     };
-    let output = agent
-        .list_convos(params.into())
-        .await
-        .map_err(AppError::Chat)?;
+    let output = agent.list_convos(params.into()).await.map_err(chat_error)?;
     Ok(ConvoPage {
         convos: output.convos.into_iter().map(map_convo).collect(),
         cursor: output.cursor,
@@ -267,10 +281,7 @@ pub async fn fetch_convo_requests(
 pub async fn accept_message_request(agent: &ViewerAgent, convo_id: &str) -> Result<(), AppError> {
     let convo_id = validate_convo_id(convo_id).map_err(AppError::Chat)?;
     let input = accept_convo::InputData { convo_id };
-    agent
-        .accept_convo(input.into())
-        .await
-        .map_err(AppError::Chat)?;
+    agent.accept_convo(input.into()).await.map_err(chat_error)?;
     Ok(())
 }
 
@@ -293,7 +304,7 @@ pub async fn fetch_messages(
     let output = agent
         .get_messages(params.into())
         .await
-        .map_err(AppError::Chat)?;
+        .map_err(chat_error)?;
     let names: std::collections::HashMap<String, String> = output
         .related_profiles
         .unwrap_or_default()
@@ -352,10 +363,7 @@ pub async fn send_chat_message(
         convo_id,
         message: message.into(),
     };
-    let output = agent
-        .send_message(input.into())
-        .await
-        .map_err(AppError::Chat)?;
+    let output = agent.send_message(input.into()).await.map_err(chat_error)?;
     Ok(map_message_view(output))
 }
 
@@ -374,10 +382,7 @@ pub async fn mark_convo_read(
         convo_id,
         message_id: message_id.filter(|id| !id.trim().is_empty()),
     };
-    let output = agent
-        .update_read(input.into())
-        .await
-        .map_err(AppError::Chat)?;
+    let output = agent.update_read(input.into()).await.map_err(chat_error)?;
     Ok(map_convo(output.convo))
 }
 
@@ -396,7 +401,7 @@ pub async fn fetch_convo_for_member(
     let output = agent
         .get_convo_for_members(params.into())
         .await
-        .map_err(AppError::Chat)?;
+        .map_err(chat_error)?;
     Ok(map_convo(output.convo))
 }
 
@@ -412,7 +417,7 @@ pub async fn fetch_chat_unread_counts(agent: &ViewerAgent) -> Result<ChatUnreadC
     let output = agent
         .get_convo_unread_counts(params.into())
         .await
-        .map_err(AppError::Chat)?;
+        .map_err(chat_error)?;
     Ok(ChatUnreadCounts {
         unread_accepted_convos: output.unread_accepted_convos,
         unread_request_convos: output.unread_request_convos,
@@ -483,10 +488,7 @@ pub async fn add_message_reaction(
         message_id: message_id.trim().to_string(),
         value: validate_reaction_value(value).map_err(AppError::Chat)?,
     };
-    let output = agent
-        .add_reaction(input.into())
-        .await
-        .map_err(AppError::Chat)?;
+    let output = agent.add_reaction(input.into()).await.map_err(chat_error)?;
     Ok(map_message_view(output))
 }
 
@@ -509,7 +511,7 @@ pub async fn remove_message_reaction(
     let output = agent
         .remove_reaction(input.into())
         .await
-        .map_err(AppError::Chat)?;
+        .map_err(chat_error)?;
     Ok(map_message_view(output))
 }
 
@@ -527,10 +529,7 @@ pub async fn create_group_chat(
         name: validate_group_name(name).map_err(AppError::Chat)?,
         members: resolve_member_dids(agent, members).await?,
     };
-    let output = agent
-        .create_group(input.into())
-        .await
-        .map_err(AppError::Chat)?;
+    let output = agent.create_group(input.into()).await.map_err(chat_error)?;
     Ok(map_convo(output.convo))
 }
 
@@ -552,7 +551,7 @@ pub async fn fetch_convo_members(
     let output = agent
         .get_convo_members(params.into())
         .await
-        .map_err(AppError::Chat)?;
+        .map_err(chat_error)?;
     Ok(ChatMemberPage {
         members: output.members.into_iter().map(map_member).collect(),
         cursor: output.cursor,
@@ -576,7 +575,7 @@ pub async fn add_group_chat_members(
     let output = agent
         .add_group_members(input.into())
         .await
-        .map_err(AppError::Chat)?;
+        .map_err(chat_error)?;
     Ok(map_convo(output.convo))
 }
 
@@ -597,7 +596,7 @@ pub async fn remove_group_chat_member(
     let output = agent
         .remove_group_members(input.into())
         .await
-        .map_err(AppError::Chat)?;
+        .map_err(chat_error)?;
     Ok(map_convo(output.convo))
 }
 
@@ -615,10 +614,7 @@ pub async fn rename_group_chat(
         convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
         name: validate_group_name(name).map_err(AppError::Chat)?,
     };
-    let output = agent
-        .edit_group(input.into())
-        .await
-        .map_err(AppError::Chat)?;
+    let output = agent.edit_group(input.into()).await.map_err(chat_error)?;
     Ok(map_convo(output.convo))
 }
 
@@ -631,16 +627,31 @@ pub async fn leave_chat_convo(agent: &ViewerAgent, convo_id: &str) -> Result<(),
     let input = leave_convo::InputData {
         convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
     };
-    agent
-        .leave_convo(input.into())
-        .await
-        .map_err(AppError::Chat)?;
+    agent.leave_convo(input.into()).await.map_err(chat_error)?;
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn classifies_known_chat_xrpc_errors() {
+        let cases = [
+            ("NotFollowedBySender", "chatNotFollowedBySender"),
+            ("MessagesDisabled", "chatMessagesDisabled"),
+            ("BlockedActor", "chatBlockedActor"),
+            ("BlockedSubject", "chatBlockedSubject"),
+            ("RecipientNotFound", "chatRecipientNotFound"),
+            ("AccountSuspended", "chatAccountSuspended"),
+        ];
+        for (name, code) in cases {
+            let error = chat_error(format!("xrpc response error: 400 {name}: detail"));
+            assert_eq!(error.code(), code);
+        }
+        let generic = chat_error("xrpc response error: 500 InternalServerError".into());
+        assert_eq!(generic.code(), "chat");
+    }
 
     #[test]
     fn maps_convo_members_last_message_and_unread_count() {

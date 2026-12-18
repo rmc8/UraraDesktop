@@ -394,4 +394,10 @@ export const ja = {
   "messages.actionError": "メッセージを更新できませんでした：{detail}",
   "messages.react": "リアクションを追加",
   "messages.reactWith": "{emoji}でリアクション",
+  "chat.error.notFollowedBySender": "このアカウントはフォロー中の相手からのみメッセージを受け付けています",
+  "chat.error.messagesDisabled": "このアカウントはメッセージを受け付けていません",
+  "chat.error.blockedActor": "ブロックしている相手にはメッセージを送信できません",
+  "chat.error.blockedSubject": "このアカウントにブロックされているためメッセージを送信できません",
+  "chat.error.recipientNotFound": "このアカウントは見つかりませんでした",
+  "chat.error.accountSuspended": "このアカウントは凍結されています",
 } as const;

@@ -32,6 +32,7 @@
   import { type DeckTargetFeedKind } from "$lib/domain/deckModel";
 import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   import { toAppError } from "$lib/domain/errors";
+  import { errorText } from "$lib/state/errorText";
   import { i18n, t } from "$lib/state/i18n.svelte";
   import { layout, setLayout } from "$lib/state/layout.svelte";
   import {
@@ -125,9 +126,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
     if (ok) {
       openMessagesView();
     } else {
-      messageError = t("messages.startError", {
-        detail: chatState.error?.detail ?? "",
-      });
+      messageError = errorText("messages.startError", chatState.error);
     }
   }
 

@@ -51,6 +51,18 @@ pub enum AppError {
     Poll(String),
     #[error("Chat request failed: {0}")]
     Chat(String),
+    #[error("Chat recipient only accepts messages from followed accounts: {0}")]
+    ChatNotFollowedBySender(String),
+    #[error("Chat recipient has messages disabled: {0}")]
+    ChatMessagesDisabled(String),
+    #[error("Chat recipient is blocked by the sender: {0}")]
+    ChatBlockedActor(String),
+    #[error("Chat sender is blocked by the recipient: {0}")]
+    ChatBlockedSubject(String),
+    #[error("Chat recipient was not found: {0}")]
+    ChatRecipientNotFound(String),
+    #[error("Chat account is suspended: {0}")]
+    ChatAccountSuspended(String),
 }
 
 impl AppError {
@@ -78,6 +90,12 @@ impl AppError {
             Self::StandardSite(_) => "standardSite",
             Self::Poll(_) => "poll",
             Self::Chat(_) => "chat",
+            Self::ChatNotFollowedBySender(_) => "chatNotFollowedBySender",
+            Self::ChatMessagesDisabled(_) => "chatMessagesDisabled",
+            Self::ChatBlockedActor(_) => "chatBlockedActor",
+            Self::ChatBlockedSubject(_) => "chatBlockedSubject",
+            Self::ChatRecipientNotFound(_) => "chatRecipientNotFound",
+            Self::ChatAccountSuspended(_) => "chatAccountSuspended",
         }
     }
 
@@ -100,7 +118,13 @@ impl AppError {
             | Self::Moderation(detail)
             | Self::StandardSite(detail)
             | Self::Poll(detail)
-            | Self::Chat(detail) => Some(detail),
+            | Self::Chat(detail)
+            | Self::ChatNotFollowedBySender(detail)
+            | Self::ChatMessagesDisabled(detail)
+            | Self::ChatBlockedActor(detail)
+            | Self::ChatBlockedSubject(detail)
+            | Self::ChatRecipientNotFound(detail)
+            | Self::ChatAccountSuspended(detail) => Some(detail),
             Self::IncompleteCallback
             | Self::NotAuthenticated
             | Self::OAuthNotStarted
