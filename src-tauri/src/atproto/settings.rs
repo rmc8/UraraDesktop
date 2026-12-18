@@ -120,8 +120,13 @@ pub struct MutedWordItem {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "FeedViewSettings mirrors the AT Protocol feed view flags"
+)]
 pub struct FeedViewSettings {
     pub hide_replies: bool,
+    pub hide_replies_by_unfollowed: bool,
     pub hide_reposts: bool,
     pub hide_quote_posts: bool,
 }
@@ -734,6 +739,7 @@ pub async fn fetch_display_settings(agent: &ViewerAgent) -> Result<DisplaySettin
     let preferences = load_preferences(agent).await?;
     let mut feed_view = FeedViewSettings {
         hide_replies: false,
+        hide_replies_by_unfollowed: true,
         hide_reposts: false,
         hide_quote_posts: false,
     };
@@ -745,6 +751,10 @@ pub async fn fetch_display_settings(agent: &ViewerAgent) -> Result<DisplaySettin
             Union::Refs(PreferencesItem::FeedViewPref(pref)) => {
                 let candidate = FeedViewSettings {
                     hide_replies: pref.data.hide_replies.unwrap_or(false),
+                    hide_replies_by_unfollowed: pref
+                        .data
+                        .hide_replies_by_unfollowed
+                        .unwrap_or(true),
                     hide_reposts: pref.data.hide_reposts.unwrap_or(false),
                     hide_quote_posts: pref.data.hide_quote_posts.unwrap_or(false),
                 };
@@ -780,17 +790,24 @@ pub async fn fetch_display_settings(agent: &ViewerAgent) -> Result<DisplaySettin
 pub async fn update_feed_view_prefs(
     agent: &ViewerAgent,
     hide_replies: bool,
+    hide_replies_by_unfollowed: bool,
     hide_reposts: bool,
     hide_quote_posts: bool,
 ) -> Result<DisplaySettings, AppError> {
     let preferences = load_preferences(agent).await?;
+    let hide_replies_by_like_count = preferences.iter().find_map(|preference| match preference {
+        Union::Refs(PreferencesItem::FeedViewPref(pref)) if pref.data.feed == HOME_FEED_KEY => {
+            pref.data.hide_replies_by_like_count
+        }
+        _ => None,
+    });
     let replacement = Union::Refs(PreferencesItem::FeedViewPref(Box::new(
         FeedViewPrefData {
             feed: HOME_FEED_KEY.to_string(),
             hide_quote_posts: Some(hide_quote_posts),
             hide_replies: Some(hide_replies),
-            hide_replies_by_like_count: None,
-            hide_replies_by_unfollowed: None,
+            hide_replies_by_like_count,
+            hide_replies_by_unfollowed: Some(hide_replies_by_unfollowed),
             hide_reposts: Some(hide_reposts),
         }
         .into(),

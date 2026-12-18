@@ -198,13 +198,15 @@ export async function loadSettings(): Promise<void> {
 export async function loadFilterSettings(): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
   const selection = auth.selection;
-  const [muted, content, hidden, post, verification] = await Promise.allSettled([
-    api.getMutedWords(),
-    api.getContentSettings(),
-    api.getHiddenPosts(),
-    api.getPostInteractionPrefs(),
-    api.getVerificationSettings(),
-  ]);
+  const [muted, content, hidden, post, verification, display] =
+    await Promise.allSettled([
+      api.getMutedWords(),
+      api.getContentSettings(),
+      api.getHiddenPosts(),
+      api.getPostInteractionPrefs(),
+      api.getVerificationSettings(),
+      api.getDisplaySettings(),
+    ]);
   if (auth.status !== "ready" || auth.selection !== selection) return;
   if (muted.status === "fulfilled") settingsState.mutedWords = muted.value;
   if (content.status === "fulfilled") settingsState.content = content.value;
@@ -212,6 +214,8 @@ export async function loadFilterSettings(): Promise<void> {
   if (post.status === "fulfilled") settingsState.postInteraction = post.value;
   if (verification.status === "fulfilled")
     settingsState.verification = verification.value;
+  if (display.status === "fulfilled")
+    settingsState.display = display.value;
 }
 
 /** Background load for notification preferences used by desktop notifications. */

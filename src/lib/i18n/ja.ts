@@ -458,6 +458,8 @@ export const ja = {
   "settings.muted.empty": "ミュートワードはありません",
   "settings.display.homeFeed": "ホームフィード",
   "settings.display.hideReplies": "返信を隠す",
+  "settings.display.hideRepliesByUnfollowed":
+    "フォローしていない相手への返信を隠す",
   "settings.display.hideReposts": "リポストを隠す",
   "settings.display.hideQuotes": "引用投稿を隠す",
   "settings.display.threadSort": "スレッドの並び替え",

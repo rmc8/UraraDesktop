@@ -12,12 +12,14 @@
     type DeckFeedColumn,
   } from "$lib/domain/deckModel";
   import { filterColumnPosts } from "$lib/domain/deckFilters";
+  import { filterUnfollowedReplies } from "$lib/domain/replyFilter";
   import { displayColumnTitle } from "$lib/domain/deckPresentation";
   import { t } from "$lib/state/i18n.svelte";
   import type { TimelinePost } from "$lib/domain/post";
   import { actionFor } from "$lib/state/postActions.svelte";
   import { savedFeeds } from "$lib/state/savedFeeds.svelte";
   import { savedLists } from "$lib/state/savedLists.svelte";
+  import { settingsState } from "$lib/state/settings.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { isRendered } from "$lib/domain/visibility";
   import {
@@ -105,10 +107,15 @@
       column.kind === "bookmarks"
         ? posts.filter((post) => actionFor(post).bookmarked)
         : posts;
-    return filterColumnPosts(
-      bookmarked,
-      column.settings,
-      auth.account?.did ?? null,
+    const viewerDid = auth.account?.did ?? null;
+    const filtered = filterColumnPosts(bookmarked, column.settings, viewerDid);
+    if (column.kind === "replies" || column.kind === "author-replies") {
+      return filtered;
+    }
+    return filterUnfollowedReplies(
+      filtered,
+      viewerDid,
+      settingsState.display?.feedView.hideRepliesByUnfollowed ?? true,
     );
   }
 

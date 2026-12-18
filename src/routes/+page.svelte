@@ -52,15 +52,25 @@
   import { type FeedKind } from "$lib/domain/timelineFeed";
 import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/timeline.svelte";
   import { passesQuickFilters } from "$lib/domain/quickFilter";
+  import { filterUnfollowedReplies } from "$lib/domain/replyFilter";
   import { quickFilterState } from "$lib/state/quickFilter.svelte";
+  import { settingsState } from "$lib/state/settings.svelte";
   import { localPrefs, setLocalPref } from "$lib/state/localPrefs.svelte";
 
   const activeTab = $derived(singleView.feed);
 
   const preview = !isTauriRuntime();
   const posts = $derived(timelineFor(activeTab).posts);
+  const viewerDid = $derived(auth.account?.did ?? null);
+  const hideUnfollowedReplies = $derived(
+    settingsState.display?.feedView.hideRepliesByUnfollowed ?? true,
+  );
   const visiblePosts = $derived(
-    posts.filter((post) => passesQuickFilters(post, quickFilterState.active)),
+    filterUnfollowedReplies(
+      posts.filter((post) => passesQuickFilters(post, quickFilterState.active)),
+      viewerDid,
+      hideUnfollowedReplies,
+    ),
   );
   const pendingCount = $derived(timelineFor(activeTab).pending.length);
   const timelineScrollKey = $derived(

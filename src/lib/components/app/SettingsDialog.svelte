@@ -133,6 +133,10 @@
     labelKey: string;
   }[] = [
     { key: "hideReplies", labelKey: "settings.display.hideReplies" },
+    {
+      key: "hideRepliesByUnfollowed",
+      labelKey: "settings.display.hideRepliesByUnfollowed",
+    },
     { key: "hideReposts", labelKey: "settings.display.hideReposts" },
     { key: "hideQuotePosts", labelKey: "settings.display.hideQuotes" },
   ];

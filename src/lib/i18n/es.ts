@@ -458,6 +458,8 @@ export const es = {
   "settings.muted.empty": "No hay palabras silenciadas",
   "settings.display.homeFeed": "Inicio",
   "settings.display.hideReplies": "Ocultar respuestas",
+  "settings.display.hideRepliesByUnfollowed":
+    "Ocultar respuestas a cuentas que no sigues",
   "settings.display.hideReposts": "Ocultar reposts",
   "settings.display.hideQuotes": "Ocultar citas",
   "settings.display.threadSort": "Orden del hilo",

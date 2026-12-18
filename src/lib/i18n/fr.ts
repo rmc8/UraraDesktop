@@ -458,6 +458,8 @@ export const fr = {
   "settings.muted.empty": "Aucun mot masqué",
   "settings.display.homeFeed": "Fil d'accueil",
   "settings.display.hideReplies": "Masquer les réponses",
+  "settings.display.hideRepliesByUnfollowed":
+    "Masquer les réponses aux comptes que vous ne suivez pas",
   "settings.display.hideReposts": "Masquer les reposts",
   "settings.display.hideQuotes": "Masquer les citations",
   "settings.display.threadSort": "Tri du fil",

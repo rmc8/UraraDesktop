@@ -458,6 +458,8 @@ export const ko = {
   "settings.muted.empty": "뮤트한 단어가 없습니다",
   "settings.display.homeFeed": "홈 피드",
   "settings.display.hideReplies": "답글 숨기기",
+  "settings.display.hideRepliesByUnfollowed":
+    "팔로우하지 않은 계정에 대한 답글 숨기기",
   "settings.display.hideReposts": "리포스트 숨기기",
   "settings.display.hideQuotes": "인용 게시물 숨기기",
   "settings.display.threadSort": "스레드 정렬",

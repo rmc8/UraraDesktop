@@ -100,6 +100,7 @@ export function getDisplaySettings(): Promise<DisplaySettings> {
 
 export function updateFeedViewPrefs(input: {
   hideReplies: boolean;
+  hideRepliesByUnfollowed: boolean;
   hideReposts: boolean;
   hideQuotePosts: boolean;
 }): Promise<DisplaySettings> {

@@ -1319,13 +1319,21 @@ async fn get_display_settings(
 #[tauri::command]
 async fn update_feed_view_prefs(
     hide_replies: bool,
+    hide_replies_by_unfollowed: bool,
     hide_reposts: bool,
     hide_quote_posts: bool,
     state: State<'_, AppState>,
 ) -> Result<settings::DisplaySettings, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    settings::update_feed_view_prefs(&agent, hide_replies, hide_reposts, hide_quote_posts).await
+    settings::update_feed_view_prefs(
+        &agent,
+        hide_replies,
+        hide_replies_by_unfollowed,
+        hide_reposts,
+        hide_quote_posts,
+    )
+    .await
 }
 
 #[tauri::command]

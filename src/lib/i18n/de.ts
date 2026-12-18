@@ -458,6 +458,8 @@ export const de = {
   "settings.muted.empty": "Keine stummgeschalteten Wörter",
   "settings.display.homeFeed": "Startseite",
   "settings.display.hideReplies": "Antworten ausblenden",
+  "settings.display.hideRepliesByUnfollowed":
+    "Antworten an nicht gefolgte Konten ausblenden",
   "settings.display.hideReposts": "Reposts ausblenden",
   "settings.display.hideQuotes": "Zitatbeiträge ausblenden",
   "settings.display.threadSort": "Thread-Sortierung",

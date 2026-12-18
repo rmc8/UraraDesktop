@@ -458,6 +458,8 @@ export const en = {
   "settings.muted.empty": "No muted words",
   "settings.display.homeFeed": "Home feed",
   "settings.display.hideReplies": "Hide replies",
+  "settings.display.hideRepliesByUnfollowed":
+    "Hide replies to accounts you don't follow",
   "settings.display.hideReposts": "Hide reposts",
   "settings.display.hideQuotes": "Hide quote posts",
   "settings.display.threadSort": "Thread sort",
