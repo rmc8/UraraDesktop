@@ -728,7 +728,7 @@ export const ja = {
   "support.open": "Uraraを支援する",
   "support.description": "Uraraは個人で開発しています。任意の支援は外部ページで行えます。",
   "realtime.listenersTitle": "リアルタイムリスナー",
-  "realtime.listenersDescription": "フォロー中のアカウントの更新をJetstreamからリアルタイムで受信します。",
+  "realtime.listenersDescription": "フォロー中のアカウントの更新をリアルタイムで受信します。",
   "realtime.status.connecting": "接続中…",
   "realtime.status.connected": "接続済み",
   "realtime.status.reconnecting": "再接続中…",

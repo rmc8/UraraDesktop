@@ -347,7 +347,7 @@
                   >
                     <span
                       class={cn(
-                        "mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] uppercase",
+                        "mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono text-xs",
                         event.operation === "create"
                           ? "bg-brand-soft text-brand"
                           : event.operation === "delete"

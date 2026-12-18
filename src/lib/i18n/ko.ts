@@ -728,7 +728,7 @@ export const ko = {
   "support.open": "Urara 후원하기",
   "support.description": "Urara는 개인이 개발합니다. 선택적 후원은 외부 페이지에서 가능합니다.",
   "realtime.listenersTitle": "실시간 리스너",
-  "realtime.listenersDescription": "팔로우한 계정의 업데이트를 Jetstream에서 실시간으로 수신합니다.",
+  "realtime.listenersDescription": "팔로우한 계정의 업데이트를 실시간으로 수신합니다.",
   "realtime.status.connecting": "연결 중…",
   "realtime.status.connected": "연결됨",
   "realtime.status.reconnecting": "다시 연결 중…",

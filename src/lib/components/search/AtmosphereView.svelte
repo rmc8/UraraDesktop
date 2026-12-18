@@ -6,7 +6,6 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import { openUrl } from "$lib/api/opener";
   import { Button } from "$lib/components/ui/button";
-  import { Badge } from "$lib/components/ui/badge";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import TimelineState from "../post/TimelineState.svelte";
   import { getAtmosphereApps, type AtmosphereApp } from "$lib/api/atmosphere";
@@ -164,9 +163,9 @@
                       </button>
                     {/if}
                     {#if app.category}
-                      <Badge variant="secondary" class="mt-1">
+                      <span class="mt-1 block text-xs text-ink-faint">
                         {app.category}
-                      </Badge>
+                      </span>
                     {/if}
                   </div>
                 </div>

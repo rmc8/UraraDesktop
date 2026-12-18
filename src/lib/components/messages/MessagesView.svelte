@@ -22,7 +22,6 @@
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { Input } from "$lib/components/ui/input";
-  import { Badge } from "$lib/components/ui/badge";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import {
@@ -313,9 +312,9 @@
         <ToggleGroup.Item value="requests" class="gap-1">
           {t("messages.tabRequests")}
           {#if chatUnread.requests > 0}
-            <Badge variant="secondary" class="h-4 px-1 font-mono text-[10px] tabular-nums">
+            <span class="font-mono text-xs tabular-nums text-ink-faint">
               {chatUnread.requests > 99 ? "99+" : chatUnread.requests}
-            </Badge>
+            </span>
           {/if}
         </ToggleGroup.Item>
       </ToggleGroup.Root>

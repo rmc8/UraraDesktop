@@ -8,7 +8,6 @@
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { Button } from "$lib/components/ui/button";
-  import { Badge } from "$lib/components/ui/badge";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { isDeckFeedColumn, type DeckColumn } from "$lib/domain/deckModel";
   import { openColumnSettings } from "$lib/state/deckUi.svelte";
@@ -63,9 +62,9 @@
   </span>
   <h2 class="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
   {#if count !== null && count !== undefined}
-    <Badge variant="outline" class="font-mono tabular-nums text-ink-faint">
+    <span class="font-mono text-xs tabular-nums text-ink-faint">
       {count}
-    </Badge>
+    </span>
   {/if}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger>

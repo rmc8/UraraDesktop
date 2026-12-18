@@ -728,7 +728,7 @@ export const fr = {
   "support.open": "Soutenir Urara",
   "support.description": "Urara est développé indépendamment. Ces liens ouvrent des pages externes pour un soutien facultatif.",
   "realtime.listenersTitle": "Écouteurs en temps réel",
-  "realtime.listenersDescription": "Les mises à jour en direct proviennent de Jetstream pour les comptes suivis.",
+  "realtime.listenersDescription": "Les mises à jour en direct des comptes suivis arrivent dès leur publication.",
   "realtime.status.connecting": "Connexion…",
   "realtime.status.connected": "Connecté",
   "realtime.status.reconnecting": "Reconnexion…",
