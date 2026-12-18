@@ -200,7 +200,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
         <div
           class="flex shrink-0 items-center border-b border-line bg-canvas"
         >
-          <div class="mx-auto flex w-full max-w-content items-center justify-between gap-2 px-6">
+          <div class="mx-auto w-full max-w-content px-6">
             <Tabs.Root
               value={activeTab}
               onValueChange={(value) => (singleView.feed = value as FeedKind)}
@@ -223,19 +223,26 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
                 </Tabs.Trigger>
               </Tabs.List>
             </Tabs.Root>
-            <Button
-              size="sm"
-              onclick={openComposer}
-              class="h-8 shrink-0 gap-1.5 rounded-lg px-3 text-xs"
-            >
-              <Pen class="size-3.5" aria-hidden="true" />
-              {t("sidebar.compose")}
-            </Button>
           </div>
         </div>
 
         {#if localPrefs.showQuickFilterBar || quickFilterState.active.length > 0}
           <QuickFilterBar />
+        {/if}
+
+        {#if auth.status === "ready" && auth.account}
+          <div class="shrink-0 border-b border-line bg-canvas">
+            <div class="mx-auto w-full max-w-content px-6 py-2">
+              <Button
+                size="sm"
+                onclick={openComposer}
+                class="h-8 w-full gap-1.5 rounded-lg px-3 text-xs"
+              >
+                <Pen class="size-3.5" aria-hidden="true" />
+                {t("sidebar.compose")}
+              </Button>
+            </div>
+          </div>
         {/if}
 
         <div
