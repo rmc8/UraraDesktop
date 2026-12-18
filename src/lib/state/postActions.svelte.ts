@@ -26,6 +26,7 @@ import {
 import { removeActorFromThread, removePostFromThread } from "$lib/state/thread.svelte";
 import {
   removeActorFromTimelines,
+  removePostFromBookmarks,
   removePostFromTimelines,
 } from "$lib/state/timeline.svelte";
 
@@ -221,6 +222,7 @@ export async function toggleBookmark(post: TimelinePost): Promise<void> {
 
   if (!canSync(post)) {
     update(post.id, { bookmarked: next, error: null });
+    if (!next) removePostFromBookmarks(post.id);
     return;
   }
 
@@ -234,6 +236,7 @@ export async function toggleBookmark(post: TimelinePost): Promise<void> {
     }
     if (auth.selection !== selection) return;
     update(post.id, { bookmarked: next, pendingBookmark: false });
+    if (!next) removePostFromBookmarks(post.id);
   } catch (error) {
     if (auth.selection !== selection) return;
     update(post.id, {

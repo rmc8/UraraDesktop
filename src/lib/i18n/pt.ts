@@ -966,4 +966,7 @@ export const pt = {
   "thread.hideReplies": "Ocultar respostas",
   "thread.showReplies": "Mostrar {count} respostas",
   "thread.showMoreReplies": "Mostrar mais {count} respostas",
+  "profile.unfollowConfirmTitle": "Deixar de seguir @{handle}?",
+  "profile.unfollow": "Deixar de seguir",
+  "thread.replyNotAllowed": "Não é possível responder a esta publicação",
 } as const;

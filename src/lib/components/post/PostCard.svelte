@@ -300,7 +300,7 @@
           </DropdownMenu.Trigger>
           <DropdownMenu.Content align="end" class="w-48">
             <DropdownMenu.Item
-              disabled={!post.cid}
+              disabled={!post.cid || post.replyDisabled}
               onSelect={() => openReply(post)}
             >
               <Reply data-icon="inline-start" />

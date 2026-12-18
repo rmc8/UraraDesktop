@@ -130,6 +130,7 @@ export interface TimelinePost {
   liked?: boolean;
   reposted?: boolean;
   bookmarked?: boolean;
+  replyDisabled?: boolean;
   isReply?: boolean;
   isRepost?: boolean;
   repostedBy?: string | null;

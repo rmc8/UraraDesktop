@@ -63,12 +63,19 @@ export interface ComposeVideo {
   height?: number;
 }
 
+/** Strong reference attached to a Standard.site link card. */
+export interface LinkAssociatedRef {
+  uri: string;
+  cid: string;
+}
+
 /** Link card (external embed) passed to the `create_post` command. */
 export interface ComposeExternal {
   uri: string;
   title: string;
   description: string;
   thumbUrl?: string | null;
+  associatedRefs?: LinkAssociatedRef[];
 }
 
 export interface PublishOptions {

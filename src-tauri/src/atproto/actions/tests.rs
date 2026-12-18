@@ -1,8 +1,9 @@
 use super::follow::build_follow_record;
 use super::post::{
-    FacetCandidate, UploadedImage, build_poll_record, build_post_record,
-    build_post_record_with_options, build_post_record_with_poll, build_threadgate_record,
-    decode_image, find_facets, validate_langs, validate_self_labels,
+    FacetCandidate, LinkAssociatedRef, UploadedImage, associated_refs_payload, build_poll_record,
+    build_post_record, build_post_record_with_options, build_post_record_with_poll,
+    build_threadgate_record, decode_image, extract_standard_site_uris, find_facets,
+    parse_associated_refs, validate_langs, validate_self_labels,
 };
 use super::standard_site::build_standard_site_record;
 use super::*;
@@ -360,6 +361,45 @@ fn builds_threadgate_records_for_reply_restrictions() {
         serde_json::to_value(build_threadgate_record(POST_URI, "everyone").unwrap()).unwrap();
     assert!(everyone.get("allow").is_none());
     assert!(build_threadgate_record(POST_URI, "invalid").is_err());
+}
+
+#[test]
+fn resolves_standard_site_link_card_references() {
+    let html = r#"
+        <html><head>
+        <meta property="og:title" content="A post">
+        <link rel="site.standard.document" href="at://did:plc:alice/site.standard.document/1">
+        <link rel="alternate" href="https://example.com">
+        </head></html>
+    "#;
+    assert_eq!(
+        extract_standard_site_uris(html),
+        vec!["at://did:plc:alice/site.standard.document/1"]
+    );
+
+    let response = serde_json::json!({
+        "view": {
+            "external": {
+                "associatedRefs": [{
+                    "uri": "at://did:plc:alice/site.standard.document/1",
+                    "cid": POST_CID
+                }]
+            }
+        }
+    });
+    let refs = parse_associated_refs(&response);
+    assert_eq!(refs.len(), 1);
+    assert_eq!(refs[0].uri, "at://did:plc:alice/site.standard.document/1");
+
+    let payload = associated_refs_payload(&[
+        refs[0].clone(),
+        LinkAssociatedRef {
+            uri: "https://example.com".into(),
+            cid: POST_CID.into(),
+        },
+    ]);
+    assert_eq!(payload.len(), 1);
+    assert_eq!(payload[0]["cid"], POST_CID);
 }
 
 #[test]

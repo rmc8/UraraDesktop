@@ -33,6 +33,7 @@
   import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
   import SubscribeProfileDialog from "./SubscribeProfileDialog.svelte";
+  import UnfollowConfirmDialog from "./UnfollowConfirmDialog.svelte";
   import VerifiedBadge from "./VerifiedBadge.svelte";
   import ReportDialog from "../moderation/ReportDialog.svelte";
   import PostCard from "../post/PostCard.svelte";
@@ -91,6 +92,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   let moderationError = $state("");
   let profileSearchOpen = $state(false);
   let activityDialogOpen = $state(false);
+  let unfollowOpen = $state(false);
 
   function closeProfileSearch() {
     profileSearchOpen = false;
@@ -148,7 +150,11 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
       } else {
         const blockUri = await blockActor(profile.did);
         if (profileState.profile?.did === profile.did) {
-          profileState.profile = { ...profile, blocking: blockUri };
+          profileState.profile = {
+            ...profile,
+            blocking: blockUri,
+            followedBy: null,
+          };
         }
       }
     } catch (error) {
@@ -476,7 +482,13 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                             !isTauriRuntime() ||
                             auth.status !== "ready"}
                           aria-pressed={isFollowing}
-                          onclick={() => void toggleFollow()}
+                          onclick={() => {
+                            if (isFollowing) {
+                              unfollowOpen = true;
+                            } else {
+                              void toggleFollow();
+                            }
+                          }}
                           class={cn(
                             "h-9 gap-2 rounded-lg px-4 text-sm font-medium",
                             isFollowing &&
@@ -1132,6 +1144,12 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
     saving={profileState.activityPending}
     error={profileState.activityError}
     onSave={updateActivitySubscription}
+  />
+  <UnfollowConfirmDialog
+    bind:open={unfollowOpen}
+    handle={profileState.profile?.handle ?? ""}
+    pending={profileState.pendingFollow}
+    onConfirm={() => void toggleFollow()}
   />
   <ReportDialog
     bind:open={reportOpen}

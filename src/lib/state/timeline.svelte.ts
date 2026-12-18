@@ -391,6 +391,14 @@ export function insertOptimisticPost(post: TimelinePost): void {
   }
 }
 
+/** Remove a post from the bookmarks feed slots after unbookmarking. */
+export function removePostFromBookmarks(uri: string): void {
+  for (const slot of Object.values(slots)) {
+    if (slot.feed.kind !== "bookmarks") continue;
+    removePostFromState(slot.state, uri);
+  }
+}
+
 /** Remove every post by an actor from loaded timelines (after blocking). */
 export function removeActorFromTimelines(did: string): void {
   for (const slot of Object.values(slots)) {

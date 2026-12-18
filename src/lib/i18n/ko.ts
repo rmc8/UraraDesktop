@@ -966,4 +966,7 @@ export const ko = {
   "thread.hideReplies": "답글 숨기기",
   "thread.showReplies": "답글 {count}개 보기",
   "thread.showMoreReplies": "답글 {count}개 더 보기",
+  "profile.unfollowConfirmTitle": "@{handle}님 팔로우를 해제할까요?",
+  "profile.unfollow": "팔로우 해제",
+  "thread.replyNotAllowed": "이 게시물에는 답글을 달 수 없습니다",
 } as const;

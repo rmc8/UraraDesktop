@@ -966,4 +966,7 @@ export const en = {
   "thread.hideReplies": "Hide replies",
   "thread.showReplies": "Show {count} replies",
   "thread.showMoreReplies": "Show {count} more replies",
+  "profile.unfollowConfirmTitle": "Unfollow @{handle}?",
+  "profile.unfollow": "Unfollow",
+  "thread.replyNotAllowed": "Replies to this post are limited",
 } as const;

@@ -54,6 +54,7 @@ export function openComposer(): void {
 }
 
 export function openReply(post: TimelinePost): void {
+  if (post.replyDisabled) return;
   composeState.mode = "reply";
   composeState.target = post;
   composeState.open = true;

@@ -5,6 +5,7 @@ import type {
   ComposePollPayload,
   ComposeVideo,
   CreatedPost,
+  LinkAssociatedRef,
   PostRef,
   ReplyRestriction,
 } from "$lib/domain/composeModel";
@@ -14,6 +15,7 @@ export interface LinkCardPreview {
   title: string;
   description: string;
   thumbUrl?: string | null;
+  associatedRefs?: LinkAssociatedRef[];
 }
 
 export interface CreatePostInput {

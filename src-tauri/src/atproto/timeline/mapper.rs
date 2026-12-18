@@ -100,15 +100,23 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         .collect::<Vec<_>>();
     let text = record.text;
 
-    let (liked, reposted, bookmarked, like_uri, repost_uri) = match post.viewer {
+    let (liked, reposted, bookmarked, reply_disabled, like_uri, repost_uri) = match post.viewer {
         Some(viewer) => {
             let Object { data: viewer, .. } = viewer;
             let liked = viewer.like.is_some();
             let reposted = viewer.repost.is_some();
             let bookmarked = viewer.bookmarked.unwrap_or(false);
-            (liked, reposted, bookmarked, viewer.like, viewer.repost)
+            let reply_disabled = viewer.reply_disabled.unwrap_or(false);
+            (
+                liked,
+                reposted,
+                bookmarked,
+                reply_disabled,
+                viewer.like,
+                viewer.repost,
+            )
         }
-        None => (false, false, false, None, None),
+        None => (false, false, false, false, None, None),
     };
 
     let Object { data: author, .. } = post.author;
@@ -155,6 +163,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         liked,
         reposted,
         bookmarked,
+        reply_disabled,
         is_reply,
         is_repost: false,
         reposted_by: None,

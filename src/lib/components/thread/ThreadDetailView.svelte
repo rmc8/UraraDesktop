@@ -83,10 +83,16 @@
           variant="ghost"
           size="icon-sm"
           aria-label={t("post.reply")}
-          title={t("post.reply")}
-          disabled={!threadState.focus?.cid || auth.status !== "ready"}
+          title={threadState.focus?.replyDisabled
+            ? t("thread.replyNotAllowed")
+            : t("post.reply")}
+          disabled={!threadState.focus?.cid ||
+            threadState.focus?.replyDisabled ||
+            auth.status !== "ready"}
           onclick={() => {
-            if (threadState.focus) openReply(threadState.focus);
+            if (threadState.focus && !threadState.focus.replyDisabled) {
+              openReply(threadState.focus);
+            }
           }}
           class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
         >

@@ -966,4 +966,7 @@ export const ja = {
   "thread.hideReplies": "返信を隠す",
   "thread.showReplies": "返信{count}件を表示",
   "thread.showMoreReplies": "他{count}件の返信を表示",
+  "profile.unfollowConfirmTitle": "「@{handle}」のフォローを解除しますか？",
+  "profile.unfollow": "フォロー解除",
+  "thread.replyNotAllowed": "この投稿には返信できません",
 } as const;

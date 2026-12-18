@@ -142,7 +142,8 @@ fn maps_post_text_author_stats_and_viewer_state() {
                 "likeCount": 4,
                 "viewer": {
                     "like": "at://did:plc:me/app.bsky.feed.like/1",
-                    "bookmarked": true
+                    "bookmarked": true,
+                    "replyDisabled": true
                 }
             }
         }]
@@ -162,6 +163,7 @@ fn maps_post_text_author_stats_and_viewer_state() {
     assert!(post.liked);
     assert!(!post.reposted);
     assert!(post.bookmarked);
+    assert!(post.reply_disabled);
 }
 
 #[test]

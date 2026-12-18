@@ -706,6 +706,7 @@
             title: linkCard.title.trim(),
             description: linkCard.description.trim(),
             thumbUrl: linkCard.thumbUrl ?? null,
+            associatedRefs: linkCard.associatedRefs ?? [],
           }
         : undefined;
       const created = await publishPost(draft, mode, target, {

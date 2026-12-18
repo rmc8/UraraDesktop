@@ -13,6 +13,7 @@
   import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
   import SubscribeProfileDialog from "./SubscribeProfileDialog.svelte";
+  import UnfollowConfirmDialog from "./UnfollowConfirmDialog.svelte";
   import VerifiedBadge from "./VerifiedBadge.svelte";
   import PostCard from "../post/PostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
@@ -87,6 +88,7 @@
   let startingConvo = $state(false);
   let messageError = $state("");
   let activityDialogOpen = $state(false);
+  let unfollowOpen = $state(false);
   let sentinel = $state<HTMLDivElement | null>(null);
   const subscriptionsAllowed = $derived.by(() => {
     const current = profileSlot.profile;
@@ -266,7 +268,13 @@
                     !isTauriRuntime() ||
                     auth.status !== "ready"}
                   aria-pressed={isFollowing}
-                  onclick={() => void toggleFollowColumn(column.id)}
+                  onclick={() => {
+                    if (isFollowing) {
+                      unfollowOpen = true;
+                    } else {
+                      void toggleFollowColumn(column.id);
+                    }
+                  }}
                   class={cn(
                     "h-8 flex-1 gap-1.5 rounded-lg px-3 text-xs font-medium",
                     isFollowing &&
@@ -583,5 +591,11 @@
     error={profileSlot.activityError}
     onSave={(post, reply) =>
       updateActivitySubscriptionColumn(column.id, post, reply)}
+  />
+  <UnfollowConfirmDialog
+    bind:open={unfollowOpen}
+    handle={profileSlot.profile?.handle ?? ""}
+    pending={profileSlot.pendingFollow}
+    onConfirm={() => void toggleFollowColumn(column.id)}
   />
 </div>

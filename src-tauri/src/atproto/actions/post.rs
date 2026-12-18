@@ -96,6 +96,14 @@ pub struct PostVideoInput {
     pub height: Option<u32>,
 }
 
+/// Strong reference attached to a Standard.site link card.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkAssociatedRef {
+    pub uri: String,
+    pub cid: String,
+}
+
 /// Link card (external embed) supplied by the composer.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,6 +115,8 @@ pub struct PostExternalInput {
     pub description: String,
     #[serde(default)]
     pub thumb_url: Option<String>,
+    #[serde(default)]
+    pub associated_refs: Vec<LinkAssociatedRef>,
 }
 
 /// Metadata fetched for a link card preview.
@@ -118,6 +128,8 @@ pub struct LinkCardPreview {
     pub description: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thumb_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub associated_refs: Vec<LinkAssociatedRef>,
 }
 
 pub(super) enum FacetCandidate {
@@ -591,6 +603,10 @@ async fn build_external_embed(
     if !description.is_empty() {
         payload["description"] = serde_json::json!(description);
     }
+    let associated_refs = associated_refs_payload(&external.associated_refs);
+    if !associated_refs.is_empty() {
+        payload["associatedRefs"] = serde_json::json!(associated_refs);
+    }
     if let Some(thumb_url) = external.thumb_url.as_deref()
         && let Ok(parsed_thumb) = validate_http_url(thumb_url, "invalid thumbnail URL")
         && let Ok(bytes) = fetch_limited_bytes(parsed_thumb.as_str(), 1_500_000).await
@@ -719,6 +735,112 @@ fn extract_title_tag(html: &str) -> Option<String> {
     (!title.is_empty()).then_some(title)
 }
 
+pub(super) fn associated_refs_payload(refs: &[LinkAssociatedRef]) -> Vec<serde_json::Value> {
+    let mut result: Vec<serde_json::Value> = Vec::new();
+    for reference in refs {
+        let uri = reference.uri.trim();
+        let cid = reference.cid.trim();
+        if !uri.starts_with("at://") || cid.parse::<Cid>().is_err() {
+            continue;
+        }
+        if result
+            .iter()
+            .any(|item| item.get("uri").and_then(|value| value.as_str()) == Some(uri))
+        {
+            continue;
+        }
+        result.push(serde_json::json!({"uri": uri, "cid": cid}));
+        if result.len() >= 10 {
+            break;
+        }
+    }
+    result
+}
+
+pub(super) fn extract_standard_site_uris(html: &str) -> Vec<String> {
+    let lower = html.to_ascii_lowercase();
+    let mut result: Vec<String> = Vec::new();
+    let mut index = 0;
+    while let Some(offset) = lower[index..].find("<link") {
+        let start = index + offset;
+        let Some(end_offset) = lower[start..].find('>') else {
+            break;
+        };
+        let end = start + end_offset;
+        let attrs = parse_html_attrs(&html[start..end]);
+        let rel = attrs
+            .iter()
+            .find(|(name, _)| name == "rel")
+            .map(|(_, value)| value.trim().to_ascii_lowercase());
+        let href = attrs
+            .iter()
+            .find(|(name, _)| name == "href")
+            .map(|(_, value)| value.trim().to_string());
+        if let (Some(rel), Some(href)) = (rel, href)
+            && matches!(
+                rel.as_str(),
+                "site.standard.document" | "site.standard.publication"
+            )
+            && href.starts_with("at://")
+            && !result.contains(&href)
+        {
+            result.push(href);
+        }
+        index = end + 1;
+    }
+    result
+}
+
+pub(super) fn parse_associated_refs(value: &serde_json::Value) -> Vec<LinkAssociatedRef> {
+    let items = value
+        .get("view")
+        .and_then(|view| view.get("external"))
+        .and_then(|external| external.get("associatedRefs"))
+        .or_else(|| value.get("associated_refs"))
+        .or_else(|| value.get("associatedRefs"))
+        .and_then(|refs| refs.as_array());
+    let Some(items) = items else {
+        return Vec::new();
+    };
+    let mut result: Vec<LinkAssociatedRef> = Vec::new();
+    for item in items {
+        let Some(uri) = item.get("uri").and_then(|value| value.as_str()) else {
+            continue;
+        };
+        let Some(cid) = item.get("cid").and_then(|value| value.as_str()) else {
+            continue;
+        };
+        if !uri.starts_with("at://") || cid.parse::<Cid>().is_err() {
+            continue;
+        }
+        if result.iter().any(|existing| existing.uri == uri) {
+            continue;
+        }
+        result.push(LinkAssociatedRef {
+            uri: uri.to_string(),
+            cid: cid.to_string(),
+        });
+        if result.len() >= 10 {
+            break;
+        }
+    }
+    result
+}
+
+async fn fetch_associated_refs(url: &str) -> Vec<LinkAssociatedRef> {
+    let Ok(mut endpoint) = url::Url::parse("https://cardyb.bsky.app/v1/extract") else {
+        return Vec::new();
+    };
+    endpoint.query_pairs_mut().append_pair("url", url);
+    let Ok(bytes) = fetch_limited_bytes(endpoint.as_str(), 256 * 1024).await else {
+        return Vec::new();
+    };
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return Vec::new();
+    };
+    parse_associated_refs(&value)
+}
+
 /// Fetch title, description, and thumbnail URL for a link card.
 ///
 /// # Errors
@@ -742,6 +864,11 @@ pub async fn fetch_link_card(url: &str) -> Result<LinkCardPreview, AppError> {
         .and_then(|raw| parsed.join(raw.trim()).ok())
         .filter(|url| matches!(url.scheme(), "http" | "https"))
         .map(|url| url.to_string());
+    let associated_refs = if extract_standard_site_uris(&html).is_empty() {
+        Vec::new()
+    } else {
+        fetch_associated_refs(parsed.as_str()).await
+    };
     Ok(LinkCardPreview {
         uri: parsed.to_string(),
         title: title.chars().take(MAX_LINK_TITLE_CHARS).collect(),
@@ -750,6 +877,7 @@ pub async fn fetch_link_card(url: &str) -> Result<LinkCardPreview, AppError> {
             .take(MAX_LINK_DESCRIPTION_CHARS)
             .collect(),
         thumb_url,
+        associated_refs,
     })
 }
 

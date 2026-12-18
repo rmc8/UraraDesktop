@@ -4,7 +4,12 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/state/auth.svelte";
-import { clearCompose, publishPost } from "$lib/state/compose.svelte";
+import {
+  clearCompose,
+  composeState,
+  openReply,
+  publishPost,
+} from "$lib/state/compose.svelte";
 import { nav } from "$lib/state/navigation.svelte";
 import type { TimelinePost } from "$lib/domain/post";
 
@@ -83,6 +88,12 @@ describe("compose", () => {
       quote: null,
       images: [],
     });
+  });
+
+  it("does not open a reply for a post with replies disabled", () => {
+    openReply({ ...post, replyDisabled: true });
+    expect(composeState.open).toBe(false);
+    expect(composeState.target).toBeNull();
   });
 
   it("uses the latest edited post CID when replying", async () => {

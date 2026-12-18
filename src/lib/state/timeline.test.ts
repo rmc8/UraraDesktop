@@ -16,6 +16,7 @@ import {
   loadTimeline,
   refreshColumnTimeline,
   refreshTimeline,
+  removePostFromBookmarks,
   setTimelineCacheAccount,
   syncDeckColumns,
   timelineFor,
@@ -164,6 +165,10 @@ describe("timeline loading", () => {
 
     expect(timelineForColumn("bookmarks").status).toBe("ready");
     expect(timelineForColumn("bookmarks").posts[0].text).toBe("bookmarked");
+
+    const bookmarked = timelineForColumn("bookmarks").posts[0];
+    removePostFromBookmarks(bookmarked.id);
+    expect(timelineForColumn("bookmarks").posts).toHaveLength(0);
   });
 
   it("loads likes, author, and list deck columns with their feed params", async () => {
