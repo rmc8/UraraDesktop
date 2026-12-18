@@ -2,14 +2,14 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { setLucideProps } from "@lucide/svelte/context";
-  import { initDeck } from "$lib/deck.svelte";
-  import { initI18n } from "$lib/i18n.svelte";
-  import { initAuthListener } from "$lib/auth.svelte";
-  import { initLayout } from "$lib/layout.svelte";
-  import { initMenuEvents } from "$lib/menuEvents.svelte";
-  import { initSidebar } from "$lib/sidebar.svelte";
-  import { initShortcuts } from "$lib/shortcuts.svelte";
-  import { initTheme } from "$lib/theme.svelte";
+  import { initDeck } from "$lib/state/deck.svelte";
+  import { initI18n } from "$lib/state/i18n.svelte";
+  import { initAuthListener } from "$lib/state/auth.svelte";
+  import { initLayout } from "$lib/state/layout.svelte";
+  import { initMenuEvents } from "$lib/state/menuEvents.svelte";
+  import { initSidebar } from "$lib/state/sidebar.svelte";
+  import { initShortcuts } from "$lib/state/shortcuts.svelte";
+  import { initTheme } from "$lib/state/theme.svelte";
 
   setLucideProps({ size: 16, strokeWidth: 1.5 });
 

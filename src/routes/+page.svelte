@@ -1,41 +1,41 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
-  import Composer from "$lib/components/Composer.svelte";
-  import ComposerDialog from "$lib/components/ComposerDialog.svelte";
-  import DeckAddColumnDialog from "$lib/components/DeckAddColumnDialog.svelte";
-  import DeckColumnSettingsDialog from "$lib/components/DeckColumnSettingsDialog.svelte";
-  import DeckManageDialog from "$lib/components/DeckManageDialog.svelte";
-  import DeckView from "$lib/components/DeckView.svelte";
-  import FollowListDialog from "$lib/components/FollowListDialog.svelte";
-  import MessagesView from "$lib/components/MessagesView.svelte";
-  import NotificationsView from "$lib/components/NotificationsView.svelte";
-  import PostCard from "$lib/components/PostCard.svelte";
-  import ProfileView from "$lib/components/ProfileView.svelte";
-  import RightRail from "$lib/components/RightRail.svelte";
-  import SearchView from "$lib/components/SearchView.svelte";
-  import ShortcutsDialog from "$lib/components/ShortcutsDialog.svelte";
-  import Sidebar from "$lib/components/Sidebar.svelte";
-  import ThreadDetailView from "$lib/components/ThreadDetailView.svelte";
-  import TimelineLoadMore from "$lib/components/TimelineLoadMore.svelte";
-  import TimelineState from "$lib/components/TimelineState.svelte";
+  import Composer from "$lib/components/compose/Composer.svelte";
+  import ComposerDialog from "$lib/components/compose/ComposerDialog.svelte";
+  import DeckAddColumnDialog from "$lib/components/deck/DeckAddColumnDialog.svelte";
+  import DeckColumnSettingsDialog from "$lib/components/deck/DeckColumnSettingsDialog.svelte";
+  import DeckManageDialog from "$lib/components/deck/DeckManageDialog.svelte";
+  import DeckView from "$lib/components/deck/DeckView.svelte";
+  import FollowListDialog from "$lib/components/profile/FollowListDialog.svelte";
+  import MessagesView from "$lib/components/messages/MessagesView.svelte";
+  import NotificationsView from "$lib/components/notifications/NotificationsView.svelte";
+  import PostCard from "$lib/components/post/PostCard.svelte";
+  import ProfileView from "$lib/components/profile/ProfileView.svelte";
+  import RightRail from "$lib/components/app/RightRail.svelte";
+  import SearchView from "$lib/components/search/SearchView.svelte";
+  import ShortcutsDialog from "$lib/components/app/ShortcutsDialog.svelte";
+  import Sidebar from "$lib/components/app/Sidebar.svelte";
+  import ThreadDetailView from "$lib/components/thread/ThreadDetailView.svelte";
+  import TimelineLoadMore from "$lib/components/post/TimelineLoadMore.svelte";
+  import TimelineState from "$lib/components/post/TimelineState.svelte";
   import * as Tabs from "$lib/components/ui/tabs";
-  import { auth, isAuthInProgress, isTauriRuntime } from "$lib/auth.svelte";
-  import { openComposer } from "$lib/compose.svelte";
-  import { deckAddUi } from "$lib/deck.svelte";
-  import { getDemoPosts } from "$lib/demo";
-  import { t } from "$lib/i18n.svelte";
-  import { layout } from "$lib/layout.svelte";
-  import { nav } from "$lib/navigation.svelte";
-  import { accountScrollKey, scrollMemory } from "$lib/scrollMemory";
-  import { singleView } from "$lib/singleView.svelte";
-  import { initTimelineLifecycle } from "$lib/timelineLifecycle.svelte";
+  import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
+  import { openComposer } from "$lib/state/compose.svelte";
+  import { deckAddUi } from "$lib/state/deck.svelte";
+  import { getDemoPosts } from "$lib/domain/demo";
+  import { t } from "$lib/state/i18n.svelte";
+  import { layout } from "$lib/state/layout.svelte";
+  import { nav } from "$lib/state/navigation.svelte";
+  import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
+  import { singleView } from "$lib/state/singleView.svelte";
+  import { initTimelineLifecycle } from "$lib/state/timelineLifecycle.svelte";
   import {
     applyPendingTimeline,
     loadTimeline,
     timelineFor,
     type FeedKind,
-  } from "$lib/timeline.svelte";
+  } from "$lib/state/timeline.svelte";
 
   const activeTab = $derived(singleView.feed);
 

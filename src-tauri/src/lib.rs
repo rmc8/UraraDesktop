@@ -1,29 +1,23 @@
-mod actions;
+mod atproto;
 mod auth;
-mod chat;
 mod desktop;
-mod dev_login;
 mod error;
-mod moderation;
-mod poll;
-mod session_store;
-mod social;
-mod standard_site;
-mod stream;
-mod timeline;
-mod viewer;
 
 use std::sync::Arc;
 
+use atproto::{actions, chat, moderation, poll, social, standard_site, stream, timeline};
+
+use atproto::chat::{ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage};
+use atproto::poll::TokimekiPoll;
+use atproto::social::{
+    ActorListPage, ActorSearchPage, NotificationPage, ProfileSummary, ThreadView,
+};
+use atproto::standard_site::StandardSiteArticle;
+use atproto::stream::StreamControl;
+use atproto::timeline::{SavedFeedSummary, SavedListSummary, TimelineFeed, TimelinePage};
 use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
-use chat::{ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage};
 use error::AppError;
-use poll::TokimekiPoll;
-use social::{ActorListPage, ActorSearchPage, NotificationPage, ProfileSummary, ThreadView};
-use standard_site::StandardSiteArticle;
-use stream::StreamControl;
 use tauri::State;
-use timeline::{SavedFeedSummary, SavedListSummary, TimelineFeed, TimelinePage};
 use tokio::sync::{Mutex, OnceCell};
 
 #[derive(Default)]
