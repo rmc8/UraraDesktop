@@ -7,6 +7,7 @@
 #   scripts/macos-dev-signing.sh setup
 #   scripts/macos-dev-signing.sh trust
 #   scripts/macos-dev-signing.sh trust-admin
+#   scripts/macos-dev-signing.sh trust-ssh
 #   scripts/macos-dev-signing.sh sign [app-path]
 #
 # State is stored outside the repository under
@@ -115,6 +116,8 @@ SSH, CI, etc.). Try one of these instead:
      scripts/macos-dev-signing.sh trust
    Or run the admin-trust command once (asks for your login password):
      scripts/macos-dev-signing.sh trust-admin
+   Over SSH, use (asks for your login password and restores the rule after):
+     scripts/macos-dev-signing.sh trust-ssh
 
 2. Open "$CERT" in Keychain Access, expand Trust, and set Code Signing to
    "Always Trust" for the "Urara Desktop Dev" certificate.
@@ -123,6 +126,37 @@ SSH, CI, etc.). Try one of these instead:
    accept a Keychain permission prompt after each rebuild.
 EOF
   exit 1
+}
+
+trust_ssh() {
+  require_macos
+  setup
+  if is_trusted; then
+    echo "Certificate is already trusted for code signing."
+    return
+  fi
+  if [ "$(id -u)" -eq 0 ]; then
+    echo "Run trust-ssh as your normal user (not root); it invokes sudo only for the authorization change." >&2
+    exit 1
+  fi
+  local backup
+  backup="$(mktemp)"
+  security authorizationdb read com.apple.trust-settings.user > "$backup"
+  restore_authdb() {
+    sudo security authorizationdb write com.apple.trust-settings.user < "$backup" >/dev/null 2>&1 || true
+    rm -f "$backup"
+  }
+  trap restore_authdb EXIT
+  sudo security authorizationdb write com.apple.trust-settings.user allow
+  security add-trusted-cert -r trustRoot -p codeSign -k "$KEYCHAIN" "$CERT"
+  restore_authdb
+  trap - EXIT
+  if is_trusted; then
+    echo "Certificate is now trusted for code signing."
+  else
+    echo "Trust was not applied." >&2
+    exit 1
+  fi
 }
 
 trust_admin() {
@@ -168,12 +202,13 @@ case "$command" in
   setup) setup ;;
   trust) trust ;;
   trust-admin) trust_admin ;;
+  trust-ssh) trust_ssh ;;
   sign)
     shift
     sign_app "${1:-$DEFAULT_APP}"
     ;;
   *)
-    echo "Usage: $0 [setup|trust|trust-admin|sign [app-path]]" >&2
+    echo "Usage: $0 [setup|trust|trust-admin|trust-ssh|sign [app-path]]" >&2
     exit 2
     ;;
 esac
