@@ -124,6 +124,32 @@ export function timelineForColumn(id: string): FeedState {
   return slots[columnKey(id)]?.state ?? IDLE_STATE;
 }
 
+function singleFeedKey(feed: TimelineFeed): string {
+  return `single:${JSON.stringify(feed)}`;
+}
+
+/** Timeline slot for an arbitrary feed opened in the single-column layout. */
+export function timelineForSingle(feed: TimelineFeed): FeedState {
+  return slots[singleFeedKey(feed)]?.state ?? IDLE_STATE;
+}
+
+export function loadSingleFeed(feed: TimelineFeed): Promise<void> {
+  const key = singleFeedKey(feed);
+  slotFor(key, feed);
+  return loadSlot(key);
+}
+
+export function loadMoreSingleFeed(feed: TimelineFeed): Promise<void> {
+  const key = singleFeedKey(feed);
+  if (!slots[key]) return Promise.resolve();
+  return loadMoreSlot(key);
+}
+
+export function applyPendingSingleFeed(feed: TimelineFeed): void {
+  const slot = slots[singleFeedKey(feed)];
+  if (slot) applyPending(slot.state);
+}
+
 async function loadSlot(key: string): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
   const slot = slots[key];

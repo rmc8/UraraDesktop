@@ -7,10 +7,11 @@ use atrium_api::app::bsky::actor::{get_preferences, put_preferences};
 use atrium_api::app::bsky::bookmark::get_bookmarks;
 use atrium_api::app::bsky::feed::defs::FeedViewPost;
 use atrium_api::app::bsky::feed::{
-    get_actor_likes, get_feed, get_feed_generators, get_list_feed, get_posts, get_timeline,
-    search_posts_v2,
+    get_actor_likes, get_feed, get_feed_generators, get_list_feed, get_posts, get_suggested_feeds,
+    get_timeline, search_posts_v2,
 };
 use atrium_api::app::bsky::graph::get_lists;
+use atrium_api::app::bsky::unspecced::get_popular_feed_generators;
 use atrium_api::com::atproto::repo::list_records;
 use atrium_api::types::string::{AtIdentifier, Nsid};
 use atrium_api::types::{Object, Union};
@@ -279,6 +280,96 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
             }
         })
         .collect())
+}
+
+fn map_generator_view(
+    view: atrium_api::app::bsky::feed::defs::GeneratorView,
+) -> Option<ExploreFeedSummary> {
+    let Object { data: view, .. } = view;
+    let title = view.display_name.trim().to_string();
+    if title.is_empty() || !view.uri.starts_with("at://") {
+        return None;
+    }
+    let Object { data: creator, .. } = view.creator;
+    Some(ExploreFeedSummary {
+        uri: view.uri,
+        title,
+        description: view
+            .description
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
+        avatar: view.avatar.filter(|url| is_http_url(url)),
+        creator_handle: Some(creator.handle.as_str().to_string()),
+    })
+}
+
+/// Load suggested and popular feed generators for Explore.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when both discovery requests fail.
+#[allow(clippy::items_after_statements)]
+pub async fn fetch_explore_feeds(agent: &ViewerAgent) -> Result<Vec<ExploreFeedSummary>, AppError> {
+    let mut feeds: Vec<ExploreFeedSummary> = Vec::new();
+    let mut seen = HashSet::new();
+    let mut last_error: Option<String> = None;
+
+    let suggested = agent
+        .get_suggested_feeds(
+            get_suggested_feeds::ParametersData {
+                cursor: None,
+                limit: None,
+            }
+            .into(),
+        )
+        .await;
+    match suggested {
+        Ok(output) => {
+            for view in output.feeds {
+                if let Some(summary) = map_generator_view(view)
+                    && seen.insert(summary.uri.clone())
+                {
+                    feeds.push(summary);
+                }
+            }
+        }
+        Err(error) => last_error = Some(error),
+    }
+
+    let popular = agent
+        .get_popular_feed_generators(
+            get_popular_feed_generators::ParametersData {
+                cursor: None,
+                limit: None,
+                query: None,
+            }
+            .into(),
+        )
+        .await;
+    match popular {
+        Ok(output) => {
+            for view in output.feeds.into_iter().take(12) {
+                if let Some(summary) = map_generator_view(view)
+                    && seen.insert(summary.uri.clone())
+                {
+                    feeds.push(summary);
+                }
+            }
+        }
+        Err(error) => {
+            if feeds.is_empty() {
+                last_error = Some(error);
+            }
+        }
+    }
+
+    if feeds.is_empty()
+        && let Some(error) = last_error
+    {
+        return Err(AppError::Timeline(error));
+    }
+    feeds.truncate(16);
+    Ok(feeds)
 }
 
 fn generate_saved_feed_id(offset: u64) -> String {

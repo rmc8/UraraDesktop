@@ -1,7 +1,9 @@
 import { isDeckFeedColumn } from "$lib/domain/deckModel";
+import type { TimelineFeed } from "$lib/domain/timelineFeed";
 import {
   deck,
   ensureColumn,
+  ensureTargetColumn,
   openProfileColumn,
   openThreadColumn,
 } from "$lib/state/deck.svelte";
@@ -14,7 +16,8 @@ export type AppView =
   | { kind: "messages" }
   | { kind: "search" }
   | { kind: "profile"; actor: string }
-  | { kind: "thread"; uri: string };
+  | { kind: "thread"; uri: string }
+  | { kind: "feed"; feed: TimelineFeed; title: string };
 
 export type PrimaryNavId = "home" | "search" | "notifications" | "messages";
 
@@ -29,6 +32,9 @@ function sameView(a: AppView, b: AppView): boolean {
     return a.actor === b.actor;
   }
   if (a.kind === "thread" && b.kind === "thread") return a.uri === b.uri;
+  if (a.kind === "feed" && b.kind === "feed") {
+    return JSON.stringify(a.feed) === JSON.stringify(b.feed);
+  }
   return true;
 }
 
@@ -133,6 +139,10 @@ export function switchLayout(mode: LayoutMode): void {
   if (previous.kind === "thread") {
     selectView({ kind: "home" });
     openThreadColumn(previous.uri);
+    return;
+  }
+  if (previous.kind === "feed") {
+    selectView({ kind: "home" });
   }
 }
 
@@ -168,6 +178,16 @@ export function openThreadView(uri: string): void {
     return;
   }
   navigate({ kind: "thread", uri });
+}
+
+/** Open an arbitrary timeline feed as a page, or as a deck column in deck layout. */
+export function openFeedView(feed: TimelineFeed, title: string): void {
+  if (layout.mode === "deck" && feed.kind === "feed") {
+    ensureTargetColumn("feed", feed.uri, title);
+    if (nav.view.kind !== "home") selectView({ kind: "home" });
+    return;
+  }
+  navigate({ kind: "feed", feed, title });
 }
 
 export function goBack(): void {

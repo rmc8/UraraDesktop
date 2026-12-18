@@ -51,6 +51,20 @@ pub struct SavedFeedSummary {
     pub creator_handle: Option<String>,
 }
 
+/// A discoverable feed shown in Explore.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExploreFeedSummary {
+    pub uri: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "core::option::Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "core::option::Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(skip_serializing_if = "core::option::Option::is_none")]
+    pub creator_handle: Option<String>,
+}
+
 /// One saved-feed preference item sent back by the account settings UI.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

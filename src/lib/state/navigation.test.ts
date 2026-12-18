@@ -9,6 +9,7 @@ import {
   nav,
   navigate,
   openMessagesView,
+  openFeedView,
   openPrimaryView,
   openProfileView,
   openSearchView,
@@ -177,5 +178,24 @@ describe("navigation", () => {
 
     expect(nav.view).toEqual({ kind: "search" });
     expect(nav.stack).toEqual([]);
+  });
+
+  it("opens explored feeds as single pages and deck columns", () => {
+    const uri = "at://did:plc:alice/app.bsky.feed.generator/tech";
+    openFeedView({ kind: "feed", uri }, "Tech");
+    expect(nav.view).toEqual({
+      kind: "feed",
+      feed: { kind: "feed", uri },
+      title: "Tech",
+    });
+
+    setLayout("deck");
+    openFeedView({ kind: "feed", uri }, "Tech");
+    expect(nav.view).toEqual({ kind: "home" });
+    expect(deck.columns.at(-1)).toMatchObject({
+      kind: "feed",
+      target: uri,
+      title: "Tech",
+    });
   });
 });

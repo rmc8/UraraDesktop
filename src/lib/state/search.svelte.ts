@@ -5,6 +5,14 @@ import { setColumnTitle } from "$lib/state/deck.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import { mapWirePost } from "$lib/domain/feedWire";
 import type { SearchState, SearchStatus, SearchTab } from "$lib/domain/searchModel";
+import {
+  addRecentQuery,
+  addSavedQuery,
+  normalizeSearchQuery,
+  parseStoredQueries,
+  SAVED_SEARCH_LIMIT,
+  SEARCH_HISTORY_LIMIT,
+} from "$lib/domain/searchHistory";
 
 export type {
   ActorResult,
@@ -31,6 +39,102 @@ function emptySearchState(): SearchState {
 
 /** Search shown by the full-screen search view and right rail shortcuts. */
 export const searchState = $state<SearchState>(emptySearchState());
+
+/** Recent and saved queries scoped to the active account. */
+export const searchHistory = $state<{ queries: string[]; saved: string[] }>({
+  queries: [],
+  saved: [],
+});
+
+const RECENT_STORAGE_PREFIX = "urara-desktop.search-history";
+const SAVED_STORAGE_PREFIX = "urara-desktop.saved-searches";
+let historyDid: string | null = null;
+
+function historyStorageKey(prefix: string, did: string | null): string {
+  return `${prefix}.${did ?? "guest"}`;
+}
+
+function readStoredQueries(prefix: string, limit: number): string[] {
+  try {
+    const raw = localStorage.getItem(historyStorageKey(prefix, historyDid));
+    return parseStoredQueries(raw, limit);
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredQueries(prefix: string, queries: string[]): void {
+  try {
+    localStorage.setItem(
+      historyStorageKey(prefix, historyDid),
+      JSON.stringify(queries),
+    );
+  } catch {
+    // storage may be unavailable in private contexts
+  }
+}
+
+/** Load recent and saved searches for the active account (or guest). */
+export function switchSearchAccount(did: string | null): void {
+  const next = did?.trim() || null;
+  historyDid = next;
+  searchHistory.queries = readStoredQueries(
+    RECENT_STORAGE_PREFIX,
+    SEARCH_HISTORY_LIMIT,
+  );
+  searchHistory.saved = readStoredQueries(
+    SAVED_STORAGE_PREFIX,
+    SAVED_SEARCH_LIMIT,
+  );
+}
+
+function recordSearchQuery(query: string): void {
+  const next = addRecentQuery(searchHistory.queries, query);
+  const unchanged =
+    next.length === searchHistory.queries.length &&
+    next.every((item, index) => item === searchHistory.queries[index]);
+  if (unchanged) return;
+  searchHistory.queries = next;
+  writeStoredQueries(RECENT_STORAGE_PREFIX, next);
+}
+
+export function removeSearchHistory(query: string): void {
+  const key = query.toLowerCase();
+  const next = searchHistory.queries.filter(
+    (item) => item.toLowerCase() !== key,
+  );
+  searchHistory.queries = next;
+  writeStoredQueries(RECENT_STORAGE_PREFIX, next);
+}
+
+export function clearSearchHistory(): void {
+  searchHistory.queries = [];
+  writeStoredQueries(RECENT_STORAGE_PREFIX, []);
+}
+
+export function saveSearchQuery(query: string): void {
+  const normalized = normalizeSearchQuery(query);
+  if (!normalized) return;
+  const next = addSavedQuery(searchHistory.saved, normalized);
+  searchHistory.saved = next;
+  writeStoredQueries(SAVED_STORAGE_PREFIX, next);
+  recordSearchQuery(normalized);
+}
+
+export function removeSavedSearch(query: string): void {
+  const key = query.toLowerCase();
+  const next = searchHistory.saved.filter(
+    (item) => item.toLowerCase() !== key,
+  );
+  searchHistory.saved = next;
+  writeStoredQueries(SAVED_STORAGE_PREFIX, next);
+}
+
+export function isSavedSearch(query: string): boolean {
+  const key = normalizeSearchQuery(query).toLowerCase();
+  if (!key) return false;
+  return searchHistory.saved.some((item) => item.toLowerCase() === key);
+}
 
 const columnStates = $state<Record<string, SearchState>>({});
 const IDLE_SEARCH_STATE: SearchState = emptySearchState();
@@ -113,6 +217,7 @@ async function runSearchInto(
   }
 
   const selection = auth.selection;
+  recordSearchQuery(q);
   state.status = "loading";
 
   try {

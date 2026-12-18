@@ -4,6 +4,7 @@
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import PostCard from "../post/PostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
+  import SearchIdlePanel from "./SearchIdlePanel.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as Tabs from "$lib/components/ui/tabs";
@@ -231,7 +232,12 @@
         onRetry={() => void runColumnSearch(column.id, searchSlot.submitted)}
       />
     {:else if searchSlot.status === "idle"}
-      <TimelineState message={t("search.hint")} />
+      <SearchIdlePanel
+        compact
+        showExplore
+        currentQuery={searchSlot.query}
+        onSelect={(query) => void runColumnSearch(column.id, query)}
+      />
     {:else if activeEmpty}
       <TimelineState message={t("search.empty")} />
     {:else if searchSlot.tab === "posts"}

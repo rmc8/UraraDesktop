@@ -147,6 +147,15 @@ async fn get_timeline(
 }
 
 #[tauri::command]
+async fn list_explore_feeds(
+    state: State<'_, AppState>,
+) -> Result<Vec<timeline::ExploreFeedSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    timeline::fetch_explore_feeds(&agent).await
+}
+
+#[tauri::command]
 async fn list_saved_feeds(state: State<'_, AppState>) -> Result<Vec<SavedFeedSummary>, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -961,6 +970,7 @@ pub fn run() {
             switch_account,
             oauth_logout,
             get_timeline,
+            list_explore_feeds,
             list_saved_feeds,
             update_saved_feeds,
             list_saved_lists,

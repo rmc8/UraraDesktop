@@ -11,6 +11,7 @@
   import MessagesView from "$lib/components/messages/MessagesView.svelte";
   import NotificationsView from "$lib/components/notifications/NotificationsView.svelte";
   import PostCard from "$lib/components/post/PostCard.svelte";
+  import SingleFeedView from "$lib/components/feed/SingleFeedView.svelte";
   import ProfileView from "$lib/components/profile/ProfileView.svelte";
   import RightRail from "$lib/components/app/RightRail.svelte";
   import SearchView from "$lib/components/search/SearchView.svelte";
@@ -114,6 +115,8 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     <ProfileView actor={nav.view.actor} />
   {:else if nav.view.kind === "thread"}
     <ThreadDetailView uri={nav.view.uri} />
+  {:else if nav.view.kind === "feed"}
+    <SingleFeedView feed={nav.view.feed} title={nav.view.title} />
   {:else if layout.mode === "deck"}
     <main class="flex min-w-0 flex-1">
       {#if preview || auth.status === "ready"}

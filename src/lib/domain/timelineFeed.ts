@@ -17,6 +17,14 @@ export type TimelineFeed =
   | { kind: "author"; actor: string }
   | { kind: "list"; uri: string };
 
+export interface ExploreFeedSummary {
+  uri: string;
+  title: string;
+  description?: string;
+  avatar?: string;
+  creatorHandle?: string;
+}
+
 export interface FeedState {
   status: TimelineStatus;
   posts: TimelinePost[];

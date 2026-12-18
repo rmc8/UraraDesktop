@@ -24,15 +24,20 @@
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/state/auth.svelte";
   import { chatUnread } from "$lib/state/chat.svelte";
-  import { type DeckColumn } from "$lib/domain/deckModel";
-import { deckUi, focusColumn, openDeckAddDialog, openDeckManage } from "$lib/state/deckUi.svelte";
+  import {
+    columnTimelineFeed,
+    isDeckFeedColumn,
+    type DeckColumn,
+  } from "$lib/domain/deckModel";
+  import { sameFeed } from "$lib/domain/timelineFeed";
+import { deckUi, openDeckAddDialog, openDeckManage } from "$lib/state/deckUi.svelte";
 import { deck } from "$lib/state/deck.svelte";
   import {
     sidebarColumnDrag,
     startSidebarColumnDrag,
   } from "$lib/state/deckDrag.svelte";
   import { deckColumnTitle } from "$lib/domain/deckPresentation";
-  import { layout, setLayout } from "$lib/state/layout.svelte";
+  import { layout } from "$lib/state/layout.svelte";
   import { openModerationSettings } from "$lib/state/moderation.svelte";
   import { openSettings } from "$lib/state/settings.svelte";
   import {
@@ -59,14 +64,17 @@ import { deck } from "$lib/state/deck.svelte";
     if (column.kind === "following" || column.kind === "discover") {
       return nav.view.kind === "home" && singleView.feed === column.kind;
     }
-    if (
-      column.kind === "notifications" ||
-      column.kind === "messages" ||
-      column.kind === "search"
-    ) {
-      return nav.view.kind === column.kind;
+    if (isDeckFeedColumn(column)) {
+      const feed = columnTimelineFeed(column);
+      return nav.view.kind === "feed" && sameFeed(nav.view.feed, feed);
     }
-    return false;
+    if (column.kind === "profile") {
+      return nav.view.kind === "profile" && nav.view.actor === column.target;
+    }
+    if (column.kind === "thread") {
+      return nav.view.kind === "thread" && nav.view.uri === column.target;
+    }
+    return nav.view.kind === column.kind;
   }
 
   function openSidebarColumn(column: DeckColumn): void {
@@ -85,13 +93,20 @@ import { deck } from "$lib/state/deck.svelte";
       case "search":
         selectView({ kind: column.kind });
         break;
-      case "bookmarks":
-      case "feed":
       case "profile":
+        selectView({ kind: "profile", actor: column.target });
+        break;
       case "thread":
-        selectView({ kind: "home" });
-        setLayout("deck");
-        focusColumn(column.id);
+        selectView({ kind: "thread", uri: column.target });
+        break;
+      default:
+        if (isDeckFeedColumn(column)) {
+          selectView({
+            kind: "feed",
+            feed: columnTimelineFeed(column),
+            title: deckColumnTitle(column),
+          });
+        }
         break;
     }
   }

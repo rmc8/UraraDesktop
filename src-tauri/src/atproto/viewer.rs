@@ -9,7 +9,7 @@ use atrium_api::app::bsky::actor::{get_preferences, get_profile, put_preferences
 use atrium_api::app::bsky::bookmark::{create_bookmark, delete_bookmark, get_bookmarks};
 use atrium_api::app::bsky::feed::{
     get_actor_likes, get_author_feed, get_feed, get_feed_generators, get_list_feed,
-    get_post_thread, get_posts, get_timeline, search_posts, search_posts_v2,
+    get_post_thread, get_posts, get_suggested_feeds, get_timeline, search_posts, search_posts_v2,
 };
 use atrium_api::app::bsky::graph::{
     get_blocks, get_followers, get_follows, get_list, get_lists, get_mutes, mute_actor,
@@ -20,6 +20,7 @@ use atrium_api::app::bsky::notification::{
     get_unread_count as notification_get_unread_count, list_notifications,
     put_preferences_v2 as notification_put_preferences_v2, update_seen as notification_update_seen,
 };
+use atrium_api::app::bsky::unspecced::get_popular_feed_generators;
 use atrium_api::chat::bsky::convo::defs::MessageView;
 use atrium_api::chat::bsky::convo::{
     accept_convo, add_reaction, get_convo_for_members, get_convo_members, get_messages,
@@ -271,6 +272,26 @@ impl ViewerAgent {
         params: get_feed_generators::Parameters,
     ) -> Result<get_feed_generators::OutputData, String> {
         viewer_call!(self, params, feed, get_feed_generators)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_suggested_feeds(
+        &self,
+        params: get_suggested_feeds::Parameters,
+    ) -> Result<get_suggested_feeds::OutputData, String> {
+        viewer_call!(self, params, feed, get_suggested_feeds)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_popular_feed_generators(
+        &self,
+        params: get_popular_feed_generators::Parameters,
+    ) -> Result<get_popular_feed_generators::OutputData, String> {
+        viewer_call!(self, params, unspecced, get_popular_feed_generators)
     }
 
     /// # Errors

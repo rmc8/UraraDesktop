@@ -23,7 +23,8 @@ import { clearProfile } from "$lib/state/profile.svelte";
 import { clearStandardSiteActions } from "$lib/state/standardSiteActions.svelte";
 import { clearSavedFeeds } from "$lib/state/savedFeeds.svelte";
 import { clearSavedLists } from "$lib/state/savedLists.svelte";
-import { clearSearch } from "$lib/state/search.svelte";
+import { clearExploreFeeds } from "$lib/state/explore.svelte";
+import { clearSearch, switchSearchAccount } from "$lib/state/search.svelte";
 import {
   clearSettings,
   loadFilterSettings,
@@ -81,6 +82,8 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearProfile();
           clearFollowList();
           clearSearch();
+          switchSearchAccount(auth.account?.did ?? null);
+          clearExploreFeeds();
           clearThread();
           clearCompose();
           clearPostActions();
@@ -107,6 +110,8 @@ export function initTimelineLifecycle(preview: boolean): void {
         clearProfile();
         clearFollowList();
         clearSearch();
+        switchSearchAccount(null);
+        clearExploreFeeds();
         clearThread();
         clearCompose();
         clearPostActions();

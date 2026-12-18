@@ -2,45 +2,40 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import { Button } from "$lib/components/ui/button";
   import { t } from "$lib/state/i18n.svelte";
-  import { type FeedKind } from "$lib/domain/timelineFeed";
-import { loadMoreColumnTimeline, loadMoreTimeline, timelineFor, timelineForColumn } from "$lib/state/timeline.svelte";
+  import { type FeedKind, type TimelineFeed } from "$lib/domain/timelineFeed";
+import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineFor, timelineForColumn, timelineForSingle } from "$lib/state/timeline.svelte";
 
   let {
     feed,
     columnId,
+    singleFeed,
     compact = false,
-  }: { feed?: FeedKind; columnId?: string; compact?: boolean } = $props();
+  }: {
+    feed?: FeedKind;
+    columnId?: string;
+    singleFeed?: TimelineFeed;
+    compact?: boolean;
+  } = $props();
 
-  const status = $derived(
+  const feedState = $derived(
     columnId !== undefined
-      ? (timelineForColumn(columnId)?.status ?? "idle")
-      : timelineFor(feed!)?.status,
+      ? timelineForColumn(columnId)
+      : singleFeed
+        ? timelineForSingle(singleFeed)
+        : timelineFor(feed!),
   );
-  const cursor = $derived(
-    columnId !== undefined
-      ? (timelineForColumn(columnId)?.cursor ?? null)
-      : (timelineFor(feed!)?.cursor ?? null),
-  );
-  const loadingMore = $derived(
-    columnId !== undefined
-      ? Boolean(timelineForColumn(columnId)?.loadingMore)
-      : Boolean(timelineFor(feed!)?.loadingMore),
-  );
-  const loadMoreErrorDetail = $derived(
-    columnId !== undefined
-      ? (timelineForColumn(columnId)?.loadMoreError?.detail ?? "")
-      : (timelineFor(feed!)?.loadMoreError?.detail ?? ""),
-  );
-  const showLoadMoreError = $derived(
-    columnId !== undefined
-      ? Boolean(timelineForColumn(columnId)?.loadMoreError)
-      : Boolean(timelineFor(feed!)?.loadMoreError),
-  );
+  const status = $derived(feedState?.status ?? "idle");
+  const cursor = $derived(feedState?.cursor ?? null);
+  const loadingMore = $derived(Boolean(feedState?.loadingMore));
+  const loadMoreErrorDetail = $derived(feedState?.loadMoreError?.detail ?? "");
+  const showLoadMoreError = $derived(Boolean(feedState?.loadMoreError));
   let sentinel = $state<HTMLDivElement | null>(null);
 
   function loadMore() {
     if (columnId !== undefined) {
       void loadMoreColumnTimeline(columnId);
+    } else if (singleFeed) {
+      void loadMoreSingleFeed(singleFeed);
     } else if (feed) {
       void loadMoreTimeline(feed);
     }

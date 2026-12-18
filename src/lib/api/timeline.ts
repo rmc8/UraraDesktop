@@ -3,7 +3,10 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type { UnlistenFn } from "@tauri-apps/api/event";
 import type { WirePost, WireTimelinePage } from "$lib/domain/feedWire";
-import type { TimelineFeed } from "$lib/domain/timelineFeed";
+import type {
+  ExploreFeedSummary,
+  TimelineFeed,
+} from "$lib/domain/timelineFeed";
 
 export interface TimelinePostsEventPayload {
   feed?: string;
@@ -15,6 +18,10 @@ export function getTimelinePage(
   cursor: string | null,
 ): Promise<WireTimelinePage> {
   return invoke<WireTimelinePage>("get_timeline", { feed, cursor });
+}
+
+export function listExploreFeeds(): Promise<ExploreFeedSummary[]> {
+  return invoke<ExploreFeedSummary[]>("list_explore_feeds");
 }
 
 export function startFollowingStream(): Promise<void> {

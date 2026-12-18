@@ -3,6 +3,7 @@
   import SearchIcon from "@lucide/svelte/icons/search";
   import PostCard from "../post/PostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
+  import SearchIdlePanel from "./SearchIdlePanel.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as Tabs from "$lib/components/ui/tabs";
@@ -197,7 +198,11 @@
             onRetry={() => void runSearch(searchState.submitted)}
           />
         {:else if searchState.status === "idle"}
-          <TimelineState message={t("search.hint")} />
+          <SearchIdlePanel
+            showExplore
+            currentQuery={searchState.query}
+            onSelect={(query) => void runSearch(query)}
+          />
         {:else if activeEmpty}
           <TimelineState message={t("search.empty")} />
         {:else if searchState.tab === "posts"}
