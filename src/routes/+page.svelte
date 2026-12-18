@@ -1,9 +1,9 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import Pen from "@lucide/svelte/icons/pen";
   import X from "@lucide/svelte/icons/x";
   import CommandPalette from "$lib/components/app/CommandPalette.svelte";
-  import Composer from "$lib/components/compose/Composer.svelte";
   import ComposerDialog from "$lib/components/compose/ComposerDialog.svelte";
   import DeckAddColumnDialog from "$lib/components/deck/DeckAddColumnDialog.svelte";
   import DeckColumnSettingsDialog from "$lib/components/deck/DeckColumnSettingsDialog.svelte";
@@ -40,6 +40,7 @@
   import TimelineLoadMore from "$lib/components/post/TimelineLoadMore.svelte";
   import TimelineState from "$lib/components/post/TimelineState.svelte";
   import * as Tabs from "$lib/components/ui/tabs";
+  import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { openComposer } from "$lib/state/compose.svelte";
   import { deckAddUi } from "$lib/state/deckUi.svelte";
@@ -199,7 +200,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
         <div
           class="flex shrink-0 items-center border-b border-line bg-canvas"
         >
-          <div class="mx-auto w-full max-w-content px-6">
+          <div class="mx-auto flex w-full max-w-content items-center justify-between gap-2 px-6">
             <Tabs.Root
               value={activeTab}
               onValueChange={(value) => (singleView.feed = value as FeedKind)}
@@ -222,6 +223,14 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
                 </Tabs.Trigger>
               </Tabs.List>
             </Tabs.Root>
+            <Button
+              size="sm"
+              onclick={openComposer}
+              class="h-8 shrink-0 gap-1.5 rounded-lg px-3 text-xs"
+            >
+              <Pen class="size-3.5" aria-hidden="true" />
+              {t("sidebar.compose")}
+            </Button>
           </div>
         </div>
 
@@ -247,10 +256,6 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
             </div>
           {/if}
           <div class="mx-auto w-full max-w-content">
-            <div class="border-b border-line px-6 py-4">
-              <Composer />
-            </div>
-
             {#if feedState === "ready"}
               {#if visiblePosts.length === 0 && posts.length > 0}
                 <TimelineState message={t("timeline.filteredEmpty")} />
