@@ -22,6 +22,8 @@
   import SearchView from "$lib/components/search/SearchView.svelte";
   import ExploreView from "$lib/components/search/ExploreView.svelte";
   import ShortcutsDialog from "$lib/components/app/ShortcutsDialog.svelte";
+  import OnboardingDialog from "$lib/components/app/OnboardingDialog.svelte";
+  import SupportDialog from "$lib/components/app/SupportDialog.svelte";
   import Sidebar from "$lib/components/app/Sidebar.svelte";
   import ThreadDetailView from "$lib/components/thread/ThreadDetailView.svelte";
   import TimelineLoadMore from "$lib/components/post/TimelineLoadMore.svelte";
@@ -264,6 +266,10 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 <FollowListDialog />
 
 <ShortcutsDialog />
+
+<OnboardingDialog />
+
+<SupportDialog />
 
 <CommandPalette />
 

@@ -11,9 +11,9 @@ still missing in UraraDesktop unless noted.
   profile badge).
 - [x] Report post / account — reference: Urara `PostDialogs.kt`, tokimeki
   `lib/components/report/ReportModal.svelte`.
-- [x] Starter packs (view, follow all, add members) — detail view, follow-all,
-  profile tab, and URI opener implemented. Creating new packs and searching packs
-  in-app are still open.
+- [x] Starter packs (view, follow all, search) — detail view, follow-all,
+  profile tab, URI opener, and starter pack search in Explore are implemented.
+  Creating new packs in-app is still open.
 - [x] Mute a thread — thread view/column toggle and muted notice implemented.
 - [x] Post likes / reposts / quotes lists — post menu opens a tabbed dialog
   with pagination.
@@ -61,8 +61,9 @@ and a translation language setting in local preferences.
 - [x] Zen mode and quick filter bar — zen mode hides the sidebar, right rail, and
   reaction counts (toggle from settings, palette, or shortcut); the quick filter
   bar supports media-only, hide reposts, hide replies, and Japanese-only filters.
-  Post inspector and media gallery mode remain open.
-- [ ] Onboarding wizard — reference: tokimeki `lib/onboarding/OnboardingWizard.svelte`.
+  A post inspector dialog is implemented; a dedicated media gallery mode remains open.
+- [x] Onboarding wizard — first-run tour covering layout, theme, and shortcuts;
+  reopenable from the command palette.
 - [x] Settings search, backup/export, custom keybindings — cross-tab settings
   search, JSON backup export/import, and a keybinding editor (single keys and
   two-key sequences) are implemented.
@@ -74,7 +75,8 @@ and a translation language setting in local preferences.
 - [ ] Realtime follows/listeners, support prompts, AI alt-text, theme builder —
   reference: tokimeki `realtime/*`, `support/*`, `routes/api/ai/alt`,
   `lib/theme/builder/*`.
-- [ ] Tip jar / support — reference: Urara `data/billing/TipJarBillingManager.kt`.
+- [x] Tip jar / support — dialog and settings/command palette entry points linking
+  to GitHub Sponsors, Buy Me a Coffee, and OFUSE.
 
 ## Already present in UraraDesktop
 

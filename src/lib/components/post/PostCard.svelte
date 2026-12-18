@@ -9,6 +9,7 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Flag from "@lucide/svelte/icons/flag";
   import Heart from "@lucide/svelte/icons/heart";
+  import Info from "@lucide/svelte/icons/info";
   import Languages from "@lucide/svelte/icons/languages";
   import Link from "@lucide/svelte/icons/link";
   import MessageSquare from "@lucide/svelte/icons/message-square";
@@ -24,6 +25,7 @@
   import PostAvatar from "./PostAvatar.svelte";
   import PostEmbed from "../embeds/PostEmbed.svelte";
   import ReportDialog from "../moderation/ReportDialog.svelte";
+  import PostInspectorDialog from "./PostInspectorDialog.svelte";
   import RichText from "./RichText.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
@@ -72,6 +74,7 @@
 
   let copied = $state(false);
   let reportOpen = $state(false);
+  let inspectorOpen = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   onDestroy(() => clearTimeout(copyTimer));
@@ -322,6 +325,11 @@
               {t("post.viewQuotes")}
             </DropdownMenu.Item>
             <DropdownMenu.Separator />
+            <DropdownMenu.Item onSelect={() => (inspectorOpen = true)}>
+              <Info data-icon="inline-start" />
+              {t("post.inspect")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
             <DropdownMenu.Item disabled={!post.cid} onSelect={() => (reportOpen = true)}>
               <Flag data-icon="inline-start" />
               {t("post.report")}
@@ -524,4 +532,5 @@
   {/if}
 </article>
 <ReportDialog bind:open={reportOpen} subject={reportSubject} />
+<PostInspectorDialog bind:open={inspectorOpen} {post} />
 {/if}

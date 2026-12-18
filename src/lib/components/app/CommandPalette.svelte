@@ -4,6 +4,7 @@
   import CommandIcon from "@lucide/svelte/icons/command";
   import Compass from "@lucide/svelte/icons/compass";
   import EyeOff from "@lucide/svelte/icons/eye-off";
+  import Heart from "@lucide/svelte/icons/heart";
   import History from "@lucide/svelte/icons/history";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
@@ -39,6 +40,8 @@
     searchHistory,
   } from "$lib/state/search.svelte";
   import { openSettings, type SettingsTab } from "$lib/state/settings.svelte";
+  import { reopenOnboarding } from "$lib/state/onboarding.svelte";
+  import { openSupportDialog } from "$lib/state/support.svelte";
   import { openShortcutsDialog } from "$lib/state/shortcuts.svelte";
   import { singleView } from "$lib/state/singleView.svelte";
   import { setThemePreference } from "$lib/state/theme.svelte";
@@ -175,6 +178,22 @@
         icon: EyeOff,
         keywords: "zen focus hide sidebar",
         run: () => setLocalPref("zenMode", !localPrefs.zenMode),
+      },
+      {
+        id: "action-support",
+        label: t("support.open"),
+        group: actionsGroup,
+        icon: Heart,
+        keywords: "support tip sponsor donate",
+        run: openSupportDialog,
+      },
+      {
+        id: "action-onboarding",
+        label: t("onboarding.reopen"),
+        group: actionsGroup,
+        icon: Monitor,
+        keywords: "onboarding guide tour welcome help",
+        run: reopenOnboarding,
       },
       {
         id: "action-shortcuts",

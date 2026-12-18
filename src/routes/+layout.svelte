@@ -8,6 +8,7 @@
   import { initAuthListener } from "$lib/state/auth.svelte";
   import { initLayout } from "$lib/state/layout.svelte";
   import { initMenuEvents } from "$lib/state/menuEvents.svelte";
+  import { initOnboarding } from "$lib/state/onboarding.svelte";
   import { initSidebar } from "$lib/state/sidebar.svelte";
   import { initShortcuts } from "$lib/state/shortcuts.svelte";
   import { startScheduledPostRunner } from "$lib/state/scheduledPosts.svelte";
@@ -19,6 +20,7 @@
 
   onMount(() => {
     initI18n();
+    initOnboarding();
     initLayout();
     initSidebar();
     initDeck();

@@ -23,7 +23,10 @@ import { clearProfile } from "$lib/state/profile.svelte";
 import { clearStandardSiteActions } from "$lib/state/standardSiteActions.svelte";
 import { clearSavedFeeds } from "$lib/state/savedFeeds.svelte";
 import { clearSavedLists } from "$lib/state/savedLists.svelte";
-import { clearStarterPack } from "$lib/state/starterPack.svelte";
+import {
+  clearStarterPack,
+  clearStarterPackSearch,
+} from "$lib/state/starterPack.svelte";
 import { clearExploreFeeds } from "$lib/state/explore.svelte";
 import { t } from "$lib/state/i18n.svelte";
 import { resetMessagesUi } from "$lib/state/messagesUi.svelte";
@@ -98,6 +101,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           switchThreadMuteAccount(auth.account?.did ?? null);
           clearTranslations();
           clearStarterPack();
+          clearStarterPackSearch();
           clearCompose();
           clearPostActions();
           clearStandardSiteActions();

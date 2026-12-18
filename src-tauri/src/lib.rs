@@ -1071,6 +1071,16 @@ async fn update_content_label_pref(
 }
 
 #[tauri::command]
+async fn search_starter_packs(
+    query: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<starter_pack::StarterPackSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    starter_pack::search_starter_packs(&agent, &query).await
+}
+
+#[tauri::command]
 async fn list_subscribed_labelers(
     state: State<'_, AppState>,
 ) -> Result<Vec<settings::LabelerSummary>, AppError> {
@@ -1290,6 +1300,7 @@ pub fn run() {
             list_subscribed_labelers,
             subscribe_labeler,
             unsubscribe_labeler,
+            search_starter_packs,
             update_tray_unread,
             show_desktop_notification,
             create_post,

@@ -21,6 +21,12 @@ export function getActorStarterPacks(
   return invoke<StarterPackSummary[]>("get_actor_starter_packs", { actor });
 }
 
+export function searchStarterPacks(
+  query: string,
+): Promise<StarterPackSummary[]> {
+  return invoke<StarterPackSummary[]>("search_starter_packs", { query });
+}
+
 export function getStarterPack(uri: string): Promise<StarterPackDetail> {
   return invoke<StarterPackDetail>("get_starter_pack", { uri });
 }

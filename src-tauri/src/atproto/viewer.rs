@@ -14,7 +14,8 @@ use atrium_api::app::bsky::feed::{
 };
 use atrium_api::app::bsky::graph::{
     get_actor_starter_packs, get_blocks, get_followers, get_follows, get_list, get_lists,
-    get_mutes, get_starter_pack, mute_actor, mute_thread, unmute_actor, unmute_thread,
+    get_mutes, get_starter_pack, mute_actor, mute_thread, search_starter_packs, unmute_actor,
+    unmute_thread,
 };
 use atrium_api::app::bsky::labeler::get_services as labeler_get_services;
 use atrium_api::app::bsky::notification::{
@@ -1126,6 +1127,16 @@ impl ViewerAgent {
         params: get_actor_starter_packs::Parameters,
     ) -> Result<get_actor_starter_packs::OutputData, String> {
         viewer_call!(self, params, graph, get_actor_starter_packs)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn search_starter_packs(
+        &self,
+        params: search_starter_packs::Parameters,
+    ) -> Result<search_starter_packs::OutputData, String> {
+        viewer_call!(self, params, graph, search_starter_packs)
     }
 
     /// # Errors

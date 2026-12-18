@@ -2,6 +2,7 @@ use atrium_api::app::bsky::graph::defs::{StarterPackView, StarterPackViewBasic};
 use atrium_api::app::bsky::graph::get_actor_starter_packs;
 use atrium_api::app::bsky::graph::get_list;
 use atrium_api::app::bsky::graph::get_starter_pack;
+use atrium_api::app::bsky::graph::search_starter_packs;
 use atrium_api::app::bsky::graph::starterpack::RecordData as StarterPackRecord;
 use atrium_api::types::{Object, TryFromUnknown};
 use serde::Serialize;
@@ -138,6 +139,37 @@ pub async fn fetch_actor_starter_packs(
                 actor,
                 cursor: None,
                 limit: None,
+            }
+            .into(),
+        )
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(output
+        .starter_packs
+        .into_iter()
+        .filter_map(summary_from_basic)
+        .collect())
+}
+
+/// Search starter packs by query text.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the query is invalid or the request fails.
+pub async fn search_starter_packs(
+    agent: &ViewerAgent,
+    query: &str,
+) -> Result<Vec<StarterPackSummary>, AppError> {
+    let query = query.trim();
+    if query.is_empty() || query.chars().count() > 100 {
+        return Err(AppError::Timeline("invalid starter pack query".into()));
+    }
+    let output = agent
+        .search_starter_packs(
+            search_starter_packs::ParametersData {
+                cursor: None,
+                limit: None,
+                q: query.to_string(),
             }
             .into(),
         )

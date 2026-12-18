@@ -1,9 +1,14 @@
-import { followStarterPack, getStarterPack } from "$lib/api/discovery";
+import {
+  followStarterPack,
+  getStarterPack,
+  searchStarterPacks as requestSearchStarterPacks,
+} from "$lib/api/discovery";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import type {
   FollowStarterPackResult,
   StarterPackDetail,
+  StarterPackSummary,
 } from "$lib/domain/discoveryModel";
 
 export const starterPackState = $state<{
@@ -100,6 +105,68 @@ export async function followAllStarterPack(uri: string): Promise<void> {
   } finally {
     if (starterPackState.uri === uri) starterPackState.following = false;
   }
+}
+
+export const starterPackSearchState = $state<{
+  query: string;
+  status: "idle" | "loading" | "ready" | "error";
+  packs: StarterPackSummary[];
+  error: AppError | null;
+}>({
+  query: "",
+  status: "idle",
+  packs: [],
+  error: null,
+});
+
+let searchToken = 0;
+
+/** Search starter packs by text. */
+export async function searchStarterPacks(query: string): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const trimmed = query.trim();
+  starterPackSearchState.query = query;
+  if (!trimmed) {
+    searchToken += 1;
+    starterPackSearchState.status = "idle";
+    starterPackSearchState.packs = [];
+    starterPackSearchState.error = null;
+    return;
+  }
+  const token = ++searchToken;
+  const selection = auth.selection;
+  starterPackSearchState.status = "loading";
+  starterPackSearchState.error = null;
+  try {
+    const packs = await requestSearchStarterPacks(trimmed);
+    if (
+      token !== searchToken ||
+      auth.status !== "ready" ||
+      auth.selection !== selection
+    ) {
+      return;
+    }
+    starterPackSearchState.packs = packs;
+    starterPackSearchState.status = "ready";
+  } catch (error) {
+    if (
+      token !== searchToken ||
+      auth.status !== "ready" ||
+      auth.selection !== selection
+    ) {
+      return;
+    }
+    starterPackSearchState.error = toAppError(error, "timeline");
+    starterPackSearchState.status = "error";
+  }
+}
+
+export function clearStarterPackSearch(): void {
+  searchToken += 1;
+  starterPackSearchState.query = "";
+  starterPackSearchState.status = "idle";
+  starterPackSearchState.packs = [];
+  starterPackSearchState.error = null;
 }
 
 export function clearStarterPack(): void {

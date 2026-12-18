@@ -50,6 +50,7 @@
   } from "$lib/state/desktopNotifications.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import { loadModerationLists } from "$lib/state/moderation.svelte";
+  import { openSupportDialog } from "$lib/state/support.svelte";
   import {
     addLocalMutedKeyword,
     localPrefs,
@@ -1210,6 +1211,22 @@
           {#if backupError}
             <p class="text-xs leading-relaxed text-danger">{backupError}</p>
           {/if}
+        </section>
+
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("support.title")}
+          </h2>
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              onclick={openSupportDialog}
+              class="h-8 rounded-lg border-line px-3 text-xs"
+            >
+              {t("support.open")}
+            </Button>
+          </div>
         </section>
 
         <section class="flex flex-col gap-2">
