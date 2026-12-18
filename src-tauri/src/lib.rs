@@ -789,6 +789,27 @@ async fn remove_muted_word(
 }
 
 #[tauri::command]
+async fn get_hidden_posts(state: State<'_, AppState>) -> Result<Vec<String>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_hidden_posts(&agent).await
+}
+
+#[tauri::command]
+async fn hide_post(uri: String, state: State<'_, AppState>) -> Result<Vec<String>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::hide_post(&agent, &uri).await
+}
+
+#[tauri::command]
+async fn unhide_post(uri: String, state: State<'_, AppState>) -> Result<Vec<String>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::unhide_post(&agent, &uri).await
+}
+
+#[tauri::command]
 async fn get_display_settings(
     state: State<'_, AppState>,
 ) -> Result<settings::DisplaySettings, AppError> {
@@ -976,6 +997,9 @@ pub fn run() {
             get_muted_words,
             add_muted_word,
             remove_muted_word,
+            get_hidden_posts,
+            hide_post,
+            unhide_post,
             get_display_settings,
             update_feed_view_prefs,
             update_thread_view_prefs,

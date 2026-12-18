@@ -11,8 +11,10 @@ import {
   unlikePost,
   unrepostPost,
 } from "$lib/api/postActions";
+import { hidePost as requestHidePost } from "$lib/api/settings";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
+import { settingsState } from "$lib/state/settings.svelte";
 import type { TimelinePost } from "$lib/domain/post";
 import { removeActorFromProfile, removePostFromProfile } from "$lib/state/profile.svelte";
 import { removeActorFromThread, removePostFromThread } from "$lib/state/thread.svelte";
@@ -31,6 +33,7 @@ interface PostActionOverlay {
   pendingRepost?: boolean;
   pendingBookmark?: boolean;
   pendingDelete?: boolean;
+  hidden?: boolean;
   error?: AppError | null;
 }
 
@@ -44,6 +47,7 @@ export interface PostActionState {
   pendingRepost: boolean;
   pendingBookmark: boolean;
   pendingDelete: boolean;
+  hidden: boolean;
   error: AppError | null;
 }
 
@@ -69,6 +73,7 @@ export function actionFor(post: TimelinePost): PostActionState {
     pendingRepost: overlay?.pendingRepost ?? false,
     pendingBookmark: overlay?.pendingBookmark ?? false,
     pendingDelete: overlay?.pendingDelete ?? false,
+    hidden: overlay?.hidden ?? false,
     error: overlay?.error ?? null,
   };
 }
@@ -77,6 +82,25 @@ function canSync(
   post: TimelinePost,
 ): post is TimelinePost & { cid: string } {
   return isTauriRuntime() && auth.status === "ready" && Boolean(post.cid);
+}
+
+export async function hidePost(post: TimelinePost): Promise<void> {
+  const current = actionFor(post);
+  if (current.hidden) return;
+  if (!isTauriRuntime() || auth.status !== "ready") {
+    update(post.id, { hidden: true, error: null });
+    return;
+  }
+  const selection = auth.selection;
+  update(post.id, { hidden: true, error: null });
+  try {
+    const items = await requestHidePost(post.id);
+    if (auth.selection !== selection) return;
+    settingsState.hiddenPosts = items;
+  } catch (error) {
+    if (auth.selection !== selection) return;
+    update(post.id, { hidden: false, error: toAppError(error, "postAction") });
+  }
 }
 
 export async function toggleLike(post: TimelinePost): Promise<void> {

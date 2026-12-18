@@ -476,4 +476,7 @@ export const ja = {
   "notifications.desktop.chatBody": "未読のメッセージがあります",
   "notifications.desktop.requestTitle": "新しいメッセージリクエスト",
   "notifications.desktop.requestBody": "新しいメッセージリクエストがあります",
+  "post.hide": "投稿を非表示",
+  "post.labelWarning": "この投稿には「{label}」が含まれている可能性があります",
+  "post.showContent": "コンテンツを表示",
 } as const;

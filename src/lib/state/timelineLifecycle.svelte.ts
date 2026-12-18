@@ -26,6 +26,7 @@ import { clearSavedLists } from "$lib/state/savedLists.svelte";
 import { clearSearch } from "$lib/state/search.svelte";
 import {
   clearSettings,
+  loadFilterSettings,
   loadNotificationPrefs,
 } from "$lib/state/settings.svelte";
 import { clearThread } from "$lib/state/thread.svelte";
@@ -89,6 +90,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearTimeline();
           loadAllFeeds();
           void loadNotificationPrefs();
+          void loadFilterSettings();
           void refreshUnreadCount();
           void refreshChatUnread();
         });

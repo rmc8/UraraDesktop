@@ -476,4 +476,7 @@ export const pt = {
   "notifications.desktop.chatBody": "Você tem mensagens não lidas",
   "notifications.desktop.requestTitle": "Nova solicitação de mensagem",
   "notifications.desktop.requestBody": "Você tem uma nova solicitação de mensagem",
+  "post.hide": "Ocultar publicação",
+  "post.labelWarning": "Esta publicação pode conter {label}",
+  "post.showContent": "Mostrar conteúdo",
 } as const;

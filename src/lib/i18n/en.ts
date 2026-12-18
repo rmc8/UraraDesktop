@@ -476,4 +476,7 @@ export const en = {
   "notifications.desktop.chatBody": "You have unread messages",
   "notifications.desktop.requestTitle": "New message request",
   "notifications.desktop.requestBody": "You have a new message request",
+  "post.hide": "Hide post",
+  "post.labelWarning": "This post may contain {label}",
+  "post.showContent": "Show content",
 } as const;

@@ -106,6 +106,7 @@ export interface TimelinePost {
   via?: string | null;
   facets?: PostFacet[] | null;
   embed?: PostEmbed | null;
+  labels?: string[];
   stats: PostStats;
   liked?: boolean;
   reposted?: boolean;

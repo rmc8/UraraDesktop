@@ -476,4 +476,7 @@ export const de = {
   "notifications.desktop.chatBody": "Du hast ungelesene Nachrichten",
   "notifications.desktop.requestTitle": "Neue Nachrichtenanfrage",
   "notifications.desktop.requestBody": "Du hast eine neue Nachrichtenanfrage",
+  "post.hide": "Beitrag ausblenden",
+  "post.labelWarning": "Dieser Beitrag enthält möglicherweise {label}",
+  "post.showContent": "Inhalt anzeigen",
 } as const;

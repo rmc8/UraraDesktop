@@ -125,6 +125,8 @@ pub struct TimelinePost {
     pub facets: Option<Vec<PostFacet>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub embed: Option<PostEmbed>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
     pub stats: PostStats,
     pub liked: bool,
     pub reposted: bool,

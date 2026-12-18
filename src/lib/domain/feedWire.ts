@@ -59,6 +59,7 @@ export interface WirePost {
   via?: string | null;
   facets?: PostFacet[] | null;
   embed?: WireEmbed | null;
+  labels?: string[];
   stats: { replies: number; reposts: number; likes: number };
   liked: boolean;
   reposted: boolean;
@@ -138,6 +139,7 @@ export function mapWirePost(post: WirePost): TimelinePost {
     via: post.via,
     facets: post.facets,
     embed: mapWireEmbed(post.embed),
+    labels: post.labels,
     stats: post.stats,
     liked: post.liked,
     reposted: post.reposted,

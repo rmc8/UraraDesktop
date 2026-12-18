@@ -1,8 +1,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use atrium_api::app::bsky::actor::defs::{
-    AdultContentPrefData, ContentLabelPrefData, FeedViewPrefData, MutedWordData,
-    MutedWordsPrefData, PreferencesItem, ThreadViewPrefData,
+    AdultContentPrefData, ContentLabelPrefData, FeedViewPrefData, HiddenPostsPrefData,
+    MutedWordData, MutedWordsPrefData, PreferencesItem, ThreadViewPrefData,
 };
 use atrium_api::app::bsky::actor::get_preferences;
 use atrium_api::app::bsky::notification::defs::{
@@ -470,6 +470,90 @@ pub async fn remove_muted_word(
         .await
         .map_err(AppError::Settings)?;
     Ok(updated.iter().map(muted_word_item).collect())
+}
+
+fn hidden_posts_from_preferences(preferences: &[Union<PreferencesItem>]) -> Vec<String> {
+    let mut items = Vec::new();
+    for preference in preferences {
+        if let Union::Refs(PreferencesItem::HiddenPostsPref(pref)) = preference {
+            items.extend(pref.data.items.clone());
+        }
+    }
+    items
+}
+
+async fn save_hidden_posts(
+    agent: &ViewerAgent,
+    preferences: Vec<Union<PreferencesItem>>,
+    items: Vec<String>,
+) -> Result<Vec<String>, AppError> {
+    let replacement = Union::Refs(PreferencesItem::HiddenPostsPref(Box::new(
+        HiddenPostsPrefData {
+            items: items.clone(),
+        }
+        .into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| matches!(preference, Union::Refs(PreferencesItem::HiddenPostsPref(_))),
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(items)
+}
+
+fn validate_post_uri(uri: &str) -> Result<String, AppError> {
+    let uri = uri.trim();
+    if uri.is_empty() || uri.len() > 2048 || !uri.starts_with("at://") {
+        Err(AppError::Settings("invalid post URI".into()))
+    } else {
+        Ok(uri.to_string())
+    }
+}
+
+/// Fetch the posts hidden by the active account.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_hidden_posts(agent: &ViewerAgent) -> Result<Vec<String>, AppError> {
+    let preferences = load_preferences(agent).await?;
+    Ok(hidden_posts_from_preferences(&preferences))
+}
+
+/// Hide a post and return the updated hidden list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the URI is invalid or the request fails.
+pub async fn hide_post(agent: &ViewerAgent, uri: &str) -> Result<Vec<String>, AppError> {
+    let uri = validate_post_uri(uri)?;
+    let preferences = load_preferences(agent).await?;
+    let mut items = hidden_posts_from_preferences(&preferences);
+    if !items.contains(&uri) {
+        items.push(uri);
+    }
+    save_hidden_posts(agent, preferences, items).await
+}
+
+/// Remove a post from the hidden list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the URI is invalid or the request fails.
+pub async fn unhide_post(agent: &ViewerAgent, uri: &str) -> Result<Vec<String>, AppError> {
+    let uri = validate_post_uri(uri)?;
+    let preferences = load_preferences(agent).await?;
+    let items: Vec<String> = hidden_posts_from_preferences(&preferences)
+        .into_iter()
+        .filter(|item| item != &uri)
+        .collect();
+    save_hidden_posts(agent, preferences, items).await
 }
 
 /// Fetch home feed and thread display preferences.

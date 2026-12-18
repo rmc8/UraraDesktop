@@ -49,6 +49,18 @@ export function removeMutedWord(idOrValue: string): Promise<MutedWord[]> {
   return invoke<MutedWord[]>("remove_muted_word", { idOrValue });
 }
 
+export function getHiddenPosts(): Promise<string[]> {
+  return invoke<string[]>("get_hidden_posts");
+}
+
+export function hidePost(uri: string): Promise<string[]> {
+  return invoke<string[]>("hide_post", { uri });
+}
+
+export function unhidePost(uri: string): Promise<string[]> {
+  return invoke<string[]>("unhide_post", { uri });
+}
+
 export function getDisplaySettings(): Promise<DisplaySettings> {
   return invoke<DisplaySettings>("get_display_settings");
 }

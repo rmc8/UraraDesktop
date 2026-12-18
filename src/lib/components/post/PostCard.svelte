@@ -15,6 +15,7 @@
   import Reply from "@lucide/svelte/icons/reply";
   import Share from "@lucide/svelte/icons/share";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import EyeOff from "@lucide/svelte/icons/eye-off";
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import PostAvatar from "./PostAvatar.svelte";
   import PostEmbed from "../embeds/PostEmbed.svelte";
@@ -32,9 +33,15 @@
   } from "$lib/state/navigation.svelte";
   import { postWebUrl, type TimelinePost } from "$lib/domain/post";
   import {
+    contentWarningLabel,
+    isPostHidden,
+  } from "$lib/domain/postFilter";
+  import { settingsState } from "$lib/state/settings.svelte";
+  import {
     actionFor,
     blockPostAuthor,
     deletePost,
+    hidePost,
     mutePostAuthor,
     toggleBookmark,
     toggleLike,
@@ -85,6 +92,25 @@
     Boolean(post.author.did && post.author.did === auth.account?.did),
   );
   const action = $derived(actionFor(post));
+  const hidden = $derived(
+    isPostHidden(post, {
+      mutedWords: settingsState.mutedWords,
+      contentSettings: settingsState.content,
+      hiddenPosts: settingsState.hiddenPosts,
+      hidden: action.hidden,
+    }),
+  );
+  const warningLabel = $derived(
+    contentWarningLabel(post, settingsState.content),
+  );
+  let revealedWarning = $state(false);
+
+  function labelName(label: string): string {
+    const key = `settings.label.${label}`;
+    const text = t(key);
+    return text === key ? label : text;
+  }
+
   const liked = $derived(action.liked);
   const reposted = $derived(action.reposted);
   const bookmarked = $derived(action.bookmarked);
@@ -108,6 +134,7 @@
   }
 </script>
 
+{#if !hidden}
 <article
   data-post-id={post.id}
   class={cn(
@@ -117,6 +144,21 @@
       "bg-panel-2/50 ring-1 ring-inset ring-brand/40",
   )}
 >
+  {#if warningLabel && !revealedWarning}
+    <div class="flex flex-col items-start gap-2">
+      <p class="text-sm leading-relaxed text-ink">
+        {t("post.labelWarning", { label: labelName(warningLabel) })}
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        onclick={() => (revealedWarning = true)}
+        class="h-8 rounded-lg border-line px-3 text-xs"
+      >
+        {t("post.showContent")}
+      </Button>
+    </div>
+  {:else}
   <div class="flex items-start gap-3">
     <button
       type="button"
@@ -194,6 +236,11 @@
             <DropdownMenu.Item disabled={!post.text} onSelect={() => void copyText()}>
               <Copy data-icon="inline-start" />
               {t("post.copyText")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item onSelect={() => void hidePost(post)}>
+              <EyeOff data-icon="inline-start" />
+              {t("post.hide")}
             </DropdownMenu.Item>
             {#if !isOwn && post.author.did}
               <DropdownMenu.Separator />
@@ -342,4 +389,6 @@
       {/if}
     </div>
   </div>
+  {/if}
 </article>
+{/if}

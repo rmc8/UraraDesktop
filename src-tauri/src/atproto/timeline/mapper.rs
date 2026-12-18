@@ -91,6 +91,19 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         likes: post.like_count.unwrap_or(0),
     };
     let embed = map_embed(post.embed);
+    let labels = post
+        .labels
+        .map(|labels| {
+            labels
+                .into_iter()
+                .filter_map(|label| {
+                    let Object { data: label, .. } = label;
+                    let val = label.val.trim().to_string();
+                    (!val.is_empty() && !label.neg.unwrap_or(false)).then_some(val)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
 
     Some(TimelinePost {
         id: post.uri,
@@ -106,6 +119,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         via,
         facets,
         embed,
+        labels,
         stats,
         liked,
         reposted,

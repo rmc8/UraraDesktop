@@ -41,6 +41,7 @@ export const settingsState = $state<{
   mutedWords: MutedWord[] | null;
   display: DisplaySettings | null;
   content: ContentSettings | null;
+  hiddenPosts: string[] | null;
   appPasswords: AppPasswordSummary[] | null;
   errors: Partial<Record<SettingsTab, string>>;
 }>({
@@ -52,6 +53,7 @@ export const settingsState = $state<{
   mutedWords: null,
   display: null,
   content: null,
+  hiddenPosts: null,
   appPasswords: null,
   errors: {},
 });
@@ -69,6 +71,7 @@ export function clearSettings(): void {
   settingsState.mutedWords = null;
   settingsState.display = null;
   settingsState.content = null;
+  settingsState.hiddenPosts = null;
   settingsState.appPasswords = null;
   settingsState.errors = {};
 }
@@ -85,9 +88,10 @@ export async function loadSettings(): Promise<void> {
     api.getDisplaySettings(),
     api.getContentSettings(),
     api.listAppPasswords(),
+    api.getHiddenPosts(),
   ]);
   if (auth.status !== "ready" || auth.selection !== selection) return;
-  const [notif, chat, muted, display, content, passwords] = results;
+  const [notif, chat, muted, display, content, passwords, hidden] = results;
   if (notif.status === "fulfilled") settingsState.notificationPrefs = notif.value;
   else
     settingsState.errors.notifications = formatError(
@@ -117,8 +121,24 @@ export async function loadSettings(): Promise<void> {
       passwords.reason,
       "settings.loadError",
     );
+  if (hidden.status === "fulfilled") settingsState.hiddenPosts = hidden.value;
   settingsState.loaded = true;
   settingsState.loading = false;
+}
+
+/** Background load for local post filters (muted words, labels, hidden posts). */
+export async function loadFilterSettings(): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const selection = auth.selection;
+  const [muted, content, hidden] = await Promise.allSettled([
+    api.getMutedWords(),
+    api.getContentSettings(),
+    api.getHiddenPosts(),
+  ]);
+  if (auth.status !== "ready" || auth.selection !== selection) return;
+  if (muted.status === "fulfilled") settingsState.mutedWords = muted.value;
+  if (content.status === "fulfilled") settingsState.content = content.value;
+  if (hidden.status === "fulfilled") settingsState.hiddenPosts = hidden.value;
 }
 
 /** Background load for notification preferences used by desktop notifications. */

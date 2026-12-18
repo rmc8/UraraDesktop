@@ -476,4 +476,7 @@ export const ko = {
   "notifications.desktop.chatBody": "읽지 않은 메시지가 있습니다",
   "notifications.desktop.requestTitle": "새 메시지 요청",
   "notifications.desktop.requestBody": "새 메시지 요청이 있습니다",
+  "post.hide": "게시물 숨기기",
+  "post.labelWarning": "이 게시물에는 {label}이(가) 포함되어 있을 수 있습니다",
+  "post.showContent": "콘텐츠 표시",
 } as const;
