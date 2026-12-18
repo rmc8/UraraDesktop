@@ -4,6 +4,7 @@ import { registerColumnState } from "$lib/state/columnRegistry";
 import { setColumnTitle } from "$lib/state/deck.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import { mapWirePost } from "$lib/domain/feedWire";
+import type { TimelinePost } from "$lib/domain/post";
 import type {
   SearchState,
   SearchStatus,
@@ -358,5 +359,28 @@ export function clearSearch(): void {
   resetSearchState(searchState);
   for (const state of Object.values(columnStates)) {
     resetSearchState(state);
+  }
+}
+
+function updatePostInSearchState(
+  state: SearchState,
+  uri: string,
+  patch: Partial<TimelinePost>,
+): void {
+  if (state.posts.some((post) => post.id === uri)) {
+    state.posts = state.posts.map((post) =>
+      post.id === uri ? { ...post, ...patch } : post,
+    );
+  }
+}
+
+/** Patch a post across the search view and deck search columns. */
+export function updatePostInSearch(
+  uri: string,
+  patch: Partial<TimelinePost>,
+): void {
+  updatePostInSearchState(searchState, uri, patch);
+  for (const state of Object.values(columnStates)) {
+    updatePostInSearchState(state, uri, patch);
   }
 }

@@ -69,6 +69,17 @@ export function closeComposer(): void {
   composeState.open = false;
 }
 
+/** Keep an open reply/quote target in sync when its post is edited. */
+export function updateComposeTargetPost(
+  uri: string,
+  patch: Partial<TimelinePost>,
+): void {
+  const target = composeState.target;
+  if (target && target.id === uri) {
+    composeState.target = { ...target, ...patch };
+  }
+}
+
 function composeError(detail: string): AppError {
   return { code: "compose", detail };
 }
@@ -183,10 +194,9 @@ function buildOptimisticEmbed(
 async function resolveReply(
   post: TimelinePost,
 ): Promise<{ root: PostRef; parent: PostRef }> {
-  const parent = postRef(post);
   const view = await getPostThread(post.id);
   const rootPost = view.parents[0] ?? view.focus;
-  return { root: postRef(rootPost), parent };
+  return { root: postRef(rootPost), parent: postRef(view.focus) };
 }
 
 /**

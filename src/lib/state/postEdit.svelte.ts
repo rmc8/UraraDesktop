@@ -6,9 +6,22 @@ import { toAppError } from "$lib/domain/errors";
 import { mapWirePost } from "$lib/domain/feedWire";
 import type { TimelinePost } from "$lib/domain/post";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
-import { profileState, retryProfileTab } from "$lib/state/profile.svelte";
-import { loadThread, threadState } from "$lib/state/thread.svelte";
-import { refreshAllTimelines } from "$lib/state/timeline.svelte";
+import { updateComposeTargetPost } from "$lib/state/compose.svelte";
+import {
+  profileState,
+  retryProfileTab,
+  updatePostInProfiles,
+} from "$lib/state/profile.svelte";
+import { updatePostInSearch } from "$lib/state/search.svelte";
+import {
+  loadThread,
+  threadState,
+  updatePostInThreads,
+} from "$lib/state/thread.svelte";
+import {
+  refreshAllTimelines,
+  updatePostInTimelines,
+} from "$lib/state/timeline.svelte";
 
 export const postEditUi = $state<{
   editing: TimelinePost | null;
@@ -54,13 +67,23 @@ export async function savePostEdit(
   postEditUi.saving = true;
   postEditUi.error = "";
   try {
-    await requestEditPost(
-      post.id,
-      text.trim(),
-      langs.map((lang) => lang.trim()).filter(Boolean),
-    );
+    const trimmed = text.trim();
+    const normalizedLangs = langs.map((lang) => lang.trim()).filter(Boolean);
+    const edited = await requestEditPost(post.id, trimmed, normalizedLangs);
     if (auth.status !== "ready" || auth.selection !== selection) return false;
     postEditUi.editing = null;
+    const patch = {
+      cid: edited.cid,
+      text: trimmed,
+      langs: normalizedLangs.length > 0 ? normalizedLangs : null,
+      facets: null,
+      editedAt: new Date().toISOString(),
+    };
+    updatePostInTimelines(post.id, patch);
+    updatePostInProfiles(post.id, patch);
+    updatePostInThreads(post.id, patch);
+    updatePostInSearch(post.id, patch);
+    updateComposeTargetPost(post.id, patch);
     refreshAllTimelines();
     if (profileState.actor === post.author.did) void retryProfileTab();
     if (threadState.uri) void loadThread(threadState.uri, true);

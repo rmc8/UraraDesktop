@@ -405,6 +405,25 @@ export function removePostFromTimelines(uri: string): void {
   }
 }
 
+/** Patch a post across every loaded timeline slot (e.g. after editing). */
+export function updatePostInTimelines(
+  uri: string,
+  patch: Partial<TimelinePost>,
+): void {
+  for (const slot of Object.values(slots)) {
+    if (slot.state.posts.some((post) => post.id === uri)) {
+      slot.state.posts = slot.state.posts.map((post) =>
+        post.id === uri ? { ...post, ...patch } : post,
+      );
+    }
+    if (slot.state.pending.some((post) => post.id === uri)) {
+      slot.state.pending = slot.state.pending.map((post) =>
+        post.id === uri ? { ...post, ...patch } : post,
+      );
+    }
+  }
+}
+
 export function clearTimeline(): void {
   refreshing.clear();
   for (const slot of Object.values(slots)) {

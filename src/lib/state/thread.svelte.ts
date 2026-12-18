@@ -3,6 +3,7 @@ import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { registerColumnState } from "$lib/state/columnRegistry";
 import { toAppError } from "$lib/domain/errors";
 import { mapWirePost } from "$lib/domain/feedWire";
+import type { TimelinePost } from "$lib/domain/post";
 import type {
   ThreadReply,
   ThreadState,
@@ -124,6 +125,36 @@ export function loadThreadColumn(
   force = false,
 ): Promise<void> {
   return fetchThreadInto(threadColumnState(columnId), uri, force);
+}
+
+function updatePostInThreadState(
+  state: ThreadState,
+  uri: string,
+  patch: Partial<TimelinePost>,
+): void {
+  const applyPost = (post: TimelinePost) =>
+    post.id === uri ? { ...post, ...patch } : post;
+  const applyReplies = (replies: ThreadReply[]): ThreadReply[] =>
+    replies.map((reply) => ({
+      post: applyPost(reply.post),
+      replies: applyReplies(reply.replies),
+    }));
+  if (state.focus?.id === uri) state.focus = applyPost(state.focus);
+  if (state.parents.some((post) => post.id === uri)) {
+    state.parents = state.parents.map(applyPost);
+  }
+  state.replies = applyReplies(state.replies);
+}
+
+/** Patch a post across loaded thread views, including nested replies. */
+export function updatePostInThreads(
+  uri: string,
+  patch: Partial<TimelinePost>,
+): void {
+  updatePostInThreadState(threadState, uri, patch);
+  for (const state of Object.values(columnStates)) {
+    updatePostInThreadState(state, uri, patch);
+  }
 }
 
 function removeFromThreadState(state: ThreadState, uri: string): void {

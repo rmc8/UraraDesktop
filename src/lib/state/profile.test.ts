@@ -18,6 +18,7 @@ import {
   toggleFollow,
   toggleFollowColumn,
   updateActivitySubscription,
+  updatePostInProfiles,
 } from "$lib/state/profile.svelte";
 
 const standardSiteArticle = {
@@ -187,6 +188,24 @@ describe("profile state", () => {
 
     expect(invokeMock).not.toHaveBeenCalled();
     expect(profileState.searchStatus).toBe("idle");
+  });
+
+  it("patches edited posts in loaded profile views", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      return Promise.resolve({ posts: [wirePost("p1")], cursor: null });
+    });
+    await loadProfile("did:plc:alice");
+
+    updatePostInProfiles("p1", {
+      cid: "bafyreiedited",
+      text: "Edited",
+      editedAt: "2026-01-02T00:00:00.000Z",
+    });
+
+    expect(profileState.posts[0].text).toBe("Edited");
+    expect(profileState.posts[0].cid).toBe("bafyreiedited");
+    expect(profileState.posts[0].editedAt).toBe("2026-01-02T00:00:00.000Z");
   });
 
   it("loads and paginates profile tabs through get_timeline", async () => {

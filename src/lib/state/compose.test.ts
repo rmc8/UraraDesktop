@@ -85,6 +85,29 @@ describe("compose", () => {
     });
   });
 
+  it("uses the latest edited post CID when replying", async () => {
+    const editedCid = "bafyreiedited";
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_post_thread") {
+        return Promise.resolve({
+          focus: { id: post.id, cid: editedCid },
+          parents: [],
+        });
+      }
+      return Promise.resolve(created);
+    });
+
+    await publishPost("Reply", "reply", post);
+
+    expect(invokeMock).toHaveBeenCalledWith("create_post", {
+      text: "Reply",
+      replyRoot: { uri: post.id, cid: editedCid },
+      replyParent: { uri: post.id, cid: editedCid },
+      quote: null,
+      images: [],
+    });
+  });
+
   it("publishes images and allows an empty caption", async () => {
     invokeMock.mockResolvedValueOnce(created);
     const images = [

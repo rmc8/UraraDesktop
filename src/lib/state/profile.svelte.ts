@@ -14,6 +14,7 @@ import {
 import { getTimelinePage } from "$lib/api/timeline";
 import { searchPosts } from "$lib/api/search";
 import { toAppError } from "$lib/domain/errors";
+import type { TimelinePost } from "$lib/domain/post";
 import type { WireTimelinePage } from "$lib/domain/feedWire";
 import {
   emptyProfileState,
@@ -615,6 +616,32 @@ export function toggleFollow(): Promise<void> {
 
 export function toggleFollowColumn(columnId: string): Promise<void> {
   return toggleProfileFollow(profileColumnState(columnId));
+}
+
+function updatePostInProfileState(
+  state: ProfileState,
+  uri: string,
+  patch: Partial<TimelinePost>,
+): void {
+  const apply = (posts: TimelinePost[]) =>
+    posts.map((post) => (post.id === uri ? { ...post, ...patch } : post));
+  if (state.posts.some((post) => post.id === uri)) {
+    state.posts = apply(state.posts);
+  }
+  if (state.searchPosts.some((post) => post.id === uri)) {
+    state.searchPosts = apply(state.searchPosts);
+  }
+}
+
+/** Patch a post across loaded profile views and profile search results. */
+export function updatePostInProfiles(
+  uri: string,
+  patch: Partial<TimelinePost>,
+): void {
+  updatePostInProfileState(profileState, uri, patch);
+  for (const state of Object.values(columnStates)) {
+    updatePostInProfileState(state, uri, patch);
+  }
 }
 
 function removeFromProfileState(state: ProfileState, uri: string): void {

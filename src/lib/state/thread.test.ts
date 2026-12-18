@@ -10,6 +10,7 @@ import {
   loadThreadColumn,
   threadColumnState,
   threadState,
+  updatePostInThreads,
 } from "$lib/state/thread.svelte";
 
 const POST_URI = "at://did:plc:alice/app.bsky.feed.post/focus";
@@ -42,6 +43,31 @@ describe("thread state", () => {
     auth.status = "idle";
     auth.selection = 0;
     clearThread();
+  });
+
+  it("patches edited posts across focus, parents, and nested replies", async () => {
+    const parentUri = "at://did:plc:alice/app.bsky.feed.post/parent";
+    const replyUri = "at://did:plc:alice/app.bsky.feed.post/r1";
+    invokeMock.mockResolvedValueOnce({
+      focus: wirePost(POST_URI, "focus"),
+      parents: [wirePost(parentUri, "parent")],
+      replies: [
+        {
+          post: wirePost(replyUri, "reply"),
+          replies: [],
+        },
+      ],
+    });
+    await loadThread(POST_URI);
+
+    updatePostInThreads(replyUri, {
+      cid: "bafyreiedited",
+      text: "Edited reply",
+    });
+
+    expect(threadState.replies[0].post.text).toBe("Edited reply");
+    expect(threadState.replies[0].post.cid).toBe("bafyreiedited");
+    expect(threadState.focus?.text).toBe("focus");
   });
 
   it("loads focus, parents, and nested replies", async () => {
