@@ -1,6 +1,7 @@
 import { searchActors, searchPosts } from "$lib/api/search";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { registerColumnState } from "$lib/state/columnRegistry";
+import { setColumnTitle } from "$lib/state/deck.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import { mapWirePost } from "$lib/domain/feedWire";
 import type { SearchState, SearchStatus, SearchTab } from "$lib/domain/searchModel";
@@ -211,7 +212,11 @@ export function runColumnSearch(
   columnId: string,
   query?: string,
 ): Promise<void> {
-  return runSearchInto(ensureSearchColumnState(columnId), query);
+  const state = ensureSearchColumnState(columnId);
+  const raw = query ?? state.query;
+  const q = raw.trim();
+  if (q) setColumnTitle(columnId, q);
+  return runSearchInto(state, raw);
 }
 
 export function loadMoreSearch(tab: SearchTab): Promise<void> {

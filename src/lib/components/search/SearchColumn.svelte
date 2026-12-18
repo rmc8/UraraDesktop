@@ -9,6 +9,7 @@
   import * as Tabs from "$lib/components/ui/tabs";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
+  import { displayColumnTitle } from "$lib/domain/deckPresentation";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { openProfileView } from "$lib/state/navigation.svelte";
@@ -50,6 +51,19 @@
   );
 
   let sentinel = $state<HTMLDivElement | null>(null);
+  let restoredTitleFor = "";
+
+  // Restore the last saved query when a persisted search column mounts.
+  $effect(() => {
+    if (preview || restoredTitleFor === column.id) return;
+    const saved = displayColumnTitle(column.title);
+    if (!saved) return;
+    restoredTitleFor = column.id;
+    const slot = searchColumnState(column.id);
+    if (slot.submitted || slot.status !== "idle") return;
+    slot.query = saved;
+    void runColumnSearch(column.id, saved);
+  });
 
   function submitSearch(event: SubmitEvent) {
     event.preventDefault();
@@ -132,7 +146,9 @@
   <DeckColumnHeader
     {column}
     {index}
-    title={t("nav.search")}
+    title={searchSlot.submitted ||
+      displayColumnTitle(column.title) ||
+      t("nav.search")}
     count={resultCount}
     {preview}
     refresh={searchSlot.submitted

@@ -66,7 +66,7 @@ export function deckColumnTitle(column: DeckColumn): string {
     case "messages":
       return t("nav.messages");
     case "search":
-      return t("nav.search");
+      return displayColumnTitle(column.title) || t("nav.search");
     case "profile":
       return displayColumnTitle(column.title) || t("profile.title");
     case "thread":

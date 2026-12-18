@@ -1,23 +1,27 @@
 import { createPost } from "$lib/api/compose";
 import { getPostThread } from "$lib/api/thread";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
-import type {
-  ComposeImage,
-  ComposeMode,
-  PostRef,
-  PublishOptions,
+import {
+  pollEndsAt,
+  type ComposeImage,
+  type ComposeMode,
+  type CreatedPost,
+  type PostRef,
+  type PublishOptions,
 } from "$lib/domain/composeModel";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import { nav } from "$lib/state/navigation.svelte";
 import {
   initialFor,
   toneFor,
+  type ExternalEmbed,
   type ImagesEmbed,
   type PostAuthor,
   type PostEmbed,
   type QuotedPost,
   type TimelinePost,
 } from "$lib/domain/post";
+import { t } from "$lib/state/i18n.svelte";
 import { loadProfile } from "$lib/state/profile.svelte";
 import { loadThread, threadState } from "$lib/state/thread.svelte";
 import {
@@ -105,10 +109,41 @@ function quotedFromPost(post: TimelinePost): QuotedPost {
   };
 }
 
+function buildOptimisticPollEmbed(
+  pollUrl: string,
+  options: string[],
+  quoteTarget: TimelinePost | null,
+): PostEmbed {
+  const external: ExternalEmbed = {
+    kind: "external",
+    uri: pollUrl,
+    title: `${t("poll.title")}: ${options.slice(0, 2).join(" / ")}`,
+    description: `${options.join(" / ")}\nPowered by TOKIMEKI`,
+    source: "poll.tokimeki.tech",
+    readingTimeMinutes: null,
+    thumb: null,
+    article: false,
+    standardSite: null,
+  };
+  if (quoteTarget) {
+    return {
+      kind: "recordWithMedia",
+      record: quotedFromPost(quoteTarget),
+      media: external,
+    };
+  }
+  return external;
+}
+
 function buildOptimisticEmbed(
   images: ComposeImage[],
   quoteTarget: TimelinePost | null,
+  pollUrl?: string | null,
+  pollOptions: string[] = [],
 ): PostEmbed | null {
+  if (pollUrl) {
+    return buildOptimisticPollEmbed(pollUrl, pollOptions, quoteTarget);
+  }
   const imageEmbed: ImagesEmbed | null =
     images.length > 0
       ? {
@@ -147,7 +182,7 @@ export async function publishPost(
   mode: ComposeMode,
   target: TimelinePost | null,
   options: PublishOptions = {},
-): Promise<PostRef> {
+): Promise<CreatedPost> {
   if (!isTauriRuntime() || auth.status !== "ready") {
     throw composeError("not authenticated");
   }
@@ -158,6 +193,14 @@ export async function publishPost(
   }
 
   const selection = auth.selection;
+  const poll = options.poll
+    ? {
+        options: options.poll.options
+          .map((option) => option.trim())
+          .filter(Boolean),
+        endsAt: pollEndsAt(options.poll.duration),
+      }
+    : undefined;
   let replyRoot: PostRef | undefined;
   let replyParent: PostRef | undefined;
   let quote: PostRef | undefined;
@@ -183,6 +226,7 @@ export async function publishPost(
       replyParent: replyParent ?? null,
       quote: quote ?? null,
       images,
+      poll,
     });
     if (auth.status !== "ready" || auth.selection !== selection) {
       return created;
@@ -198,6 +242,8 @@ export async function publishPost(
       embed: buildOptimisticEmbed(
         images,
         mode === "quote" ? target : null,
+        created.pollUrl,
+        poll?.options ?? [],
       ),
       stats: { replies: 0, reposts: 0, likes: 0 },
       isReply: Boolean(replyRoot && replyParent) || undefined,

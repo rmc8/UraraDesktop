@@ -4,6 +4,7 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/state/auth.svelte";
+import { addColumn, deck, initDeck } from "$lib/state/deck.svelte";
 import {
   clearSearch,
   removeSearchColumnState,
@@ -142,6 +143,19 @@ describe("search state", () => {
     expect(searchColumnState("column-a").status).toBe("idle");
     expect(searchColumnState("column-a").query).toBe("");
     expect(searchColumnState("column-a").posts).toEqual([]);
+  });
+
+  it("saves the query as the search column title", async () => {
+    localStorage.clear();
+    initDeck();
+    const id = addColumn("search")!;
+    invokeMock.mockResolvedValue({ posts: [wirePost], actors: [], cursor: null });
+
+    await runColumnSearch(id, "  alpha  ");
+
+    expect(deck.columns.find((column) => column.id === id)?.title).toBe(
+      "alpha",
+    );
   });
 
   it("drops a removed column's search state", async () => {

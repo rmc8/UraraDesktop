@@ -132,6 +132,35 @@ describe("compose", () => {
     });
   });
 
+  it("publishes a poll with trimmed options and an end time", async () => {
+    const pollUrl = "https://poll.tokimeki.tech/p/did:plc:alice/poll1?options=2";
+    invokeMock.mockResolvedValueOnce({ ...created, pollUrl });
+    const now = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.parse("2026-01-01T00:00:00.000Z"));
+    try {
+      const result = await publishPost("Vote", "new", null, {
+        images: [],
+        poll: { options: [" Yes ", "No", "  "], duration: "1d" },
+      });
+
+      expect(result.pollUrl).toBe(pollUrl);
+      expect(invokeMock).toHaveBeenCalledWith("create_post", {
+        text: "Vote",
+        replyRoot: null,
+        replyParent: null,
+        quote: null,
+        images: [],
+        poll: {
+          options: ["Yes", "No"],
+          endsAt: "2026-01-02T00:00:00.000Z",
+        },
+      });
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("rejects empty posts and surfaces API errors", async () => {
     await expect(publishPost("  ", "new", null)).rejects.toMatchObject({
       code: "compose",

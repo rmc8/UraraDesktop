@@ -27,6 +27,19 @@ export function updateColumnSettings(
   persist();
 }
 
+/** Persist a display title on a column, e.g. the query of a search column. */
+export function setColumnTitle(columnId: string, title: string): void {
+  const trimmed = title.trim();
+  const target = deck.columns.find((column) => column.id === columnId);
+  if (!target || (target.title ?? "") === trimmed) return;
+  deck.columns = deck.columns.map((column) =>
+    column.id === columnId
+      ? { ...column, title: trimmed || undefined }
+      : column,
+  );
+  persist();
+}
+
 const STORAGE_KEY = "urara-desktop.deck";
 let activeAccountDid: string | null = null;
 

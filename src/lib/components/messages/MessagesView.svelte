@@ -3,6 +3,11 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Send from "@lucide/svelte/icons/send";
+  import Settings2 from "@lucide/svelte/icons/settings-2";
+  import Users from "@lucide/svelte/icons/users";
+  import ChatMessageItem from "./ChatMessageItem.svelte";
+  import GroupSettingsDialog from "./GroupSettingsDialog.svelte";
+  import NewGroupDialog from "./NewGroupDialog.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
@@ -15,18 +20,29 @@
     loadMoreConvos,
     loadMoreMessages,
     sendChatMessage,
+    toggleMessageReaction,
   } from "$lib/state/chat.svelte";
-  import type { ChatMember, ConvoSummary } from "$lib/domain/chatModel";
+  import {
+    isGroupConvo,
+    type ChatMember,
+    type ChatMessage,
+    type ConvoSummary,
+  } from "$lib/domain/chatModel";
   import { t } from "$lib/state/i18n.svelte";
   import { formatRelativeTime } from "$lib/domain/time";
   import { cn } from "$lib/domain/utils";
 
   let draft = $state("");
   let messageScroll = $state<HTMLDivElement | null>(null);
+  let newGroupOpen = $state(false);
+  let groupSettingsOpen = $state(false);
 
   const selectedConvo = $derived(
     chatState.convos.find((convo) => convo.id === chatState.activeConvoId) ??
       null,
+  );
+  const activeIsGroup = $derived(
+    selectedConvo ? isGroupConvo(selectedConvo) : false,
   );
   const activeMember = $derived(
     selectedConvo ? otherMember(selectedConvo) : null,
@@ -68,6 +84,27 @@
     return [...name][0]?.toUpperCase() || "U";
   }
 
+  function convoTitle(convo: ConvoSummary): string {
+    if (isGroupConvo(convo)) {
+      return convo.name?.trim() || t("messages.groupChat");
+    }
+    return memberName(otherMember(convo));
+  }
+
+  function senderLabel(convo: ConvoSummary, message: ChatMessage): string {
+    if (message.senderDid === auth.account?.did) {
+      return auth.account?.displayName?.trim() || auth.account?.handle || "";
+    }
+    if (message.senderName?.trim()) return message.senderName.trim();
+    const member = convo.members.find((item) => item.did === message.senderDid);
+    return member ? memberName(member) : "";
+  }
+
+  function handleReaction(message: ChatMessage, value: string): void {
+    if (!selectedConvo) return;
+    void toggleMessageReaction(selectedConvo.id, message, value);
+  }
+
   function openConvo(convo: ConvoSummary): void {
     void loadMessages(convo.id);
   }
@@ -91,29 +128,57 @@
   </Avatar>
 {/snippet}
 
+{#snippet convoAvatar(convo: ConvoSummary, sizeClass: string)}
+  {#if isGroupConvo(convo)}
+    <span
+      class={cn(
+        "grid shrink-0 place-items-center rounded-full bg-panel-2 text-ink-muted",
+        sizeClass,
+      )}
+    >
+      <Users />
+    </span>
+  {:else}
+    {@render memberAvatar(otherMember(convo), sizeClass)}
+  {/if}
+{/snippet}
+
 <main class="flex min-w-0 flex-1">
   <section class="flex w-80 min-w-80 shrink-0 flex-col border-r border-line">
     <header
       class="flex h-11 shrink-0 items-center justify-between border-b border-line bg-canvas px-4"
     >
       <h1 class="text-sm font-semibold">{t("nav.messages")}</h1>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("common.refresh")}
-        title={t("common.refresh")}
-        disabled={chatState.status === "loading" ||
-          !isTauriRuntime() ||
-          auth.status !== "ready"}
-        onclick={() => void loadConvos(true)}
-        class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-      >
-        {#if chatState.status === "loading"}
-          <LoaderCircle class="animate-spin" />
-        {:else}
-          <RefreshCw />
-        {/if}
-      </Button>
+      <div class="flex items-center gap-0.5">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("messages.newGroup")}
+          title={t("messages.newGroup")}
+          disabled={!isTauriRuntime() || auth.status !== "ready"}
+          onclick={() => (newGroupOpen = true)}
+          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        >
+          <Users />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("common.refresh")}
+          title={t("common.refresh")}
+          disabled={chatState.status === "loading" ||
+            !isTauriRuntime() ||
+            auth.status !== "ready"}
+          onclick={() => void loadConvos(true)}
+          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        >
+          {#if chatState.status === "loading"}
+            <LoaderCircle class="animate-spin" />
+          {:else}
+            <RefreshCw />
+          {/if}
+        </Button>
+      </div>
     </header>
 
     <div class="flex-1 overflow-y-auto">
@@ -136,7 +201,6 @@
       {:else}
         <div>
           {#each chatState.convos as convo (convo.id)}
-            {@const member = otherMember(convo)}
             <button
               type="button"
               onclick={() => openConvo(convo)}
@@ -145,11 +209,11 @@
                 convo.id === chatState.activeConvoId && "bg-panel-2",
               )}
             >
-              {@render memberAvatar(member, "size-10")}
+              {@render convoAvatar(convo, "size-10")}
               <span class="min-w-0 flex-1">
                 <span class="flex items-baseline justify-between gap-2">
                   <span class="truncate text-sm font-medium">
-                    {memberName(member)}
+                    {convoTitle(convo)}
                   </span>
                   {#if convo.lastSentAt}
                     <span class="shrink-0 text-xs tabular-nums text-ink-faint">
@@ -197,17 +261,37 @@
         <div
           class="mx-auto flex h-full w-full max-w-content items-center gap-2 px-6"
         >
-          {@render memberAvatar(activeMember, "size-7")}
+          {#if selectedConvo}
+            {@render convoAvatar(selectedConvo, "size-7")}
+          {/if}
           <div class="min-w-0 flex-1 leading-tight">
             <h2 class="truncate text-sm font-semibold">
-              {memberName(activeMember)}
+              {selectedConvo ? convoTitle(selectedConvo) : ""}
             </h2>
-            {#if activeMember}
+            {#if activeIsGroup && selectedConvo}
+              <p class="truncate text-xs text-ink-faint">
+                {t("messages.memberCount", {
+                  count: selectedConvo.memberCount ?? selectedConvo.members.length,
+                })}
+              </p>
+            {:else if activeMember}
               <p class="truncate text-xs text-ink-faint">
                 @{activeMember.handle}
               </p>
             {/if}
           </div>
+          {#if activeIsGroup}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("messages.groupSettings")}
+              title={t("messages.groupSettings")}
+              onclick={() => (groupSettingsOpen = true)}
+              class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+            >
+              <Settings2 />
+            </Button>
+          {/if}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -263,24 +347,16 @@
               </p>
             {:else}
               {#each chatState.messages as message (message.id)}
-                {@const own = message.senderDid === auth.account?.did}
-                <div class={own ? "flex justify-end" : "flex justify-start"}>
-                  <div
-                    class={cn(
-                      "max-w-[75%] rounded-xl border px-3 py-2 text-sm leading-relaxed",
-                      own
-                        ? "rounded-br-sm border-line bg-panel text-ink"
-                        : "rounded-bl-sm border-line bg-panel-2 text-ink",
-                    )}
-                  >
-                    <p class="whitespace-pre-wrap break-words">
-                      {message.text}
-                    </p>
-                    <p class="mt-1 text-xs tabular-nums text-ink-faint">
-                      {formatRelativeTime(message.sentAt)}
-                    </p>
-                  </div>
-                </div>
+                <ChatMessageItem
+                  {message}
+                  own={message.senderDid === auth.account?.did}
+                  showSender={activeIsGroup}
+                  senderLabel={selectedConvo
+                    ? senderLabel(selectedConvo, message)
+                    : ""}
+                  reacting={chatState.reacting}
+                  onToggleReaction={handleReaction}
+                />
               {/each}
             {/if}
 
@@ -324,6 +400,13 @@
               })}
             </p>
           {/if}
+          {#if chatState.actionError}
+            <p class="mx-auto mt-1 max-w-content text-xs text-danger">
+              {t("messages.actionError", {
+                detail: chatState.actionError.detail ?? "",
+              })}
+            </p>
+          {/if}
         </form>
       {/if}
     {:else}
@@ -331,3 +414,6 @@
     {/if}
   </section>
 </main>
+
+<NewGroupDialog bind:open={newGroupOpen} />
+<GroupSettingsDialog bind:open={groupSettingsOpen} convo={selectedConvo} />

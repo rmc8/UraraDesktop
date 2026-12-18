@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use atproto::{actions, chat, moderation, poll, social, standard_site, stream, timeline};
 
-use atproto::chat::{ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage};
+use atproto::chat::{
+    ChatMemberPage, ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage,
+};
 use atproto::poll::TokimekiPoll;
 use atproto::social::{
     ActorListPage, ActorSearchPage, NotificationPage, ProfileSummary, ThreadView,
@@ -351,6 +353,92 @@ async fn get_chat_unread_counts(state: State<'_, AppState>) -> Result<ChatUnread
 }
 
 #[tauri::command]
+async fn add_message_reaction(
+    convo: String,
+    message: String,
+    value: String,
+    state: State<'_, AppState>,
+) -> Result<ChatMessage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::add_message_reaction(&agent, &convo, &message, &value).await
+}
+
+#[tauri::command]
+async fn remove_message_reaction(
+    convo: String,
+    message: String,
+    value: String,
+    state: State<'_, AppState>,
+) -> Result<ChatMessage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::remove_message_reaction(&agent, &convo, &message, &value).await
+}
+
+#[tauri::command]
+async fn create_group_chat(
+    name: String,
+    members: Vec<String>,
+    state: State<'_, AppState>,
+) -> Result<ConvoSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::create_group_chat(&agent, &name, &members).await
+}
+
+#[tauri::command]
+async fn get_convo_members(
+    convo: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ChatMemberPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::fetch_convo_members(&agent, &convo, cursor).await
+}
+
+#[tauri::command]
+async fn add_group_members(
+    convo: String,
+    members: Vec<String>,
+    state: State<'_, AppState>,
+) -> Result<ConvoSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::add_group_chat_members(&agent, &convo, &members).await
+}
+
+#[tauri::command]
+async fn remove_group_member(
+    convo: String,
+    member: String,
+    state: State<'_, AppState>,
+) -> Result<ConvoSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::remove_group_chat_member(&agent, &convo, &member).await
+}
+
+#[tauri::command]
+async fn edit_group_name(
+    convo: String,
+    name: String,
+    state: State<'_, AppState>,
+) -> Result<ConvoSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::rename_group_chat(&agent, &convo, &name).await
+}
+
+#[tauri::command]
+async fn leave_convo(convo: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::leave_chat_convo(&agent, &convo).await
+}
+
+#[tauri::command]
 async fn get_post_thread(uri: String, state: State<'_, AppState>) -> Result<ThreadView, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -490,6 +578,7 @@ async fn create_post(
     reply_parent: Option<actions::PostReference>,
     quote: Option<actions::PostReference>,
     images: Option<Vec<actions::PostImageInput>>,
+    poll: Option<actions::PollInput>,
     state: State<'_, AppState>,
 ) -> Result<actions::CreatedPost, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
@@ -501,6 +590,7 @@ async fn create_post(
         reply_parent.as_ref(),
         quote.as_ref(),
         images.as_deref().unwrap_or(&[]),
+        poll.as_ref(),
     )
     .await
 }
@@ -585,6 +675,14 @@ pub fn run() {
             mark_convo_read,
             start_convo,
             get_chat_unread_counts,
+            add_message_reaction,
+            remove_message_reaction,
+            create_group_chat,
+            get_convo_members,
+            add_group_members,
+            remove_group_member,
+            edit_group_name,
+            leave_convo,
             get_post_thread,
             like_post,
             unlike_post,

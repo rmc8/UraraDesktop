@@ -24,7 +24,7 @@ pub use engagement::{
     bookmark_post, like_post, repost_post, unbookmark_post, unlike_post, unrepost_post,
 };
 pub use follow::{follow_actor, unfollow_actor};
-pub use post::{CreatedPost, PostImageInput, PostReference, create_post, delete_post};
+pub use post::{CreatedPost, PollInput, PostImageInput, PostReference, create_post, delete_post};
 pub use profile::{ProfileUpdateInput, update_profile};
 pub use standard_site::toggle_standard_site_reaction;
 

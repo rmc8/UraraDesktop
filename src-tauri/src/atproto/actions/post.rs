@@ -1,7 +1,12 @@
 use atrium_api::com::atproto::repo::create_record;
-use atrium_api::types::string::{Cid, Datetime, Nsid};
+use atrium_api::types::string::{Cid, Datetime, Nsid, RecordKey};
 use atrium_api::types::{TryIntoUnknown, Unknown};
 use serde::{Deserialize, Serialize};
+
+const POLL_COLLECTION: &str = "tech.tokimeki.poll.poll";
+const POLL_OPTIONS_MIN: usize = 2;
+const POLL_OPTIONS_MAX: usize = 4;
+const POLL_OPTION_MAX_CHARS: usize = 80;
 
 use crate::atproto::viewer::ViewerAgent;
 use crate::error::AppError;
@@ -25,6 +30,16 @@ pub struct PostReference {
 pub struct CreatedPost {
     pub uri: String,
     pub cid: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub poll_url: Option<String>,
+}
+
+/// Optional poll attached to a new post.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PollInput {
+    pub options: Vec<String>,
+    pub ends_at: String,
 }
 
 /// Image attachment supplied by the frontend as base64-encoded bytes.
@@ -292,6 +307,7 @@ fn build_images_embed(images: &[UploadedImage]) -> serde_json::Value {
     })
 }
 
+#[cfg(test)]
 pub(super) fn build_post_record(
     text: &str,
     reply_root: Option<&PostReference>,
@@ -300,10 +316,25 @@ pub(super) fn build_post_record(
     facets: Vec<serde_json::Value>,
     images: &[UploadedImage],
 ) -> Result<Unknown, String> {
+    build_post_record_with_poll(text, reply_root, reply_parent, quote, facets, images, None)
+}
+
+pub(super) fn build_post_record_with_poll(
+    text: &str,
+    reply_root: Option<&PostReference>,
+    reply_parent: Option<&PostReference>,
+    quote: Option<&PostReference>,
+    facets: Vec<serde_json::Value>,
+    images: &[UploadedImage],
+    poll_embed: Option<serde_json::Value>,
+) -> Result<Unknown, String> {
     if images.len() > MAX_POST_IMAGES {
         return Err("too many images".into());
     }
-    if text.is_empty() && quote.is_none() && images.is_empty() {
+    if poll_embed.is_some() && !images.is_empty() {
+        return Err("poll cannot be combined with images".into());
+    }
+    if text.is_empty() && quote.is_none() && images.is_empty() && poll_embed.is_none() {
         return Err("post text is empty".into());
     }
     if text.chars().count() > 3000 {
@@ -327,6 +358,18 @@ pub(super) fn build_post_record(
         }
         (None, None) => {}
         _ => return Err("reply requires both root and parent".into()),
+    }
+    if let Some(poll) = poll_embed {
+        if let Some(quote) = quote {
+            record["embed"] = serde_json::json!({
+                "$type": "app.bsky.embed.recordWithMedia",
+                "record": validate_post_ref(quote)?,
+                "media": poll,
+            });
+        } else {
+            record["embed"] = poll;
+        }
+        return record.try_into_unknown().map_err(|error| error.to_string());
     }
     match (quote, images.is_empty()) {
         (Some(quote), true) => {
@@ -353,6 +396,91 @@ pub(super) fn build_post_record(
     record.try_into_unknown().map_err(|error| error.to_string())
 }
 
+fn validate_poll_options(options: &[String]) -> Result<Vec<String>, String> {
+    if !(POLL_OPTIONS_MIN..=POLL_OPTIONS_MAX).contains(&options.len()) {
+        return Err("poll needs 2 to 4 options".into());
+    }
+    let mut cleaned = Vec::with_capacity(options.len());
+    for raw in options {
+        let option = raw.trim();
+        if option.is_empty() || option.chars().count() > POLL_OPTION_MAX_CHARS {
+            return Err("invalid poll option".into());
+        }
+        cleaned.push(option.to_string());
+    }
+    Ok(cleaned)
+}
+
+fn validate_poll_ends_at(ends_at: &str) -> Result<String, String> {
+    let ends_at = ends_at.trim();
+    if ends_at.is_empty() || ends_at.len() > 64 || !ends_at.contains('T') {
+        return Err("invalid poll end time".into());
+    }
+    Ok(ends_at.to_string())
+}
+
+fn generate_poll_rkey() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    const ALPHABET: &[u8; 32] = b"234567abcdefghijklmnopqrstuvwxyz";
+    let micros = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_micros())
+        .unwrap_or_default() as u64;
+    let mut value = (micros << 10) & 0x7FFF_FFFF_FFFF_FC00;
+    let mut out = [0u8; 13];
+    for index in (0..13).rev() {
+        out[index] = ALPHABET[(value & 31) as usize];
+        value >>= 5;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+fn build_poll_embed(url: &str, options: &[String]) -> serde_json::Value {
+    let title = format!(
+        "Poll: {}",
+        options
+            .iter()
+            .take(2)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" / ")
+    );
+    let description = format!("{}\nPowered by TOKIMEKI", options.join(" / "));
+    serde_json::json!({
+        "$type": "app.bsky.embed.external",
+        "external": {
+            "uri": url,
+            "title": title,
+            "description": description,
+        },
+    })
+}
+
+pub(super) fn build_poll_record(
+    post_uri: &str,
+    post_cid: &str,
+    options: &[String],
+    ends_at: &str,
+) -> Result<Unknown, String> {
+    validate_post_uri(post_uri)?;
+    post_cid
+        .parse::<Cid>()
+        .map_err(|_| "invalid post CID".to_string())?;
+    let options = validate_poll_options(options)?;
+    let ends_at = validate_poll_ends_at(ends_at)?;
+    let value = serde_json::json!({
+        "$type": POLL_COLLECTION,
+        "subject": {
+            "uri": post_uri,
+            "cid": post_cid,
+        },
+        "options": options,
+        "createdAt": Datetime::now().as_str(),
+        "endsAt": ends_at,
+    });
+    value.try_into_unknown().map_err(|error| error.to_string())
+}
+
 /// Create a new post, reply, or quote for the active account.
 ///
 /// # Errors
@@ -366,28 +494,59 @@ pub async fn create_post(
     reply_parent: Option<&PostReference>,
     quote: Option<&PostReference>,
     images: &[PostImageInput],
+    poll: Option<&PollInput>,
 ) -> Result<CreatedPost, AppError> {
     let text = text.trim();
     if images.len() > MAX_POST_IMAGES {
         return Err(AppError::Compose("too many images".into()));
     }
-    if text.is_empty() && quote.is_none() && images.is_empty() {
+    if text.is_empty() && quote.is_none() && images.is_empty() && poll.is_none() {
         return Err(AppError::Compose("post text is empty".into()));
     }
     if text.chars().count() > 3000 {
         return Err(AppError::Compose("post text is too long".into()));
     }
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let poll_plan = if let Some(poll) = poll {
+        if !images.is_empty() {
+            return Err(AppError::Compose(
+                "poll cannot be combined with images".into(),
+            ));
+        }
+        let options = validate_poll_options(&poll.options).map_err(AppError::Compose)?;
+        let ends_at = validate_poll_ends_at(&poll.ends_at).map_err(AppError::Compose)?;
+        let rkey = generate_poll_rkey();
+        let url = format!(
+            "https://poll.tokimeki.tech/p/{}/{}?options={}",
+            did.as_str(),
+            rkey,
+            options.len()
+        );
+        Some((rkey, url, options, ends_at))
+    } else {
+        None
+    };
     let uploaded = upload_post_images(agent, images).await?;
     let facets = build_facets(agent, text).await;
-    let record = build_post_record(text, reply_root, reply_parent, quote, facets, &uploaded)
-        .map_err(AppError::Compose)?;
-    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let poll_embed = poll_plan
+        .as_ref()
+        .map(|(_, url, options, _)| build_poll_embed(url, options));
+    let record = build_post_record_with_poll(
+        text,
+        reply_root,
+        reply_parent,
+        quote,
+        facets,
+        &uploaded,
+        poll_embed,
+    )
+    .map_err(AppError::Compose)?;
     let collection =
         Nsid::new(POST_COLLECTION.into()).map_err(|error| AppError::Compose(error.into()))?;
     let input = create_record::InputData {
         collection,
         record,
-        repo: did.into(),
+        repo: did.clone().into(),
         rkey: None,
         swap_commit: None,
         validate: None,
@@ -396,9 +555,43 @@ pub async fn create_post(
         .create_record(input.into())
         .await
         .map_err(AppError::Compose)?;
+    let post_uri = output.uri;
+    let post_cid = output.cid.as_ref().to_string();
+    if let Some((poll_rkey, poll_url, options, ends_at)) = poll_plan {
+        let poll_result = (|| -> Result<create_record::InputData, String> {
+            let collection = Nsid::new(POLL_COLLECTION.into()).map_err(|e| e.to_string())?;
+            let record = build_poll_record(&post_uri, &post_cid, &options, &ends_at)?;
+            let rkey = RecordKey::new(poll_rkey).map_err(|e| e.to_string())?;
+            Ok(create_record::InputData {
+                collection,
+                record,
+                repo: did.into(),
+                rkey: Some(rkey),
+                swap_commit: None,
+                validate: None,
+            })
+        })();
+        let poll_input = match poll_result {
+            Ok(input) => input,
+            Err(error) => {
+                let _ = super::delete_own_record(agent, &post_uri, POST_COLLECTION).await;
+                return Err(AppError::Compose(error));
+            }
+        };
+        if let Err(error) = agent.create_record(poll_input.into()).await {
+            let _ = super::delete_own_record(agent, &post_uri, POST_COLLECTION).await;
+            return Err(AppError::Compose(error));
+        }
+        return Ok(CreatedPost {
+            uri: post_uri,
+            cid: post_cid,
+            poll_url: Some(poll_url),
+        });
+    }
     Ok(CreatedPost {
-        uri: output.uri,
-        cid: output.cid.as_ref().to_string(),
+        uri: post_uri,
+        cid: post_cid,
+        poll_url: None,
     })
 }
 

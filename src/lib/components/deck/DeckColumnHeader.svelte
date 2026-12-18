@@ -9,9 +9,14 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-  import { type DeckColumn } from "$lib/domain/deckModel";
-import { openColumnSettings } from "$lib/state/deckUi.svelte";
-import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
+  import { isDeckFeedColumn, type DeckColumn } from "$lib/domain/deckModel";
+  import { openColumnSettings } from "$lib/state/deckUi.svelte";
+  import {
+    deck,
+    moveColumn,
+    removeColumn,
+    updateColumnSettings,
+  } from "$lib/state/deck.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import { startColumnDrag } from "$lib/state/deckDrag.svelte";
 
@@ -74,6 +79,25 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
         <SlidersHorizontal data-icon="inline-start" />
         {t("deck.settingsTitle")}
       </DropdownMenu.Item>
+      {#if isDeckFeedColumn(column)}
+        <DropdownMenu.Separator />
+        <DropdownMenu.CheckboxItem
+          checked={Boolean(column.settings?.hideReplies)}
+          disabled={preview}
+          onCheckedChange={(checked) =>
+            updateColumnSettings(column.id, { hideReplies: checked })}
+        >
+          {t("deck.hideReplies")}
+        </DropdownMenu.CheckboxItem>
+        <DropdownMenu.CheckboxItem
+          checked={Boolean(column.settings?.hideReposts)}
+          disabled={preview}
+          onCheckedChange={(checked) =>
+            updateColumnSettings(column.id, { hideReposts: checked })}
+        >
+          {t("deck.hideReposts")}
+        </DropdownMenu.CheckboxItem>
+      {/if}
       <DropdownMenu.Separator />
       <DropdownMenu.Item
         disabled={preview || refreshing || !refresh}

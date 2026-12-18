@@ -3,6 +3,11 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Send from "@lucide/svelte/icons/send";
+  import Settings2 from "@lucide/svelte/icons/settings-2";
+  import Users from "@lucide/svelte/icons/users";
+  import ChatMessageItem from "./ChatMessageItem.svelte";
+  import GroupSettingsDialog from "./GroupSettingsDialog.svelte";
+  import NewGroupDialog from "./NewGroupDialog.svelte";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
@@ -17,8 +22,14 @@
     loadMoreConvos,
     loadMoreMessages,
     sendChatMessage,
+    toggleMessageReaction,
   } from "$lib/state/chat.svelte";
-  import type { ChatMember, ConvoSummary } from "$lib/domain/chatModel";
+  import {
+    isGroupConvo,
+    type ChatMember,
+    type ChatMessage,
+    type ConvoSummary,
+  } from "$lib/domain/chatModel";
   import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
@@ -37,10 +48,15 @@
   );
   let draft = $state("");
   let messageScroll = $state<HTMLDivElement | null>(null);
+  let newGroupOpen = $state(false);
+  let groupSettingsOpen = $state(false);
 
   const selectedConvo = $derived(
     chatState.convos.find((convo) => convo.id === chatState.activeConvoId) ??
       null,
+  );
+  const activeIsGroup = $derived(
+    selectedConvo ? isGroupConvo(selectedConvo) : false,
   );
   const activeMember = $derived(
     selectedConvo ? otherMember(selectedConvo) : null,
@@ -83,6 +99,27 @@
     return [...name][0]?.toUpperCase() || "U";
   }
 
+  function convoTitle(convo: ConvoSummary): string {
+    if (isGroupConvo(convo)) {
+      return convo.name?.trim() || t("messages.groupChat");
+    }
+    return memberName(otherMember(convo));
+  }
+
+  function senderLabel(convo: ConvoSummary, message: ChatMessage): string {
+    if (message.senderDid === auth.account?.did) {
+      return auth.account?.displayName?.trim() || auth.account?.handle || "";
+    }
+    if (message.senderName?.trim()) return message.senderName.trim();
+    const member = convo.members.find((item) => item.did === message.senderDid);
+    return member ? memberName(member) : "";
+  }
+
+  function handleReaction(message: ChatMessage, value: string): void {
+    if (!selectedConvo) return;
+    void toggleMessageReaction(selectedConvo.id, message, value);
+  }
+
   function refresh() {
     if (preview) return;
     if (chatState.activeConvoId) {
@@ -116,6 +153,21 @@
   </Avatar>
 {/snippet}
 
+{#snippet convoAvatar(convo: ConvoSummary, sizeClass: string)}
+  {#if isGroupConvo(convo)}
+    <span
+      class={cn(
+        "grid shrink-0 place-items-center rounded-full bg-panel-2 text-ink-muted",
+        sizeClass,
+      )}
+    >
+      <Users />
+    </span>
+  {:else}
+    {@render memberAvatar(otherMember(convo), sizeClass)}
+  {/if}
+{/snippet}
+
 <div
   data-column-id={column.id}
   style={`width:${width}px;min-width:${width}px`}
@@ -125,7 +177,7 @@
     {column}
     {index}
     title={showThread && selectedConvo
-      ? memberName(activeMember)
+      ? convoTitle(selectedConvo)
       : t("nav.messages")}
     count={!showThread && chatState.status === "ready"
       ? chatState.convos.length
@@ -144,6 +196,18 @@
   {:else if auth.status !== "ready"}
     <TimelineState loading message={t("timeline.loading")} />
   {:else if !showThread}
+    <div class="shrink-0 border-b border-line px-4 py-2">
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={preview || !isTauriRuntime() || auth.status !== "ready"}
+        onclick={() => (newGroupOpen = true)}
+        class="h-8 w-full justify-center gap-1.5 rounded-lg border-line text-xs"
+      >
+        <Users data-icon="inline-start" />
+        {t("messages.newGroup")}
+      </Button>
+    </div>
     <div
       use:scrollMemory={scrollKey}
       class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
@@ -162,7 +226,6 @@
       {:else}
         <div>
           {#each chatState.convos as convo (convo.id)}
-            {@const member = otherMember(convo)}
             <button
               type="button"
               onclick={() => void loadMessages(convo.id)}
@@ -171,11 +234,11 @@
                 convo.id === chatState.activeConvoId && "bg-panel-2",
               )}
             >
-              {@render memberAvatar(member, "size-9")}
+              {@render convoAvatar(convo, "size-9")}
               <span class="min-w-0 flex-1">
                 <span class="flex items-baseline justify-between gap-2">
                   <span class="truncate text-sm font-medium">
-                    {memberName(member)}
+                    {convoTitle(convo)}
                   </span>
                   {#if convo.lastSentAt}
                     <span class="shrink-0 text-xs tabular-nums text-ink-faint">
@@ -229,17 +292,37 @@
       >
         <ArrowLeft />
       </Button>
-      {@render memberAvatar(activeMember, "size-7")}
+      {#if selectedConvo}
+        {@render convoAvatar(selectedConvo, "size-7")}
+      {/if}
       <span class="min-w-0 flex-1 leading-tight">
         <span class="block truncate text-sm font-medium">
-          {memberName(activeMember)}
+          {selectedConvo ? convoTitle(selectedConvo) : ""}
         </span>
-        {#if activeMember}
+        {#if activeIsGroup && selectedConvo}
+          <span class="block truncate text-xs text-ink-faint">
+            {t("messages.memberCount", {
+              count: selectedConvo.memberCount ?? selectedConvo.members.length,
+            })}
+          </span>
+        {:else if activeMember}
           <span class="block truncate text-xs text-ink-faint">
             @{activeMember.handle}
           </span>
         {/if}
       </span>
+      {#if activeIsGroup}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("messages.groupSettings")}
+          title={t("messages.groupSettings")}
+          onclick={() => (groupSettingsOpen = true)}
+          class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        >
+          <Settings2 />
+        </Button>
+      {/if}
     </div>
 
     {#if chatState.messagesStatus === "idle" ||
@@ -280,24 +363,16 @@
             </p>
           {:else}
             {#each chatState.messages as message (message.id)}
-              {@const own = message.senderDid === auth.account?.did}
-              <div class={own ? "flex justify-end" : "flex justify-start"}>
-                <div
-                  class={cn(
-                    "max-w-[85%] rounded-xl border px-3 py-2 text-sm leading-relaxed",
-                    own
-                      ? "rounded-br-sm border-line bg-panel text-ink"
-                      : "rounded-bl-sm border-line bg-panel-2 text-ink",
-                  )}
-                >
-                  <p class="whitespace-pre-wrap break-words">
-                    {message.text}
-                  </p>
-                  <p class="mt-1 text-xs tabular-nums text-ink-faint">
-                    {formatRelativeTime(message.sentAt)}
-                  </p>
-                </div>
-              </div>
+              <ChatMessageItem
+                {message}
+                own={message.senderDid === auth.account?.did}
+                showSender={activeIsGroup}
+                senderLabel={selectedConvo
+                  ? senderLabel(selectedConvo, message)
+                  : ""}
+                reacting={chatState.reacting}
+                onToggleReaction={handleReaction}
+              />
             {/each}
           {/if}
 
@@ -341,7 +416,17 @@
             })}
           </p>
         {/if}
+        {#if chatState.actionError}
+          <p class="mt-1 text-xs text-danger">
+            {t("messages.actionError", {
+              detail: chatState.actionError.detail ?? "",
+            })}
+          </p>
+        {/if}
       </form>
     {/if}
   {/if}
+
+  <NewGroupDialog bind:open={newGroupOpen} />
+  <GroupSettingsDialog bind:open={groupSettingsOpen} convo={selectedConvo} />
 </div>

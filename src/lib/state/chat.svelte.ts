@@ -1,13 +1,22 @@
 import {
   getChatUnreadCounts,
+  getConvoMembers as requestGetConvoMembers,
   getMessages,
   listConvos,
+  addGroupMembers as requestAddGroupMembers,
+  addMessageReaction as requestAddReaction,
+  createGroupChat as requestCreateGroupChat,
+  editGroupName as requestEditGroupName,
+  leaveConvo as requestLeaveConvo,
   markConvoRead as requestMarkConvoRead,
+  removeGroupMember as requestRemoveGroupMember,
+  removeMessageReaction as requestRemoveReaction,
   sendMessage,
   startConvo,
 } from "$lib/api/chat";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import type {
+  ChatMemberPage,
   ChatMessage,
   ChatStatus,
   ConvoSummary,
@@ -41,6 +50,8 @@ export const chatState = $state<{
   loadingMessagesMore: boolean;
   sending: boolean;
   sendError: AppError | null;
+  reacting: string | null;
+  actionError: AppError | null;
 }>({
   status: "idle",
   convos: [],
@@ -56,7 +67,17 @@ export const chatState = $state<{
   loadingMessagesMore: false,
   sending: false,
   sendError: null,
+  reacting: null,
+  actionError: null,
 });
+
+function replaceMessage(message: ChatMessage): void {
+  const index = chatState.messages.findIndex((item) => item.id === message.id);
+  if (index === -1) return;
+  const next = [...chatState.messages];
+  next[index] = message;
+  chatState.messages = next;
+}
 
 function upsertConvo(convo: ConvoSummary): void {
   const index = chatState.convos.findIndex((item) => item.id === convo.id);
@@ -314,6 +335,129 @@ export async function refreshChatUnread(): Promise<void> {
   }
 }
 
+export async function toggleMessageReaction(
+  convoId: string,
+  message: ChatMessage,
+  value: string,
+): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready" || chatState.reacting) return;
+  const myDid = auth.account?.did;
+  const mine = (message.reactions ?? []).some(
+    (reaction) => reaction.value === value && reaction.senderDid === myDid,
+  );
+  const key = `${message.id}:${value}`;
+  const selection = auth.selection;
+  chatState.reacting = key;
+  chatState.actionError = null;
+  try {
+    const updated = mine
+      ? await requestRemoveReaction(convoId, message.id, value)
+      : await requestAddReaction(convoId, message.id, value);
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    if (chatState.activeConvoId === convoId) replaceMessage(updated);
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+  } finally {
+    if (chatState.reacting === key) chatState.reacting = null;
+  }
+}
+
+export async function createGroupChat(
+  name: string,
+  members: string[],
+): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    const convo = await requestCreateGroupChat(name.trim(), members);
+    if (auth.status !== "ready" || auth.selection !== selection) return false;
+    upsertConvo(convo);
+    await loadMessages(convo.id);
+    return true;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return false;
+  }
+}
+
+async function updateActiveGroup(
+  convoId: string,
+  request: () => Promise<ConvoSummary>,
+): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    const updated = await request();
+    if (auth.status !== "ready" || auth.selection !== selection) return false;
+    upsertConvo(updated);
+    return true;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return false;
+  }
+}
+
+export function renameGroupChat(
+  convoId: string,
+  name: string,
+): Promise<boolean> {
+  return updateActiveGroup(convoId, () =>
+    requestEditGroupName(convoId, name.trim()),
+  );
+}
+
+export function addGroupMember(
+  convoId: string,
+  member: string,
+): Promise<boolean> {
+  return updateActiveGroup(convoId, () =>
+    requestAddGroupMembers(convoId, [member]),
+  );
+}
+
+export function removeGroupMember(
+  convoId: string,
+  memberDid: string,
+): Promise<boolean> {
+  return updateActiveGroup(convoId, () =>
+    requestRemoveGroupMember(convoId, memberDid),
+  );
+}
+
+export function fetchGroupMembers(
+  convoId: string,
+  cursor: string | null = null,
+): Promise<ChatMemberPage> {
+  return requestGetConvoMembers(convoId, cursor);
+}
+
+export async function leaveGroupChat(convoId: string): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    await requestLeaveConvo(convoId);
+    if (auth.status !== "ready" || auth.selection !== selection) return false;
+    chatState.convos = chatState.convos.filter((convo) => convo.id !== convoId);
+    if (chatState.activeConvoId === convoId) clearActiveConvo();
+    void refreshChatUnread();
+    return true;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return false;
+  }
+}
+
 export function clearActiveConvo(): void {
   chatState.activeConvoId = null;
   chatState.messagesStatus = "idle";
@@ -340,6 +484,8 @@ export function clearChat(): void {
   chatState.loadingMessagesMore = false;
   chatState.sending = false;
   chatState.sendError = null;
+  chatState.reacting = null;
+  chatState.actionError = null;
   chatUnread.accepted = 0;
   chatUnread.requests = 0;
 }

@@ -1,5 +1,8 @@
 use super::follow::build_follow_record;
-use super::post::{FacetCandidate, UploadedImage, build_post_record, decode_image, find_facets};
+use super::post::{
+    FacetCandidate, UploadedImage, build_poll_record, build_post_record,
+    build_post_record_with_poll, decode_image, find_facets,
+};
 use super::standard_site::build_standard_site_record;
 use super::*;
 
@@ -181,6 +184,90 @@ fn builds_image_and_record_with_media_embeds() {
 
     let too_many = vec![image; MAX_POST_IMAGES + 1];
     assert!(build_post_record("Hi", None, None, None, vec![], &too_many).is_err());
+}
+
+#[test]
+fn builds_poll_records_with_subject_options_and_end_time() {
+    let record = build_poll_record(
+        POST_URI,
+        POST_CID,
+        &["Yes".into(), " No ".into()],
+        "2026-01-02T00:00:00.000Z",
+    )
+    .unwrap();
+    let json = serde_json::to_value(record).unwrap();
+    assert_eq!(json["$type"], "tech.tokimeki.poll.poll");
+    assert_eq!(json["subject"]["uri"], POST_URI);
+    assert_eq!(json["subject"]["cid"], POST_CID);
+    assert_eq!(json["options"], serde_json::json!(["Yes", "No"]));
+    assert_eq!(json["endsAt"], "2026-01-02T00:00:00.000Z");
+
+    assert!(
+        build_poll_record(
+            POST_URI,
+            POST_CID,
+            &["Only".into()],
+            "2026-01-02T00:00:00.000Z"
+        )
+        .is_err()
+    );
+    assert!(
+        build_poll_record(
+            POST_URI,
+            POST_CID,
+            &["A".into(), " ".into()],
+            "2026-01-02T00:00:00.000Z"
+        )
+        .is_err()
+    );
+    assert!(build_poll_record(POST_URI, POST_CID, &["A".into(), "B".into()], "tomorrow").is_err());
+}
+
+#[test]
+fn embeds_polls_and_rejects_poll_with_images() {
+    let poll = serde_json::json!({
+        "$type": "app.bsky.embed.external",
+        "external": {
+            "uri": "https://poll.tokimeki.tech/p/did:plc:alice/abc",
+            "title": "Poll: Yes / No",
+            "description": "Yes / No"
+        }
+    });
+    let record =
+        build_post_record_with_poll("Vote", None, None, None, vec![], &[], Some(poll.clone()))
+            .unwrap();
+    let json = serde_json::to_value(record).unwrap();
+    assert_eq!(json["embed"], poll);
+
+    let quote = PostReference {
+        uri: POST_URI.into(),
+        cid: POST_CID.into(),
+    };
+    let combined = build_post_record_with_poll(
+        "Vote",
+        None,
+        None,
+        Some(&quote),
+        vec![],
+        &[],
+        Some(poll.clone()),
+    )
+    .unwrap();
+    let json = serde_json::to_value(combined).unwrap();
+    assert_eq!(json["embed"]["$type"], "app.bsky.embed.recordWithMedia");
+    assert_eq!(json["embed"]["record"]["uri"], POST_URI);
+    assert_eq!(json["embed"]["media"], poll);
+
+    let image = UploadedImage {
+        blob: serde_json::json!({}),
+        alt: String::new(),
+        width: None,
+        height: None,
+    };
+    assert!(
+        build_post_record_with_poll("Vote", None, None, None, vec![], &[image], Some(poll))
+            .is_err()
+    );
 }
 
 #[test]

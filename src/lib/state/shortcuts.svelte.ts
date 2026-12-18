@@ -3,6 +3,7 @@ import { openComposer } from "$lib/state/compose.svelte";
 import { deck } from "$lib/state/deck.svelte";
 import { deckUi } from "$lib/state/deckUi.svelte";
 import { layout } from "$lib/state/layout.svelte";
+import { postFocus, setPostFocus } from "$lib/state/postFocus.svelte";
 import {
   focusDeckColumn,
   openPrimaryView,
@@ -31,6 +32,7 @@ export const shortcutItems: ShortcutItem[] = [
     labelKey: "shortcuts.deckPrevNext",
     deckOnly: true,
   },
+  { keys: ["J", "K"], labelKey: "shortcuts.postNav" },
   { keys: ["?"], labelKey: "shortcuts.list" },
 ];
 
@@ -108,6 +110,44 @@ function focusColumnAt(index: number): void {
   if (column) focusDeckColumn(column.id);
 }
 
+function postScope(): ParentNode {
+  if (layout.mode === "deck" && deckUi.activeColumnId) {
+    const node = document.querySelector<HTMLElement>(
+      `[data-column-id="${CSS.escape(deckUi.activeColumnId)}"]`,
+    );
+    if (node) return node;
+  }
+  return document.querySelector("main") ?? document.body;
+}
+
+function movePostFocus(direction: 1 | -1): void {
+  const nodes = [
+    ...postScope().querySelectorAll<HTMLElement>("[data-post-id]"),
+  ];
+  if (nodes.length === 0) return;
+  let index = nodes.findIndex((node) => node.dataset.postId === postFocus.id);
+  if (index < 0) {
+    if (direction > 0) {
+      index = nodes.findIndex(
+        (node) => node.getBoundingClientRect().bottom > 0,
+      );
+      if (index < 0) index = 0;
+    } else {
+      let last = -1;
+      nodes.forEach((node, i) => {
+        if (node.getBoundingClientRect().top < window.innerHeight) last = i;
+      });
+      index = last >= 0 ? last : nodes.length - 1;
+    }
+  } else {
+    index = Math.min(nodes.length - 1, Math.max(0, index + direction));
+  }
+  const node = nodes[index];
+  if (!node) return;
+  setPostFocus(node.dataset.postId ?? null);
+  node.scrollIntoView({ block: "nearest" });
+}
+
 function handleKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) return;
   const mod = event.metaKey || event.ctrlKey;
@@ -168,6 +208,11 @@ function handleKeydown(event: KeyboardEvent): void {
   if (key === "c") {
     event.preventDefault();
     openComposer();
+    return;
+  }
+  if (key === "j" || key === "k") {
+    event.preventDefault();
+    movePostFocus(key === "j" ? 1 : -1);
     return;
   }
   if (key === "[" || event.code === "BracketLeft") {

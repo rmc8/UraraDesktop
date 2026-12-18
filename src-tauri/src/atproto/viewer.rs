@@ -20,8 +20,13 @@ use atrium_api::app::bsky::notification::{
 };
 use atrium_api::chat::bsky::convo::defs::MessageView;
 use atrium_api::chat::bsky::convo::{
-    get_convo_for_members, get_messages, get_unread_counts as get_convo_unread_counts, list_convos,
+    add_reaction, get_convo_for_members, get_convo_members, get_messages,
+    get_unread_counts as get_convo_unread_counts, leave_convo, list_convos, remove_reaction,
     send_message, update_read,
+};
+use atrium_api::chat::bsky::group::{
+    add_members as group_add_members, create_group, edit_group,
+    remove_members as group_remove_members,
 };
 use atrium_api::com::atproto::identity::resolve_handle;
 use atrium_api::com::atproto::repo::{
@@ -88,6 +93,13 @@ macro_rules! chat_call {
     ($agent:expr, $method:ident $(, $arg:expr)*) => {{
         let api = $agent.api_with_proxy(chat_service_did(), AtprotoServiceType::BskyChat);
         api.chat.bsky.convo.$method($($arg),*).await
+    }};
+}
+
+macro_rules! chat_group_call {
+    ($agent:expr, $method:ident $(, $arg:expr)*) => {{
+        let api = $agent.api_with_proxy(chat_service_did(), AtprotoServiceType::BskyChat);
+        api.chat.bsky.group.$method($($arg),*).await
     }};
 }
 
@@ -681,6 +693,131 @@ impl ViewerAgent {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, get_unread_counts, params),
             Self::Password { agent, .. } => chat_call!(agent, get_unread_counts, params),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_convo_members(
+        &self,
+        params: get_convo_members::Parameters,
+    ) -> Result<get_convo_members::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, get_convo_members, params),
+            Self::Password { agent, .. } => chat_call!(agent, get_convo_members, params),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn add_reaction(&self, input: add_reaction::Input) -> Result<MessageView, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, add_reaction, input),
+            Self::Password { agent, .. } => chat_call!(agent, add_reaction, input),
+        };
+        result
+            .map(|output| output.data.message)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn remove_reaction(
+        &self,
+        input: remove_reaction::Input,
+    ) -> Result<MessageView, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, remove_reaction, input),
+            Self::Password { agent, .. } => chat_call!(agent, remove_reaction, input),
+        };
+        result
+            .map(|output| output.data.message)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn leave_convo(
+        &self,
+        input: leave_convo::Input,
+    ) -> Result<leave_convo::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, leave_convo, input),
+            Self::Password { agent, .. } => chat_call!(agent, leave_convo, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn create_group(
+        &self,
+        input: create_group::Input,
+    ) -> Result<create_group::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, create_group, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, create_group, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn add_group_members(
+        &self,
+        input: group_add_members::Input,
+    ) -> Result<group_add_members::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, add_members, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, add_members, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn remove_group_members(
+        &self,
+        input: group_remove_members::Input,
+    ) -> Result<group_remove_members::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, remove_members, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, remove_members, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn edit_group(
+        &self,
+        input: edit_group::Input,
+    ) -> Result<edit_group::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, edit_group, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, edit_group, input),
         };
         result
             .map(|output| output.data)

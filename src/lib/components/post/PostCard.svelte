@@ -42,6 +42,7 @@
   } from "$lib/state/postActions.svelte";
   import { formatRelativeTime } from "$lib/domain/time";
   import { cn } from "$lib/domain/utils";
+  import { postFocus } from "$lib/state/postFocus.svelte";
 
   let { post, compact = false }: { post: TimelinePost; compact?: boolean } =
     $props();
@@ -108,9 +109,12 @@
 </script>
 
 <article
+  data-post-id={post.id}
   class={cn(
     "group border-b border-line transition-colors hover:bg-panel-2/60",
     compact ? "px-4 py-4" : "px-6 py-5",
+    postFocus.id === post.id &&
+      "bg-panel-2/50 ring-1 ring-inset ring-brand/40",
   )}
 >
   <div class="flex items-start gap-3">

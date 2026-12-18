@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DECK_COLUMN_WIDTHS, columnWidth } from "$lib/domain/deckModel";
 import { closeDeckAddDialog, closeDeckManage, deckAddUi, deckManageUi, deckUi, focusColumn, openDeckAddDialog, openDeckManage, setActiveColumn } from "$lib/state/deckUi.svelte";
-import { addColumn, deck, ensureColumn, hasColumnKind, hasFeedColumn, hasTargetColumn, initDeck, moveColumn, moveColumnTo, openProfileColumn, openThreadColumn, removeColumn, removeEphemeralColumns, switchDeckAccount, updateColumnSettings } from "$lib/state/deck.svelte";
+import { addColumn, deck, ensureColumn, hasColumnKind, hasFeedColumn, hasTargetColumn, initDeck, moveColumn, moveColumnTo, openProfileColumn, openThreadColumn, removeColumn, removeEphemeralColumns, setColumnTitle, switchDeckAccount, updateColumnSettings } from "$lib/state/deck.svelte";
 import { displayColumnTitle } from "$lib/domain/deckPresentation";
 
 import { searchColumnState } from "$lib/state/search.svelte";
@@ -452,6 +452,22 @@ describe("deck columns", () => {
     const restored = deck.columns.find((column) => column.kind === "search");
     expect(restored).toBeTruthy();
     expect(searchColumnState(restored!.id)).not.toBe(missing);
+  });
+
+  it("persists a display title on a column", () => {
+    const id = addColumn("search")!;
+    setColumnTitle(id, "  cats  ");
+
+    expect(deck.columns.find((column) => column.id === id)?.title).toBe(
+      "cats",
+    );
+    initDeck();
+    expect(deck.columns.find((column) => column.id === id)?.title).toBe(
+      "cats",
+    );
+
+    setColumnTitle(id, "");
+    expect(deck.columns.find((column) => column.id === id)?.title).toBeUndefined();
   });
 
   it("toggles deck dialog state from the sidebar actions", () => {

@@ -1,23 +1,31 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import ImagePlus from "@lucide/svelte/icons/image-plus";
+  import ListChecks from "@lucide/svelte/icons/list-checks";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
   import PostAvatar from "../post/PostAvatar.svelte";
   import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
   import { Card, CardContent } from "$lib/components/ui/card";
   import { Textarea } from "$lib/components/ui/textarea";
+  import { Input } from "$lib/components/ui/input";
   import { auth } from "$lib/state/auth.svelte";
   import { publishPost } from "$lib/state/compose.svelte";
-  import type {
-    ComposeImage,
-    ComposeMode,
-    PostRef,
+  import {
+    POLL_DURATIONS,
+    POLL_MAX_OPTIONS,
+    parseStoredDraft,
+    type ComposeImage,
+    type ComposeMode,
+    type PollDuration,
+    type PostRef,
   } from "$lib/domain/composeModel";
   import { toAppError, type AppError } from "$lib/domain/errors";
   import { t } from "$lib/state/i18n.svelte";
   import type { TimelinePost } from "$lib/domain/post";
+  import { cn } from "$lib/domain/utils";
 
   let {
     framed = true,
@@ -40,6 +48,8 @@
     id: string;
     file: File;
     url: string;
+    dataUrl: string;
+    mimeType: string;
     alt: string;
     width?: number;
     height?: number;
@@ -54,6 +64,10 @@
   let threadRoot = $state<PostRef | null>(null);
   let threadParent = $state<PostRef | null>(null);
   let threadActive = $state(false);
+  let pollActive = $state(false);
+  let pollOptions = $state<string[]>(["", ""]);
+  let pollDuration = $state<PollDuration>("1d");
+  let restoring = $state(false);
   let imageSeq = 0;
 
   const length = $derived([...draft].length);
@@ -63,10 +77,23 @@
       "U"
     ).toUpperCase(),
   );
+  const trimmedPollOptions = $derived(
+    pollOptions.map((option) => option.trim()).filter(Boolean),
+  );
+  const pollInvalid = $derived(pollActive && trimmedPollOptions.length < 2);
+  const pollConflict = $derived(pollActive && images.length > 0);
+  const altMissing = $derived(
+    images.length > 0 && images.some((image) => !image.alt.trim()),
+  );
   const canSubmit = $derived(
     !submitting &&
       length <= maxLength &&
-      (mode === "quote" || draft.trim().length > 0 || images.length > 0),
+      !pollInvalid &&
+      !pollConflict &&
+      (mode === "quote" ||
+        draft.trim().length > 0 ||
+        images.length > 0 ||
+        pollActive),
   );
   const contextLabel = $derived.by(() => {
     if (!target) return "";
@@ -84,29 +111,127 @@
       : null,
   );
   let loadedDraftKey = "";
+  let restoreSeq = 0;
 
   // Restore the stored draft once the active account is known.
   $effect(() => {
     const key = draftKey;
     if (!key || key === loadedDraftKey) return;
     loadedDraftKey = key;
+    const seq = ++restoreSeq;
+    restoring = true;
+    let raw: string | null = null;
     try {
-      draft = localStorage.getItem(key) ?? "";
+      raw = localStorage.getItem(key);
     } catch {
-      draft = "";
+      raw = null;
     }
+    const stored = parseStoredDraft(raw);
+    draft = stored.text;
+    threadRoot = stored.threadRoot ?? null;
+    threadParent = stored.threadParent ?? null;
+    threadActive = Boolean(stored.threadActive);
+    pollActive = Boolean(stored.poll?.options?.length);
+    pollOptions =
+      stored.poll?.options && stored.poll.options.length >= 2
+        ? stored.poll.options.slice(0, POLL_MAX_OPTIONS)
+        : ["", ""];
+    pollDuration = stored.poll?.duration ?? "1d";
+    clearImages();
+    imageError = null;
+    void (async () => {
+      const restored: DraftImage[] = [];
+      for (const [index, saved] of (stored.images ?? [])
+        .slice(0, maxImages)
+        .entries()) {
+        try {
+          const blob = await (await fetch(saved.dataUrl)).blob();
+          const ext = saved.mimeType.split("/")[1] ?? "img";
+          const file = new File([blob], `draft-${index}.${ext}`, {
+            type: saved.mimeType,
+          });
+          const url = URL.createObjectURL(file);
+          restored.push({
+            id: `img-restore-${seq}-${index}`,
+            file,
+            url,
+            dataUrl: saved.dataUrl,
+            mimeType: saved.mimeType,
+            alt: saved.alt ?? "",
+            width: saved.width,
+            height: saved.height,
+          });
+        } catch {
+          // Skip an unreadable stored image rather than losing the whole draft.
+        }
+      }
+      if (seq !== restoreSeq) {
+        for (const image of restored) URL.revokeObjectURL(image.url);
+        return;
+      }
+      images = restored;
+      restoring = false;
+    })();
   });
 
   // Persist new-post drafts per account as the user types.
   $effect(() => {
     const key = draftKey;
     const value = draft;
-    if (!key || key !== loadedDraftKey) return;
+    const savedImages = images.map((image) => ({
+      dataUrl: image.dataUrl,
+      mimeType: image.mimeType,
+      alt: image.alt,
+      width: image.width,
+      height: image.height,
+    }));
+    const root = threadRoot;
+    const parent = threadParent;
+    const active = threadActive;
+    const poll = pollActive
+      ? { options: [...pollOptions], duration: pollDuration }
+      : null;
+    if (restoring || !key || key !== loadedDraftKey) return;
     try {
-      if (value.trim()) localStorage.setItem(key, value);
-      else localStorage.removeItem(key);
+      const hasContent =
+        value.trim().length > 0 ||
+        savedImages.length > 0 ||
+        Boolean(root || parent || active || poll);
+      if (!hasContent) {
+        localStorage.removeItem(key);
+        return;
+      }
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          text: value,
+          images: savedImages,
+          threadRoot: root,
+          threadParent: parent,
+          threadActive: active,
+          poll,
+        }),
+      );
     } catch {
-      // storage may be unavailable in private contexts
+      // If storage is full, keep at least the text and thread state.
+      try {
+        if (value.trim()) {
+          localStorage.setItem(
+            key,
+            JSON.stringify({
+              text: value,
+              threadRoot: root,
+              threadParent: parent,
+              threadActive: active,
+              poll,
+            }),
+          );
+        } else {
+          localStorage.removeItem(key);
+        }
+      } catch {
+        // storage may be unavailable in private contexts
+      }
     }
   });
 
@@ -145,11 +270,22 @@
         continue;
       }
       const url = URL.createObjectURL(file);
-      const dims = await measureImage(url);
+      const [dims, dataUrl] = await Promise.all([
+        measureImage(url),
+        readFileDataUrl(file),
+      ]);
       imageSeq += 1;
       images = [
         ...images,
-        { id: `img-${imageSeq}`, file, url, alt: "", ...dims },
+        {
+          id: `img-${imageSeq}`,
+          file,
+          url,
+          dataUrl,
+          mimeType: file.type,
+          alt: "",
+          ...dims,
+        },
       ];
     }
   }
@@ -165,17 +301,39 @@
     if (found) found.alt = value;
   }
 
-  function fileToBase64(file: File): Promise<string> {
+  function readFileDataUrl(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
-        const result = typeof reader.result === "string" ? reader.result : "";
-        const comma = result.indexOf(",");
-        resolve(comma >= 0 ? result.slice(comma + 1) : result);
+        resolve(typeof reader.result === "string" ? reader.result : "");
       };
       reader.onerror = () => reject(reader.error ?? new Error("read failed"));
       reader.readAsDataURL(file);
     });
+  }
+
+  async function fileToBase64(file: File): Promise<string> {
+    const result = await readFileDataUrl(file);
+    const comma = result.indexOf(",");
+    return comma >= 0 ? result.slice(comma + 1) : result;
+  }
+
+  function setPollOption(index: number, value: string) {
+    pollOptions = pollOptions.map((option, current) =>
+      current === index ? value : option,
+    );
+  }
+
+  function addPollOption() {
+    if (pollOptions.length < POLL_MAX_OPTIONS) {
+      pollOptions = [...pollOptions, ""];
+    }
+  }
+
+  function removePollOption(index: number) {
+    if (pollOptions.length > 2) {
+      pollOptions = pollOptions.filter((_, current) => current !== index);
+    }
   }
 
   function finishThread() {
@@ -204,12 +362,19 @@
         threadRoot && threadParent
           ? { replyRoot: threadRoot, replyParent: threadParent }
           : {};
+      const poll = pollActive
+        ? { options: trimmedPollOptions, duration: pollDuration }
+        : undefined;
       const created = await publishPost(draft, mode, target, {
         images: payloadImages,
         ...thread,
+        poll,
       });
       draft = "";
       clearImages();
+      pollActive = false;
+      pollOptions = ["", ""];
+      pollDuration = "1d";
       imageError = null;
       if (mode === "new") {
         threadRoot = threadRoot ?? created;
@@ -281,6 +446,82 @@
         aria-label={t("compose.placeholder")}
         class="min-h-0 resize-none border-0 bg-transparent px-0 py-0 text-sm leading-relaxed text-ink placeholder:text-ink-faint focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-60"
       ></Textarea>
+      {#if pollActive}
+        <div
+          class="mt-2 flex flex-col gap-2 rounded-lg border border-line bg-panel-2/40 p-3"
+        >
+          {#each pollOptions as option, index (index)}
+            <div class="flex items-center gap-2">
+              <Input
+                value={option}
+                oninput={(event) =>
+                  setPollOption(index, event.currentTarget.value)}
+                maxlength={25}
+                disabled={submitting}
+                placeholder={t("compose.pollOption", { index: index + 1 })}
+                aria-label={t("compose.pollOption", { index: index + 1 })}
+                class="h-8 min-w-0 flex-1 rounded-md text-sm"
+              />
+              {#if pollOptions.length > 2}
+                <button
+                  type="button"
+                  onclick={() => removePollOption(index)}
+                  disabled={submitting}
+                  aria-label={t("compose.pollRemoveOption", {
+                    index: index + 1,
+                  })}
+                  title={t("compose.pollRemoveOption", { index: index + 1 })}
+                  class="grid size-7 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink disabled:opacity-60"
+                >
+                  <X />
+                </button>
+              {/if}
+            </div>
+          {/each}
+          <div class="flex items-center justify-between gap-2">
+            {#if pollOptions.length < POLL_MAX_OPTIONS}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={submitting}
+                onclick={addPollOption}
+                class="h-7 gap-1.5 rounded-md px-2 text-xs text-ink-muted hover:text-ink"
+              >
+                <Plus data-icon="inline-start" />
+                {t("compose.pollAddOption")}
+              </Button>
+            {:else}
+              <span></span>
+            {/if}
+            <label class="flex items-center gap-2 text-xs text-ink-muted">
+              <span>{t("compose.pollDuration")}</span>
+              <select
+                value={pollDuration}
+                onchange={(event) =>
+                  (pollDuration = event.currentTarget.value as PollDuration)}
+                disabled={submitting}
+                aria-label={t("compose.pollDuration")}
+                class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+              >
+                {#each POLL_DURATIONS as duration (duration.id)}
+                  <option value={duration.id}>{t(duration.labelKey)}</option>
+                {/each}
+              </select>
+            </label>
+          </div>
+          {#if pollInvalid}
+            <p class="text-xs leading-relaxed text-danger">
+              {t("compose.pollNeedsOptions")}
+            </p>
+          {/if}
+          {#if pollConflict}
+            <p class="text-xs leading-relaxed text-danger">
+              {t("compose.pollImagesConflict")}
+            </p>
+          {/if}
+        </div>
+      {/if}
       {#if images.length > 0}
         <div class="mt-2 grid grid-cols-2 gap-2">
           {#each images as image (image.id)}
@@ -317,6 +558,11 @@
           {/each}
         </div>
       {/if}
+      {#if altMissing}
+        <p class="mt-1 text-xs leading-relaxed text-ink-faint">
+          {t("compose.altMissing")}
+        </p>
+      {/if}
       {#if imageError}
         <p class="mt-1 text-xs leading-relaxed text-danger">{imageError}</p>
       {/if}
@@ -338,13 +584,31 @@
           type="button"
           variant="ghost"
           size="icon-sm"
-          disabled={submitting || images.length >= maxImages}
+          disabled={submitting || images.length >= maxImages || pollActive}
           onclick={() => fileInput?.click()}
           aria-label={t("compose.addImage")}
           title={t("compose.addImage")}
           class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
         >
           <ImagePlus />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={submitting || (images.length > 0 && !pollActive)}
+          onclick={() => (pollActive = !pollActive)}
+          aria-pressed={pollActive}
+          aria-label={t("compose.pollToggle")}
+          title={t("compose.pollToggle")}
+          class={cn(
+            "size-8 rounded-lg hover:bg-panel-2",
+            pollActive
+              ? "bg-brand-soft text-brand hover:text-brand"
+              : "text-ink-faint hover:text-ink",
+          )}
+        >
+          <ListChecks />
         </Button>
         <span class="font-mono text-xs tabular-nums text-ink-faint">
           {images.length} / {maxImages}
