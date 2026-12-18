@@ -2,9 +2,11 @@ import { isQuickFilterId, type QuickFilterId } from "$lib/domain/quickFilter";
 
 export const quickFilterState = $state<{
   active: QuickFilterId[];
-}>({ active: [] });
+  activeLocalFeedId: string | null;
+}>({ active: [], activeLocalFeedId: null });
 
 export function toggleQuickFilter(id: QuickFilterId): void {
+  quickFilterState.activeLocalFeedId = null;
   quickFilterState.active = quickFilterState.active.includes(id)
     ? quickFilterState.active.filter((item) => item !== id)
     : [...quickFilterState.active, id];
@@ -12,6 +14,15 @@ export function toggleQuickFilter(id: QuickFilterId): void {
 
 export function clearQuickFilters(): void {
   quickFilterState.active = [];
+  quickFilterState.activeLocalFeedId = null;
+}
+
+export function applyQuickFilterPreset(
+  id: string,
+  filters: readonly QuickFilterId[],
+): void {
+  quickFilterState.active = [...filters];
+  quickFilterState.activeLocalFeedId = id;
 }
 
 export function restoreQuickFilters(raw: string | null): void {

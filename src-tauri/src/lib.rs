@@ -656,6 +656,24 @@ async fn get_starter_pack(
 }
 
 #[tauri::command]
+async fn create_starter_pack(
+    name: String,
+    description: String,
+    members: Option<Vec<String>>,
+    state: State<'_, AppState>,
+) -> Result<starter_pack::CreatedStarterPack, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    starter_pack::create_starter_pack(
+        &agent,
+        &name,
+        &description,
+        members.as_deref().unwrap_or(&[]),
+    )
+    .await
+}
+
+#[tauri::command]
 async fn follow_starter_pack(
     uri: String,
     state: State<'_, AppState>,
@@ -1299,6 +1317,7 @@ pub fn run() {
             get_actor_starter_packs,
             get_starter_pack,
             follow_starter_pack,
+            create_starter_pack,
             like_post,
             unlike_post,
             repost_post,

@@ -3,6 +3,7 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Compass from "@lucide/svelte/icons/compass";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Plus from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -16,6 +17,7 @@
   } from "$lib/state/navigation.svelte";
   import { exploreState, loadExploreFeeds } from "$lib/state/explore.svelte";
   import {
+    openCreateStarterPack,
     starterPackSearchState,
     searchStarterPacks,
   } from "$lib/state/starterPack.svelte";
@@ -221,6 +223,16 @@
               class="h-10 rounded-lg px-4 text-sm font-medium"
             >
               {t("explore.packsSearch")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onclick={openCreateStarterPack}
+              class="h-10 gap-1.5 rounded-lg border-line px-3 text-sm"
+            >
+              <Plus data-icon="inline-start" />
+              {t("starterPack.create")}
             </Button>
           </form>
 

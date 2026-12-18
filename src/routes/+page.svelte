@@ -26,6 +26,8 @@
   import OnboardingDialog from "$lib/components/app/OnboardingDialog.svelte";
   import SupportDialog from "$lib/components/app/SupportDialog.svelte";
   import BskyStatusBanner from "$lib/components/app/BskyStatusBanner.svelte";
+  import CreateStarterPackDialog from "$lib/components/profile/CreateStarterPackDialog.svelte";
+  import LocalFeedBuilderDialog from "$lib/components/feed/LocalFeedBuilderDialog.svelte";
   import Sidebar from "$lib/components/app/Sidebar.svelte";
   import ThreadDetailView from "$lib/components/thread/ThreadDetailView.svelte";
   import TimelineLoadMore from "$lib/components/post/TimelineLoadMore.svelte";
@@ -276,6 +278,10 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 <OnboardingDialog />
 
 <SupportDialog />
+
+<CreateStarterPackDialog />
+
+<LocalFeedBuilderDialog />
 
 <CommandPalette />
 

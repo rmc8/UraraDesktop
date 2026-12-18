@@ -156,6 +156,7 @@ src-tauri/                    Tauri + Rust backend
 - [x] Post inspector, onboarding tour, starter pack search, and support links
 - [x] Custom accent colors, deck icon/auto-scroll settings, and Bluesky incident banner
 - [x] ATProto explorer with record/collection lookup and filtered Jetstream live events
+- [x] Starter pack creation dialog and saved local feed filter presets
 - [x] Repost menu with quote posting
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)

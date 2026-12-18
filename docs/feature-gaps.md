@@ -11,9 +11,11 @@ still missing in UraraDesktop unless noted.
   profile badge).
 - [x] Report post / account — reference: Urara `PostDialogs.kt`, tokimeki
   `lib/components/report/ReportModal.svelte`.
-- [x] Starter packs (view, follow all, search) — detail view, follow-all,
-  profile tab, URI opener, and starter pack search in Explore are implemented.
-  Creating new packs in-app is still open.
+- [x] Starter packs (view, follow all, search, create) — detail view,
+  follow-all, profile tab, URI opener, and starter pack search in Explore are
+  implemented. Creating a pack from Explore creates a backing list, adds
+  members, publishes the starter pack record, and rolls back the list on
+  failure.
 - [x] Mute a thread — thread view/column toggle and muted notice implemented.
 - [x] Post likes / reposts / quotes lists — post menu opens a tabbed dialog
   with pagination.
@@ -57,8 +59,10 @@ and a translation language setting in local preferences.
   time; editing existing threadgate/postgate records is still open.
 - [ ] Whispers — intentionally not implemented; requires the external TOKIMEKI
   schedule/whisper API and service-auth flow.
-- [ ] Feed builder (custom feed creation) — reference: tokimeki
-  `lib/components/feedbuilder/FeedBuilder.svelte`.
+- [x] Feed builder (local filter presets) — create named presets that combine
+  the quick filters (media-only, hide reposts/replies, Japanese-only), apply
+  them from the filter bar, and persist per account. Publishing custom feed
+  generators to PDS remains open.
 - [x] Deck extras (column catalog, icon picker, auto-scroll, tiling) — column
   catalog and add-column flows already existed; icon picker and per-column
   auto-scroll interval were added. Tiling grid mode remains open.

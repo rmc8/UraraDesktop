@@ -5,6 +5,8 @@
   import Compass from "@lucide/svelte/icons/compass";
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import Heart from "@lucide/svelte/icons/heart";
+  import ListFilter from "@lucide/svelte/icons/list-filter";
+  import UserPlus from "@lucide/svelte/icons/user-plus";
   import History from "@lucide/svelte/icons/history";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
@@ -42,6 +44,8 @@
   import { openSettings, type SettingsTab } from "$lib/state/settings.svelte";
   import { reopenOnboarding } from "$lib/state/onboarding.svelte";
   import { openSupportDialog } from "$lib/state/support.svelte";
+  import { openLocalFeedBuilder } from "$lib/state/localFeeds.svelte";
+  import { openCreateStarterPack } from "$lib/state/starterPack.svelte";
   import { openShortcutsDialog } from "$lib/state/shortcuts.svelte";
   import { singleView } from "$lib/state/singleView.svelte";
   import { setThemePreference } from "$lib/state/theme.svelte";
@@ -186,6 +190,22 @@
         icon: EyeOff,
         keywords: "zen focus hide sidebar",
         run: () => setLocalPref("zenMode", !localPrefs.zenMode),
+      },
+      {
+        id: "action-local-feeds",
+        label: t("localFeeds.builderTitle"),
+        group: actionsGroup,
+        icon: ListFilter,
+        keywords: "feed builder local filters custom timeline",
+        run: openLocalFeedBuilder,
+      },
+      {
+        id: "action-create-starter-pack",
+        label: t("starterPack.createTitle"),
+        group: actionsGroup,
+        icon: UserPlus,
+        keywords: "starter pack create list people",
+        run: openCreateStarterPack,
       },
       {
         id: "action-support",

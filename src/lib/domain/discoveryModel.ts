@@ -49,6 +49,13 @@ export interface StarterPackDetail {
   feeds: ActorFeedSummary[];
 }
 
+export interface CreatedStarterPack {
+  uri: string;
+  listUri: string;
+  added: number;
+  failed: string[];
+}
+
 export interface FollowStarterPackResult {
   followed: number;
   alreadyFollowing: number;

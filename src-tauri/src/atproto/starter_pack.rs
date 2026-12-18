@@ -4,10 +4,12 @@ use atrium_api::app::bsky::graph::get_list;
 use atrium_api::app::bsky::graph::get_starter_pack;
 use atrium_api::app::bsky::graph::search_starter_packs;
 use atrium_api::app::bsky::graph::starterpack::RecordData as StarterPackRecord;
-use atrium_api::types::{Object, TryFromUnknown};
+use atrium_api::com::atproto::repo::{create_record, delete_record};
+use atrium_api::types::string::{Datetime, Nsid};
+use atrium_api::types::{Object, TryFromUnknown, TryIntoUnknown, Unknown};
 use serde::Serialize;
 
-use crate::atproto::actions::follow_actor;
+use crate::atproto::actions::{add_list_member, create_list, follow_actor};
 use crate::atproto::social::{ActorFeedSummary, ActorSummary, map_actor_summary, parse_actor};
 use crate::atproto::timeline::is_http_url;
 use crate::atproto::viewer::ViewerAgent;
@@ -61,6 +63,16 @@ pub struct StarterPackDetail {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub members_cursor: Option<String>,
     pub feeds: Vec<ActorFeedSummary>,
+}
+
+/// Result of creating a starter pack from a new curated list.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedStarterPack {
+    pub uri: String,
+    pub list_uri: String,
+    pub added: usize,
+    pub failed: Vec<String>,
 }
 
 /// Result of following everyone in a starter pack.
@@ -354,6 +366,101 @@ async fn collect_pack_members(
         }
     }
     Ok(result)
+}
+
+pub(super) fn build_starter_pack_record(
+    name: &str,
+    description: Option<&str>,
+    list_uri: &str,
+) -> Result<Unknown, String> {
+    let mut value = serde_json::json!({
+        "$type": "app.bsky.graph.starterpack",
+        "name": name,
+        "list": list_uri,
+        "createdAt": Datetime::now().as_str(),
+    });
+    if let Some(description) = description {
+        value["description"] = serde_json::Value::String(description.to_string());
+    }
+    value.try_into_unknown().map_err(|error| error.to_string())
+}
+
+/// Create a starter pack and its curated member list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when validation, list creation, or record
+/// creation fails.
+pub async fn create_starter_pack(
+    agent: &ViewerAgent,
+    name: &str,
+    description: &str,
+    members: &[String],
+) -> Result<CreatedStarterPack, AppError> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err(AppError::Timeline("invalid starter pack name".into()));
+    }
+    let description = description.trim();
+    if description.chars().count() > 3000 {
+        return Err(AppError::Timeline(
+            "starter pack description is too long".into(),
+        ));
+    }
+    let description = (!description.is_empty()).then_some(description);
+    let list_uri = create_list(agent, name, description.unwrap_or("")).await?;
+    let mut added = 0usize;
+    let mut failed = Vec::new();
+    for raw in members {
+        let member = raw.trim();
+        if member.is_empty() {
+            continue;
+        }
+        match add_list_member(agent, &list_uri, member).await {
+            Ok(_) => added += 1,
+            Err(error) => failed.push(format!("{member}: {}", error.detail().unwrap_or("failed"))),
+        }
+    }
+    let repo = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let record =
+        build_starter_pack_record(name, description, &list_uri).map_err(AppError::Timeline)?;
+    let collection = Nsid::new("app.bsky.graph.starterpack".into())
+        .map_err(|error| AppError::Timeline(error.into()))?;
+    let input = create_record::InputData {
+        collection,
+        record,
+        repo: repo.clone().into(),
+        rkey: None,
+        swap_commit: None,
+        validate: None,
+    };
+    match agent.create_record(input.into()).await {
+        Ok(output) => Ok(CreatedStarterPack {
+            uri: output.uri,
+            list_uri,
+            added,
+            failed,
+        }),
+        Err(error) => {
+            if let Ok((repo_ref, collection, rkey)) =
+                crate::atproto::actions::parse_at_uri(&list_uri)
+            {
+                let _ = agent
+                    .delete_record(
+                        delete_record::InputData {
+                            collection,
+                            repo: repo_ref,
+                            rkey,
+                            swap_commit: None,
+                            swap_record: None,
+                        }
+                        .into(),
+                    )
+                    .await;
+            }
+            Err(AppError::Timeline(error))
+        }
+    }
 }
 
 /// Follow every actor in a starter pack who is not already followed.

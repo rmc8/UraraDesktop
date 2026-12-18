@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   ActorFeedSummary,
   ActorListSummary,
+  CreatedStarterPack,
   FollowStarterPackResult,
   StarterPackDetail,
   StarterPackSummary,
@@ -19,6 +20,18 @@ export function getActorStarterPacks(
   actor: string,
 ): Promise<StarterPackSummary[]> {
   return invoke<StarterPackSummary[]>("get_actor_starter_packs", { actor });
+}
+
+export function createStarterPack(
+  name: string,
+  description: string,
+  members: string[],
+): Promise<CreatedStarterPack> {
+  return invoke<CreatedStarterPack>("create_starter_pack", {
+    name,
+    description,
+    members,
+  });
 }
 
 export function searchStarterPacks(

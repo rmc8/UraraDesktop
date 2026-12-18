@@ -1,4 +1,5 @@
 import {
+  createStarterPack as requestCreateStarterPack,
   followStarterPack,
   getStarterPack,
   searchStarterPacks as requestSearchStarterPacks,
@@ -6,6 +7,7 @@ import {
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import type {
+  CreatedStarterPack,
   FollowStarterPackResult,
   StarterPackDetail,
   StarterPackSummary,
@@ -104,6 +106,61 @@ export async function followAllStarterPack(uri: string): Promise<void> {
     }
   } finally {
     if (starterPackState.uri === uri) starterPackState.following = false;
+  }
+}
+
+export const starterPackCreateUi = $state<{
+  open: boolean;
+  saving: boolean;
+  error: AppError | null;
+  created: CreatedStarterPack | null;
+}>({
+  open: false,
+  saving: false,
+  error: null,
+  created: null,
+});
+
+export function openCreateStarterPack(): void {
+  starterPackCreateUi.open = true;
+  starterPackCreateUi.error = null;
+  starterPackCreateUi.created = null;
+}
+
+export function closeCreateStarterPack(): void {
+  starterPackCreateUi.open = false;
+}
+
+export async function createStarterPack(
+  name: string,
+  description: string,
+  members: string[],
+): Promise<void> {
+  if (
+    !isTauriRuntime() ||
+    auth.status !== "ready" ||
+    starterPackCreateUi.saving
+  ) {
+    return;
+  }
+  const selection = auth.selection;
+  starterPackCreateUi.saving = true;
+  starterPackCreateUi.error = null;
+  starterPackCreateUi.created = null;
+  try {
+    const created = await requestCreateStarterPack(
+      name.trim(),
+      description.trim(),
+      members.map((member) => member.trim()).filter(Boolean),
+    );
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    starterPackCreateUi.created = created;
+  } catch (error) {
+    if (auth.selection === selection) {
+      starterPackCreateUi.error = toAppError(error, "timeline");
+    }
+  } finally {
+    starterPackCreateUi.saving = false;
   }
 }
 
