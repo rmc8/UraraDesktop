@@ -28,6 +28,7 @@ export type SettingsTab =
   | "display"
   | "content"
   | "moderation"
+  | "shortcuts"
   | "account";
 
 export const settingsUi = $state<{ open: boolean; tab: SettingsTab }>({

@@ -7,6 +7,9 @@
   import Link from "@lucide/svelte/icons/link";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Play from "@lucide/svelte/icons/play";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import ZoomIn from "@lucide/svelte/icons/zoom-in";
+  import ZoomOut from "@lucide/svelte/icons/zoom-out";
   import Plus from "@lucide/svelte/icons/plus";
   import { openUrl } from "$lib/api/opener";
   import EmbedLoop from "./EmbedLoop.svelte";
@@ -49,6 +52,8 @@
 
   let viewerOpen = $state(false);
   let viewerIndex = $state(0);
+  let viewerZoom = $state(1);
+  let pointerStartX: number | null = null;
   let showPlayer = $state(false);
 
   const externalEmbed = $derived(embed.kind === "external" ? embed : null);
@@ -100,12 +105,38 @@
 
   function openImage(index: number) {
     viewerIndex = index;
+    viewerZoom = 1;
     viewerOpen = true;
   }
 
   function stepImage(delta: number) {
     if (images.length < 2) return;
     viewerIndex = (viewerIndex + delta + images.length) % images.length;
+    viewerZoom = 1;
+  }
+
+  function setZoom(next: number) {
+    viewerZoom = Math.min(4, Math.max(1, Math.round(next * 100) / 100));
+  }
+
+  function handleWheel(event: WheelEvent) {
+    if (!viewerOpen) return;
+    event.preventDefault();
+    setZoom(viewerZoom + (event.deltaY < 0 ? 0.25 : -0.25));
+  }
+
+  function handlePointerDown(event: PointerEvent) {
+    if (event.pointerType === "mouse") return;
+    pointerStartX = event.clientX;
+  }
+
+  function handlePointerUp(event: PointerEvent) {
+    if (pointerStartX === null) return;
+    const delta = event.clientX - pointerStartX;
+    pointerStartX = null;
+    if (Math.abs(delta) < 48) return;
+    if (viewerZoom > 1) return;
+    stepImage(delta < 0 ? 1 : -1);
   }
 
   function handleKeydown(event: KeyboardEvent) {
@@ -116,6 +147,15 @@
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
       stepImage(1);
+    } else if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      setZoom(viewerZoom + 0.25);
+    } else if (event.key === "-" || event.key === "_") {
+      event.preventDefault();
+      setZoom(viewerZoom - 0.25);
+    } else if (event.key === "0") {
+      event.preventDefault();
+      viewerZoom = 1;
     }
   }
 
@@ -447,19 +487,69 @@
     class="w-auto max-w-[min(92vw,960px)] gap-3 p-4 sm:max-w-[min(92vw,960px)]"
   >
     <Dialog.Header class="gap-1 pr-8">
-      <Dialog.Title class="text-sm font-medium text-ink">
-        {t("embed.imageViewer")}
-      </Dialog.Title>
-      {#if activeImage}
-        <Dialog.Description class="text-xs text-ink-muted">
-          {t("embed.imageCounter", {
-            current: viewerIndex + 1,
-            total: images.length,
-          })}
-        </Dialog.Description>
-      {/if}
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-col gap-1">
+          <Dialog.Title class="text-sm font-medium text-ink">
+            {t("embed.imageViewer")}
+          </Dialog.Title>
+          {#if activeImage}
+            <Dialog.Description class="text-xs text-ink-muted">
+              {t("embed.imageCounter", {
+                current: viewerIndex + 1,
+                total: images.length,
+              })}
+            </Dialog.Description>
+          {/if}
+        </div>
+        <div class="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("embed.zoomOut")}
+            title={t("embed.zoomOut")}
+            disabled={viewerZoom <= 1}
+            onclick={() => setZoom(viewerZoom - 0.25)}
+            class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink disabled:opacity-40"
+          >
+            <ZoomOut />
+          </Button>
+          <span class="w-12 text-center font-mono text-xs tabular-nums text-ink-muted">
+            {Math.round(viewerZoom * 100)}%
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("embed.zoomIn")}
+            title={t("embed.zoomIn")}
+            disabled={viewerZoom >= 4}
+            onclick={() => setZoom(viewerZoom + 0.25)}
+            class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink disabled:opacity-40"
+          >
+            <ZoomIn />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("embed.zoomReset")}
+            title={t("embed.zoomReset")}
+            disabled={viewerZoom === 1}
+            onclick={() => setZoom(1)}
+            class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink disabled:opacity-40"
+          >
+            <RotateCcw />
+          </Button>
+        </div>
+      </div>
     </Dialog.Header>
-    <div class="flex items-center justify-center gap-2">
+    <div
+      role="group"
+      aria-label={t("embed.imageViewer")}
+      class="flex items-center justify-center gap-2"
+      onpointerdown={handlePointerDown}
+      onpointerup={handlePointerUp}
+      onwheel={handleWheel}
+      ondblclick={() => setZoom(viewerZoom === 1 ? 2 : 1)}
+    >
       {#if images.length > 1}
         <Button
           variant="ghost"
@@ -472,11 +562,14 @@
         </Button>
       {/if}
       {#if activeImage}
-        <img
-          src={activeImage.url}
-          alt={activeImage.alt}
-          class="block max-h-[72vh] min-w-0 max-w-full rounded-lg bg-canvas object-contain"
-        />
+        <div class="max-h-[72vh] min-w-0 max-w-full overflow-auto rounded-lg bg-canvas">
+          <img
+            src={activeImage.url}
+            alt={activeImage.alt}
+            class="mx-auto block max-h-[72vh] max-w-full origin-center object-contain transition-transform"
+            style="transform: scale({viewerZoom});"
+          />
+        </div>
       {/if}
       {#if images.length > 1}
         <Button

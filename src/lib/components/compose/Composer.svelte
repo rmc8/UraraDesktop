@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
+  import Clock from "@lucide/svelte/icons/clock";
   import FilePen from "@lucide/svelte/icons/file-pen";
   import Film from "@lucide/svelte/icons/film";
   import ImagePlus from "@lucide/svelte/icons/image-plus";
@@ -9,6 +10,7 @@
   import SmilePlus from "@lucide/svelte/icons/smile-plus";
   import X from "@lucide/svelte/icons/x";
   import DraftsDialog from "./DraftsDialog.svelte";
+  import ScheduleDialog from "./ScheduleDialog.svelte";
   import EmojiPicker from "./EmojiPicker.svelte";
   import GifPicker from "./GifPicker.svelte";
   import PostAvatar from "../post/PostAvatar.svelte";
@@ -44,6 +46,7 @@
     upsertDraft,
     type DraftEntry,
   } from "$lib/state/drafts.svelte";
+  import { addScheduledPost } from "$lib/state/scheduledPosts.svelte";
   import { toAppError, type AppError } from "$lib/domain/errors";
   import { t } from "$lib/state/i18n.svelte";
   import type { TimelinePost } from "$lib/domain/post";
@@ -100,6 +103,7 @@
   let restoring = $state(false);
   let draftId = $state("");
   let draftsOpen = $state(false);
+  let scheduleOpen = $state(false);
   let imageSeq = 0;
 
   const length = $derived([...draft].length);
@@ -319,6 +323,16 @@
 
   function startNewDraft(): void {
     saveCurrentDraft();
+    applyDraft(null);
+  }
+
+  function scheduleCurrent(dueAt: number): void {
+    const did = draftAccount;
+    if (!did || mode !== "new") return;
+    const snap = snapshotDraft();
+    if (!hasDraftContent(snap)) return;
+    if (!addScheduledPost(snap, dueAt)) return;
+    if (draftId) removeDraft(did, draftId);
     applyDraft(null);
   }
 
@@ -872,6 +886,18 @@
           >
             <FilePen />
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={submitting}
+            onclick={() => (scheduleOpen = true)}
+            aria-label={t("compose.schedule")}
+            title={t("compose.schedule")}
+            class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          >
+            <Clock />
+          </Button>
         {/if}
         <span class="font-mono text-xs tabular-nums text-ink-faint">
           {images.length} / {maxImages}
@@ -908,6 +934,7 @@
       onDeleteDraft={deleteDraftEntry}
       onNewDraft={startNewDraft}
     />
+    <ScheduleDialog bind:open={scheduleOpen} onSchedule={scheduleCurrent} />
   {/if}
 {/snippet}
 

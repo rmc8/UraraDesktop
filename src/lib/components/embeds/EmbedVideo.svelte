@@ -1,7 +1,11 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
   import Film from "@lucide/svelte/icons/film";
+  import Maximize2 from "@lucide/svelte/icons/maximize-2";
   import Play from "@lucide/svelte/icons/play";
+  import PictureInPicture2 from "@lucide/svelte/icons/picture-in-picture-2";
+  import Volume2 from "@lucide/svelte/icons/volume-2";
+  import VolumeX from "@lucide/svelte/icons/volume-x";
   import type Hls from "hls.js";
   import type { VideoEmbed } from "$lib/domain/post";
   import { t } from "$lib/state/i18n.svelte";
@@ -14,6 +18,8 @@
   let playing = $state(false);
   let starting = $state(false);
   let failed = $state(false);
+  let muted = $state(false);
+  let volume = $state(1);
   let videoEl = $state<HTMLVideoElement | null>(null);
   let hls: Hls | null = null;
   let disposed = false;
@@ -66,6 +72,8 @@
           videoEl.src = embed.playlist;
         }
       }
+      videoEl.muted = muted;
+      videoEl.volume = volume;
       try {
         await videoEl.play();
       } catch {
@@ -75,6 +83,50 @@
       failed = true;
     } finally {
       starting = false;
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    if (videoEl) videoEl.muted = muted;
+  }
+
+  function setVolume(next: number) {
+    volume = Math.min(1, Math.max(0, next));
+    if (videoEl) {
+      videoEl.volume = volume;
+      if (volume > 0 && muted) {
+        muted = false;
+        videoEl.muted = false;
+      }
+    }
+  }
+
+  async function togglePip() {
+    const element = videoEl;
+    if (!element) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else {
+        await element.requestPictureInPicture();
+      }
+    } catch {
+      // Picture-in-picture is not available in every webview.
+    }
+  }
+
+  async function toggleFullscreen() {
+    const element = videoEl;
+    if (!element) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await element.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen can be denied by the host webview.
     }
   }
 
@@ -96,6 +148,8 @@
   {#if playing}
     <video
       bind:this={videoEl}
+      bind:muted
+      bind:volume
       class="block size-full bg-black object-contain"
       controls
       playsinline
@@ -109,6 +163,52 @@
         {t("embed.videoError")}
       </div>
     {/if}
+    <div
+      class="absolute bottom-12 left-2 flex items-center gap-1 rounded-lg bg-black/65 px-1.5 py-1 text-white backdrop-blur-sm"
+    >
+      <button
+        type="button"
+        onclick={toggleMute}
+        aria-label={muted ? t("embed.unmute") : t("embed.mute")}
+        title={muted ? t("embed.unmute") : t("embed.mute")}
+        class="grid size-7 place-items-center rounded-md transition-colors hover:bg-white/15"
+      >
+        {#if muted || volume === 0}
+          <VolumeX />
+        {:else}
+          <Volume2 />
+        {/if}
+      </button>
+      <input
+        type="range"
+        min="0"
+        max="1"
+        step="0.05"
+        value={muted ? 0 : volume}
+        oninput={(event) => setVolume(Number(event.currentTarget.value))}
+        aria-label={t("embed.volume")}
+        title={t("embed.volume")}
+        class="h-1 w-16 cursor-pointer accent-white"
+      />
+      <button
+        type="button"
+        onclick={() => void togglePip()}
+        aria-label={t("embed.pictureInPicture")}
+        title={t("embed.pictureInPicture")}
+        class="grid size-7 place-items-center rounded-md transition-colors hover:bg-white/15"
+      >
+        <PictureInPicture2 />
+      </button>
+      <button
+        type="button"
+        onclick={() => void toggleFullscreen()}
+        aria-label={t("embed.fullscreen")}
+        title={t("embed.fullscreen")}
+        class="grid size-7 place-items-center rounded-md transition-colors hover:bg-white/15"
+      >
+        <Maximize2 />
+      </button>
+    </div>
   {:else}
     <button
       type="button"

@@ -36,6 +36,7 @@ import {
 import { clearThread } from "$lib/state/thread.svelte";
 import { switchThreadMuteAccount } from "$lib/state/threadMute.svelte";
 import { clearTranslations } from "$lib/state/translation.svelte";
+import { switchScheduledAccount } from "$lib/state/scheduledPosts.svelte";
 import {
   clearTimeline,
   hydrateCachedTimelines,
@@ -91,6 +92,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearFollowList();
           clearSearch();
           switchSearchAccount(auth.account?.did ?? null);
+          switchScheduledAccount(auth.account?.did ?? null);
           clearExploreFeeds();
           clearThread();
           switchThreadMuteAccount(auth.account?.did ?? null);
@@ -115,6 +117,7 @@ export function initTimelineLifecycle(preview: boolean): void {
       loadedSelection = null;
       untrack(() => {
         switchDeckAccount(null);
+        switchScheduledAccount(null);
         clearSavedFeeds();
         clearSavedLists();
         clearNotifications();

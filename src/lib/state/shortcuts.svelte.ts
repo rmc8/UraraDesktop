@@ -1,8 +1,15 @@
 import { tick } from "svelte";
+import {
+  KEYBINDING_ITEMS,
+  chordFromKeyboardEvent,
+  keysForBinding,
+  type ShortcutId,
+} from "$lib/domain/keybindings";
 import { openCommandPalette } from "$lib/state/commandPalette.svelte";
 import { openComposer } from "$lib/state/compose.svelte";
 import { deck } from "$lib/state/deck.svelte";
 import { deckUi } from "$lib/state/deckUi.svelte";
+import { bindingFor } from "$lib/state/keybindings.svelte";
 import { layout } from "$lib/state/layout.svelte";
 import { postFocus, setPostFocus } from "$lib/state/postFocus.svelte";
 import { openSettings } from "$lib/state/settings.svelte";
@@ -13,37 +20,21 @@ import {
 } from "$lib/state/navigation.svelte";
 
 export interface ShortcutItem {
+  id: ShortcutId;
   keys: string[];
   labelKey: string;
   deckOnly?: boolean;
 }
 
-export const shortcutItems: ShortcutItem[] = [
-  { keys: ["⌘", "K"], labelKey: "shortcuts.search" },
-  { keys: ["⌘", "⇧", "P"], labelKey: "shortcuts.commandPalette" },
-  { keys: ["⌘", ","], labelKey: "shortcuts.settings" },
-  { keys: ["C"], labelKey: "shortcuts.compose" },
-  { keys: ["G", "H"], labelKey: "shortcuts.home" },
-  { keys: ["G", "N"], labelKey: "shortcuts.notifications" },
-  { keys: ["G", "M"], labelKey: "shortcuts.messages" },
-  {
-    keys: ["1", "–", "9"],
-    labelKey: "shortcuts.deckColumns",
-    deckOnly: true,
-  },
-  {
-    keys: ["[", "]"],
-    labelKey: "shortcuts.deckPrevNext",
-    deckOnly: true,
-  },
-  { keys: ["J", "K"], labelKey: "shortcuts.postNav" },
-  { keys: ["?"], labelKey: "shortcuts.list" },
-];
-
 export function visibleShortcuts(): ShortcutItem[] {
-  return shortcutItems.filter(
+  return KEYBINDING_ITEMS.filter(
     (item) => !item.deckOnly || layout.mode === "deck",
-  );
+  ).map((item) => ({
+    id: item.id,
+    keys: keysForBinding(bindingFor(item.id)),
+    labelKey: item.labelKey,
+    deckOnly: item.deckOnly,
+  }));
 }
 
 export const shortcutsUi = $state<{ open: boolean }>({ open: false });
@@ -57,11 +48,11 @@ export function closeShortcutsDialog(): void {
 }
 
 let listenerAttached = false;
-let pendingG = false;
+let pendingPrefix = "";
 let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 
-function clearPendingG(): void {
-  pendingG = false;
+function clearPendingPrefix(): void {
+  pendingPrefix = "";
   if (pendingTimer !== null) {
     clearTimeout(pendingTimer);
     pendingTimer = null;
@@ -152,90 +143,86 @@ function movePostFocus(direction: 1 | -1): void {
   node.scrollIntoView({ block: "nearest" });
 }
 
+function runShortcut(id: ShortcutId): void {
+  switch (id) {
+    case "search":
+      void openSearchAndFocus();
+      break;
+    case "commandPalette":
+      openCommandPalette();
+      break;
+    case "settings":
+      openSettings();
+      break;
+    case "compose":
+      openComposer();
+      break;
+    case "home":
+      openPrimaryView({ kind: "home" });
+      break;
+    case "notifications":
+      openPrimaryView({ kind: "notifications" });
+      break;
+    case "messages":
+      openPrimaryView({ kind: "messages" });
+      break;
+    case "postNext":
+      movePostFocus(1);
+      break;
+    case "postPrev":
+      movePostFocus(-1);
+      break;
+    case "shortcutsHelp":
+      openShortcutsDialog();
+      break;
+  }
+}
+
+function hasModifierChord(chord: string): boolean {
+  return chord
+    .split(" ")
+    .some((part) =>
+      part
+        .split("+")
+        .slice(0, -1)
+        .some((token) => token === "mod" || token === "alt"),
+    );
+}
+
 function handleKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) return;
-  const mod = event.metaKey || event.ctrlKey;
-
-  if (
-    mod &&
-    !event.altKey &&
-    !event.shiftKey &&
-    event.key.toLowerCase() === "k"
-  ) {
+  const chord = chordFromKeyboardEvent(event);
+  if (!chord) return;
+  const plain = !hasModifierChord(chord);
+  if (plain && (isEditable(event.target) || dialogOpen())) {
+    clearPendingPrefix();
+    return;
+  }
+  const sequence = pendingPrefix ? `${pendingPrefix} ${chord}` : chord;
+  const items = KEYBINDING_ITEMS.map((item) => ({
+    id: item.id,
+    binding: bindingFor(item.id),
+  }));
+  const exact = items.find((item) => item.binding === sequence);
+  if (exact) {
     event.preventDefault();
-    clearPendingG();
-    void openSearchAndFocus();
+    clearPendingPrefix();
+    runShortcut(exact.id);
     return;
   }
-  if (mod && !event.altKey && !event.shiftKey && event.key === ",") {
-    event.preventDefault();
-    clearPendingG();
-    openSettings();
-    return;
-  }
-  if (
-    mod &&
-    !event.altKey &&
-    event.shiftKey &&
-    event.key.toLowerCase() === "p"
-  ) {
-    event.preventDefault();
-    clearPendingG();
-    openCommandPalette();
-    return;
-  }
-  if (mod || event.altKey) {
-    clearPendingG();
-    return;
-  }
-  if (isEditable(event.target) || dialogOpen()) {
-    clearPendingG();
-    return;
-  }
-
-  const key = event.key;
-  if (pendingG) {
-    clearPendingG();
-    switch (key.toLowerCase()) {
-      case "h":
-        event.preventDefault();
-        openPrimaryView({ kind: "home" });
-        return;
-      case "n":
-        event.preventDefault();
-        openPrimaryView({ kind: "notifications" });
-        return;
-      case "m":
-        event.preventDefault();
-        openPrimaryView({ kind: "messages" });
-        return;
-    }
-  }
-
-  if (key === "g" || key === "G") {
-    if (event.repeat) return;
-    pendingG = true;
+  if (pendingPrefix) clearPendingPrefix();
+  if (!plain) return;
+  const starter = items.find((item) => item.binding.startsWith(`${chord} `));
+  if (starter) {
+    pendingPrefix = chord;
     pendingTimer = setTimeout(() => {
-      pendingG = false;
+      pendingPrefix = "";
       pendingTimer = null;
     }, 1200);
     return;
   }
-  if (key === "?") {
-    event.preventDefault();
-    openShortcutsDialog();
-    return;
-  }
-  if (key === "c") {
-    event.preventDefault();
-    openComposer();
-    return;
-  }
-  if (key === "j" || key === "k") {
-    event.preventDefault();
-    movePostFocus(key === "j" ? 1 : -1);
-    return;
-  }
+
+  const key = event.key;
   if (key === "[" || event.code === "BracketLeft") {
     if (layout.mode === "deck") {
       event.preventDefault();
@@ -266,6 +253,6 @@ export function initShortcuts(): () => void {
   return () => {
     window.removeEventListener("keydown", handleKeydown);
     listenerAttached = false;
-    clearPendingG();
+    clearPendingPrefix();
   };
 }

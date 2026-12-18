@@ -23,9 +23,10 @@ and a translation language setting in local preferences.
 
 ## Medium priority
 
-- [ ] Advanced media viewer and player controls (gallery gestures, PiP, fullscreen,
-  volume) — reference: tokimeki `lib/components/media/MediaLightbox.svelte`,
-  `lib/components/video/*`. Target has a basic viewer and video embed.
+- [x] Advanced media viewer and player controls (gallery gestures, PiP, fullscreen,
+  volume) — image viewer now supports wheel/keyboard zoom, double-click zoom,
+  swipe navigation, and a zoom reset; video controls add mute, volume, PiP, and
+  fullscreen buttons.
 - [x] Advanced search filters (date range, language, from/mentions, sort, exact
   phrase) — filter panel in the full search view.
 - [x] Extra profile tabs (feeds, lists, starter packs, videos) — videos tab fetches
@@ -48,8 +49,8 @@ and a translation language setting in local preferences.
 
 ## Low priority
 
-- [ ] Scheduled posts — reference: tokimeki `publish/ScheduleModal.svelte`,
-  `lib/scheduleApi.ts`.
+- [x] Scheduled posts — device-local per-account schedule with a composer dialog,
+  periodic due-publish runner, failure status, and retry/remove controls.
 - [ ] Self-labels, whispers, and per-post gates — reference: tokimeki
   `publish/SelfLabelLabel.svelte`, `WhisperModal.svelte`.
 - [ ] Feed builder (custom feed creation) — reference: tokimeki
@@ -60,9 +61,9 @@ and a translation language setting in local preferences.
 - [ ] Zen mode, quick filter bar, post inspector, media gallery mode — reference:
   Urara `settings/AdvancedSettingsScreen.kt`.
 - [ ] Onboarding wizard — reference: tokimeki `lib/onboarding/OnboardingWizard.svelte`.
-- [ ] Settings search, backup/export, custom keybindings — reference: tokimeki
-  `settings/SettingsSearch.svelte`, `SettingsBackup.svelte`,
-  `KeyboardBindingsField.svelte`.
+- [ ] Settings search, backup/export, custom keybindings — backup/export and a
+  keybinding editor (single keys and two-key sequences) are implemented; full
+  settings search remains open.
 - [ ] Labeler subscription and label management — reference: tokimeki
   `lib/components/labeler/*`, Urara `ModerationScreen.kt`.
 - [ ] ATProto repo/lexicon explorer and live event stream — reference: tokimeki

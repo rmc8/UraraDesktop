@@ -10,6 +10,7 @@
   import { initMenuEvents } from "$lib/state/menuEvents.svelte";
   import { initSidebar } from "$lib/state/sidebar.svelte";
   import { initShortcuts } from "$lib/state/shortcuts.svelte";
+  import { startScheduledPostRunner } from "$lib/state/scheduledPosts.svelte";
   import { initTheme } from "$lib/state/theme.svelte";
 
   setLucideProps({ size: 16, strokeWidth: 1.5 });
@@ -25,11 +26,13 @@
     const teardownShortcuts = initShortcuts();
     const teardownMenu = initMenuEvents();
     const teardownNotifications = initDesktopNotificationEvents();
+    const teardownScheduled = startScheduledPostRunner();
     void initAuthListener();
     return () => {
       teardownShortcuts();
       teardownMenu();
       teardownNotifications();
+      teardownScheduled();
     };
   });
 </script>

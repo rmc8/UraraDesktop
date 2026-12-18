@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import ModerationSettingsPanel from "./ModerationSettingsPanel.svelte";
   import ThemeSettingsPanel from "./ThemeSettingsPanel.svelte";
@@ -9,6 +9,23 @@
   import { copyToClipboard } from "$lib/domain/clipboard";
   import { exportRepoCar } from "$lib/api/settings";
   import { toAppError } from "$lib/domain/errors";
+  import {
+    KEYBINDING_ITEMS,
+    chordFromKeyboardEvent,
+    keysForBinding,
+  } from "$lib/domain/keybindings";
+  import {
+    applySettingsBackup,
+    parseSettingsBackup,
+    serializeSettingsBackup,
+  } from "$lib/domain/settingsBackup";
+  import {
+    bindingFor,
+    keybindingsState,
+    resetAllKeybindings,
+    resetKeybinding,
+    setKeybinding,
+  } from "$lib/state/keybindings.svelte";
   import { LANGUAGE_OPTIONS, REPLY_RESTRICTIONS } from "$lib/domain/composeModel";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import {
@@ -67,6 +84,7 @@
     { id: "content", labelKey: "settings.tabs.content" },
     { id: "moderation", labelKey: "settings.tabs.moderation" },
     { id: "muted", labelKey: "settings.tabs.muted" },
+    { id: "shortcuts", labelKey: "settings.tabs.shortcuts" },
     { id: "account", labelKey: "settings.tabs.account" },
   ];
 
@@ -127,6 +145,117 @@
   let copied = $state(false);
   let exportingRepo = $state(false);
   let exportError = $state<string | null>(null);
+  let backupError = $state<string | null>(null);
+  let importInput = $state<HTMLInputElement | null>(null);
+  let recordingId = $state<string | null>(null);
+  let recordedChords = $state<string[]>([]);
+  let recordTimer: ReturnType<typeof setTimeout> | undefined;
+  let keybindingError = $state<string | null>(null);
+
+  onDestroy(() => clearTimeout(recordTimer));
+
+  function formatRecordedBinding(): string {
+    return recordedChords.join(" ");
+  }
+
+  function beginRecording(id: string) {
+    clearTimeout(recordTimer);
+    recordingId = id;
+    recordedChords = [];
+    keybindingError = null;
+  }
+
+  function cancelRecording() {
+    clearTimeout(recordTimer);
+    recordingId = null;
+    recordedChords = [];
+  }
+
+  function finishRecording() {
+    clearTimeout(recordTimer);
+    const id = recordingId;
+    const binding = formatRecordedBinding();
+    if (!id || !binding) {
+      cancelRecording();
+      return;
+    }
+    const result = setKeybinding(id as Parameters<typeof setKeybinding>[0], binding);
+    if (!result.ok) {
+      keybindingError = t(
+        result.reason === "conflict"
+          ? "settings.shortcuts.conflict"
+          : "settings.shortcuts.invalid",
+      );
+      cancelRecording();
+      return;
+    }
+    keybindingError = null;
+    cancelRecording();
+  }
+
+  function handleRecordKeydown(event: KeyboardEvent) {
+    if (!recordingId) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelRecording();
+      return;
+    }
+    if (event.key === "Enter" && recordedChords.length > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      finishRecording();
+      return;
+    }
+    const chord = chordFromKeyboardEvent(event);
+    if (!chord) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (recordedChords.length >= 2) return;
+    recordedChords = [...recordedChords, chord];
+    clearTimeout(recordTimer);
+    recordTimer = setTimeout(finishRecording, 900);
+  }
+
+  function exportSettingsFile() {
+    backupError = null;
+    try {
+      const blob = new Blob([serializeSettingsBackup(localStorage)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "urara-settings.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      backupError = t("settings.account.backupError", {
+        detail: toAppError(error, "settings").detail ?? "",
+      });
+    }
+  }
+
+  async function importSettingsFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    backupError = null;
+    try {
+      const backup = parseSettingsBackup(await file.text());
+      if (!backup) {
+        backupError = t("settings.account.importInvalid");
+        return;
+      }
+      applySettingsBackup(backup, localStorage);
+      window.location.reload();
+    } catch (error) {
+      backupError = t("settings.account.backupError", {
+        detail: toAppError(error, "settings").detail ?? "",
+      });
+    }
+  }
 
   $effect(() => {
     if (settingsUi.open && auth.status === "ready") {
@@ -227,6 +356,8 @@
   }
 </script>
 
+<svelte:window onkeydown={handleRecordKeydown} />
+
 {#snippet toggle(
   checked: boolean,
   onToggle: () => void,
@@ -288,6 +419,7 @@
       {#if auth.status === "ready" &&
         settingsUi.tab !== "appearance" &&
         settingsUi.tab !== "moderation" &&
+        settingsUi.tab !== "shortcuts" &&
         (!settingsState.loaded || settingsState.loading)}
         <div class="flex items-center gap-2 py-8 text-xs text-ink-faint">
           <LoaderCircle class="size-4 animate-spin" />
@@ -760,6 +892,87 @@
             </select>
           </div>
         </section>
+      {:else if settingsUi.tab === "shortcuts"}
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.shortcuts.heading")}
+          </h2>
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.shortcuts.description")}
+          </p>
+          {#if keybindingError}
+            <p class="text-xs leading-relaxed text-danger">
+              {keybindingError}
+            </p>
+          {/if}
+          {#each KEYBINDING_ITEMS as item (item.id)}
+            {@const recording = recordingId === item.id}
+            <div
+              class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+            >
+              <span class="min-w-0 flex-1 truncate text-sm text-ink">
+                {t(item.labelKey)}
+              </span>
+              <div class="flex shrink-0 items-center gap-2">
+                {#if recording}
+                  <span class="flex items-center gap-1">
+                    {#if recordedChords.length === 0}
+                      <span class="text-xs text-ink-faint">
+                        {t("settings.shortcuts.pressKeys")}
+                      </span>
+                    {:else}
+                      {#each keysForBinding(formatRecordedBinding()) as key}
+                        <kbd class="keycap">{key}</kbd>
+                      {/each}
+                    {/if}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={cancelRecording}
+                    class="h-7 rounded-md border-line px-2 text-xs"
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                {:else}
+                  <span class="flex items-center gap-1">
+                    {#each keysForBinding(bindingFor(item.id)) as key}
+                      <kbd class="keycap">{key}</kbd>
+                    {/each}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => beginRecording(item.id)}
+                    class="h-7 rounded-md border-line px-2 text-xs"
+                  >
+                    {t("settings.shortcuts.change")}
+                  </Button>
+                  {#if keybindingsState.overrides[item.id]}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onclick={() => resetKeybinding(item.id)}
+                      class="h-7 rounded-md px-2 text-xs text-ink-muted hover:text-ink"
+                    >
+                      {t("settings.shortcuts.reset")}
+                    </Button>
+                  {/if}
+                {/if}
+              </div>
+            </div>
+          {/each}
+          <div class="flex justify-end">
+            <Button
+              variant="outline"
+              size="sm"
+              onclick={resetAllKeybindings}
+              class="h-8 rounded-lg border-line px-3 text-xs"
+            >
+              {t("settings.shortcuts.resetAll")}
+            </Button>
+          </div>
+        </section>
       {:else if settingsUi.tab === "account"}
         {#if settingsState.errors.account}
           <p class="text-xs leading-relaxed text-danger">
@@ -845,6 +1058,43 @@
           </div>
           {#if exportError}
             <p class="text-xs leading-relaxed text-danger">{exportError}</p>
+          {/if}
+        </section>
+
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.account.backupTitle")}
+          </h2>
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.account.backupDescription")}
+          </p>
+          <div class="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onclick={exportSettingsFile}
+              class="h-8 rounded-lg border-line px-3 text-xs"
+            >
+              {t("settings.account.exportSettings")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onclick={() => importInput?.click()}
+              class="h-8 rounded-lg border-line px-3 text-xs"
+            >
+              {t("settings.account.importSettings")}
+            </Button>
+            <input
+              bind:this={importInput}
+              type="file"
+              accept="application/json,.json"
+              class="hidden"
+              onchange={importSettingsFile}
+            />
+          </div>
+          {#if backupError}
+            <p class="text-xs leading-relaxed text-danger">{backupError}</p>
           {/if}
         </section>
 
