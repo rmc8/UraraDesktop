@@ -13,6 +13,7 @@ use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 use url::Url;
 
+use crate::atproto::moderation::{list_blocks, list_mutes};
 use crate::atproto::social;
 use crate::atproto::timeline::{self, TimelinePost};
 use crate::atproto::viewer::ViewerAgent;
@@ -244,7 +245,35 @@ async fn fetch_followed_dids(agent: &ViewerAgent) -> Result<Vec<String>, String>
 
     dids.sort();
     dids.dedup();
-    Ok(dids)
+    let muted = list_mutes(agent)
+        .await
+        .unwrap_or_else(|error| {
+            eprintln!("timeline stream: failed to load mutes: {error}");
+            Vec::new()
+        })
+        .into_iter()
+        .map(|actor| actor.did);
+    let blocked = list_blocks(agent)
+        .await
+        .unwrap_or_else(|error| {
+            eprintln!("timeline stream: failed to load blocks: {error}");
+            Vec::new()
+        })
+        .into_iter()
+        .map(|block| block.actor.did);
+    Ok(without_moderated_dids(dids, muted, blocked))
+}
+
+fn without_moderated_dids(
+    followed: Vec<String>,
+    muted: impl IntoIterator<Item = String>,
+    blocked: impl IntoIterator<Item = String>,
+) -> Vec<String> {
+    let excluded: HashSet<String> = muted.into_iter().chain(blocked).collect();
+    followed
+        .into_iter()
+        .filter(|did| !excluded.contains(did))
+        .collect()
 }
 
 fn build_url(followed: &HashSet<String>) -> Result<Url, String> {
@@ -506,6 +535,23 @@ mod tests {
                 .any(|(key, value)| key == "dids" && value == "did:plc:alice")
         );
     }
+    #[test]
+    fn excludes_muted_and_blocked_accounts_from_followed_dids() {
+        let followed = vec![
+            "did:plc:alice".to_string(),
+            "did:plc:bob".to_string(),
+            "did:plc:carol".to_string(),
+        ];
+        assert_eq!(
+            without_moderated_dids(
+                followed,
+                ["did:plc:bob".to_string()],
+                ["did:plc:carol".to_string()],
+            ),
+            vec!["did:plc:alice".to_string()]
+        );
+    }
+
     #[test]
     fn prefers_post_over_repost_for_the_same_uri() {
         let post_uri = "at://did:plc:bob/app.bsky.feed.post/3post";

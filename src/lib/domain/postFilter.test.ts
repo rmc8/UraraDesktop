@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   contentWarningLabel,
+  filterModeratedPosts,
+  isFromModeratedActor,
   isPostHidden,
   isRepostMuted,
   matchesLocalKeyword,
@@ -129,6 +131,41 @@ describe("label visibility", () => {
     expect(isPostHidden(post, { localMutedRegexes: ["spoilers\\s+"] })).toBe(
       true,
     );
+  });
+
+  it("hides posts from muted and blocked authors and reposters", () => {
+    const post = makePost({ isRepost: true, repostedBy: "Bob.Test" });
+    expect(
+      isFromModeratedActor(post, [{ did: "did:plc:a" }], []),
+    ).toBe(true);
+    expect(
+      isFromModeratedActor(post, [{ handle: "alice.test" }], []),
+    ).toBe(true);
+    expect(
+      isFromModeratedActor(post, [{ handle: "@bob.test" }], []),
+    ).toBe(true);
+    expect(
+      isFromModeratedActor(post, [], [{ did: "did:plc:other" }]),
+    ).toBe(false);
+    expect(
+      filterModeratedPosts(
+        [
+          post,
+          makePost({
+            id: "at://did:plc:c/app.bsky.feed.post/2",
+            author: {
+              did: "did:plc:c",
+              name: "Carol",
+              handle: "carol.test",
+              initial: "C",
+              tone: "rose",
+            },
+          }),
+        ],
+        [{ did: "did:plc:a" }],
+        [],
+      ).map((item) => item.id),
+    ).toEqual(["at://did:plc:c/app.bsky.feed.post/2"]);
   });
 
   it("hides reposts from muted actors and filters by content languages", () => {

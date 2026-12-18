@@ -12,7 +12,9 @@
     type DeckFeedColumn,
   } from "$lib/domain/deckModel";
   import { filterColumnPosts } from "$lib/domain/deckFilters";
+  import { filterModeratedPosts } from "$lib/domain/postFilter";
   import { filterUnfollowedReplies } from "$lib/domain/replyFilter";
+  import { moderationUi } from "$lib/state/moderation.svelte";
   import { displayColumnTitle } from "$lib/domain/deckPresentation";
   import { t } from "$lib/state/i18n.svelte";
   import type { TimelinePost } from "$lib/domain/post";
@@ -109,13 +111,18 @@
         : posts;
     const viewerDid = auth.account?.did ?? null;
     const filtered = filterColumnPosts(bookmarked, column.settings, viewerDid);
-    if (column.kind === "replies" || column.kind === "author-replies") {
-      return filtered;
-    }
-    return filterUnfollowedReplies(
-      filtered,
-      viewerDid,
-      settingsState.display?.feedView.hideRepliesByUnfollowed ?? true,
+    const visible =
+      column.kind === "replies" || column.kind === "author-replies"
+        ? filtered
+        : filterUnfollowedReplies(
+            filtered,
+            viewerDid,
+            settingsState.display?.feedView.hideRepliesByUnfollowed ?? true,
+          );
+    return filterModeratedPosts(
+      visible,
+      moderationUi.mutes,
+      moderationUi.blocks,
     );
   }
 

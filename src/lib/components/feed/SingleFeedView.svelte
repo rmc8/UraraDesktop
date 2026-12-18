@@ -7,7 +7,9 @@
   import TimelineState from "../post/TimelineState.svelte";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
+  import { filterModeratedPosts } from "$lib/domain/postFilter";
   import { feedIdentity, type TimelineFeed } from "$lib/domain/timelineFeed";
+  import { moderationUi } from "$lib/state/moderation.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import { goBack } from "$lib/state/navigation.svelte";
   import {
@@ -19,7 +21,13 @@
   let { feed, title }: { feed: TimelineFeed; title: string } = $props();
 
   const feedState = $derived(timelineForSingle(feed));
-  const posts = $derived(feedState.posts);
+  const posts = $derived(
+    filterModeratedPosts(
+      feedState.posts,
+      moderationUi.mutes,
+      moderationUi.blocks,
+    ),
+  );
   const pendingCount = $derived(feedState.pending.length);
   const scrollKey = $derived(
     accountScrollKey(

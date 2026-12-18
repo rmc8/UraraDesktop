@@ -4,6 +4,11 @@ import type {
   MutedWord,
 } from "$lib/domain/settingsModel";
 
+export interface ModerationActorRef {
+  did?: string | null;
+  handle?: string | null;
+}
+
 export interface PostFilterOptions {
   mutedWords?: readonly MutedWord[] | null;
   contentSettings?: ContentSettings | null;
@@ -126,6 +131,45 @@ export function passesContentLanguages(
       (allowed) => value === allowed || base === allowed.split("-")[0],
     );
   });
+}
+
+function normalizedHandle(value: string | null | undefined): string {
+  return value?.trim().replace(/^@/, "").toLocaleLowerCase() ?? "";
+}
+
+/** Whether a post is authored or reposted by a muted or blocked account. */
+export function isFromModeratedActor(
+  post: TimelinePost,
+  mutedActors?: readonly ModerationActorRef[] | null,
+  blockedActors?: readonly ModerationActorRef[] | null,
+): boolean {
+  const authorDid = post.author.did?.trim().toLocaleLowerCase();
+  const authorHandle = normalizedHandle(post.author.handle);
+  const reposterHandle = normalizedHandle(post.repostedBy);
+  const matches = (actor: ModerationActorRef): boolean => {
+    const did = actor.did?.trim().toLocaleLowerCase();
+    if (did && authorDid && did === authorDid) return true;
+    const handle = normalizedHandle(actor.handle);
+    if (!handle) return false;
+    if (authorHandle === handle) return true;
+    return Boolean(reposterHandle && reposterHandle === handle);
+  };
+  return (
+    (mutedActors?.some(matches) ?? false) ||
+    (blockedActors?.some(matches) ?? false)
+  );
+}
+
+/** Drop posts from muted or blocked accounts, including their reposts. */
+export function filterModeratedPosts(
+  posts: readonly TimelinePost[],
+  mutedActors?: readonly ModerationActorRef[] | null,
+  blockedActors?: readonly ModerationActorRef[] | null,
+): TimelinePost[] {
+  if (!mutedActors?.length && !blockedActors?.length) return [...posts];
+  return posts.filter(
+    (post) => !isFromModeratedActor(post, mutedActors, blockedActors),
+  );
 }
 
 function labelVisibility(

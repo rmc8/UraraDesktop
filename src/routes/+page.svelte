@@ -53,7 +53,9 @@
   import { type FeedKind } from "$lib/domain/timelineFeed";
 import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/timeline.svelte";
   import { passesQuickFilters } from "$lib/domain/quickFilter";
+  import { filterModeratedPosts } from "$lib/domain/postFilter";
   import { filterUnfollowedReplies } from "$lib/domain/replyFilter";
+  import { moderationUi } from "$lib/state/moderation.svelte";
   import { quickFilterState } from "$lib/state/quickFilter.svelte";
   import { settingsState } from "$lib/state/settings.svelte";
   import { localPrefs, setLocalPref } from "$lib/state/localPrefs.svelte";
@@ -67,10 +69,16 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     settingsState.display?.feedView.hideRepliesByUnfollowed ?? true,
   );
   const visiblePosts = $derived(
-    filterUnfollowedReplies(
-      posts.filter((post) => passesQuickFilters(post, quickFilterState.active)),
-      viewerDid,
-      hideUnfollowedReplies,
+    filterModeratedPosts(
+      filterUnfollowedReplies(
+        posts.filter((post) =>
+          passesQuickFilters(post, quickFilterState.active),
+        ),
+        viewerDid,
+        hideUnfollowedReplies,
+      ),
+      moderationUi.mutes,
+      moderationUi.blocks,
     ),
   );
   const pendingCount = $derived(timelineFor(activeTab).pending.length);

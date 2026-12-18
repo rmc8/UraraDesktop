@@ -22,6 +22,7 @@ import {
   refreshUnreadCount,
 } from "$lib/state/notifications.svelte";
 import { nav } from "$lib/state/navigation.svelte";
+import { clearModeration, loadModerationFilter } from "$lib/state/moderation.svelte";
 import { clearPostActions } from "$lib/state/postActions.svelte";
 import { clearProfile } from "$lib/state/profile.svelte";
 import { clearStandardSiteActions } from "$lib/state/standardSiteActions.svelte";
@@ -115,6 +116,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearPostActions();
           clearStandardSiteActions();
           clearSettings();
+          clearModeration();
           resetDesktopNotifications();
           clearTimeline();
           setTimelineCacheAccount(auth.account?.did ?? null);
@@ -122,6 +124,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           loadAllFeeds();
           void loadNotificationPrefs();
           void loadFilterSettings();
+          void loadModerationFilter();
           void refreshUnreadCount();
           void refreshChatUnread();
         });
@@ -148,6 +151,7 @@ export function initTimelineLifecycle(preview: boolean): void {
         clearPostActions();
         clearStandardSiteActions();
         clearSettings();
+        clearModeration();
         resetDesktopNotifications();
         clearTimeline();
         setTimelineCacheAccount(null);
