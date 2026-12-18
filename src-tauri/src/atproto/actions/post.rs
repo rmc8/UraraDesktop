@@ -1,4 +1,4 @@
-use atrium_api::com::atproto::repo::create_record;
+use atrium_api::com::atproto::repo::{create_record, get_record, put_record};
 use atrium_api::types::string::{Cid, Datetime, Nsid, RecordKey};
 use atrium_api::types::{TryIntoUnknown, Unknown};
 use serde::{Deserialize, Serialize};
@@ -807,6 +807,82 @@ pub async fn create_post(
     Ok(CreatedPost {
         uri: post_uri,
         cid: post_cid,
+        poll_url: None,
+    })
+}
+
+/// Edit one of the active account's posts (text, facets, and language tags).
+///
+/// # Errors
+///
+/// Returns [`AppError::Compose`] when validation, the record lookup, or the
+/// write fails.
+pub async fn edit_post(
+    agent: &ViewerAgent,
+    post_uri: &str,
+    text: &str,
+    langs: Option<&[String]>,
+) -> Result<CreatedPost, AppError> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(AppError::Compose("post text is empty".into()));
+    }
+    if text.chars().count() > 3000 {
+        return Err(AppError::Compose("post text is too long".into()));
+    }
+    let langs = validate_langs(langs).map_err(AppError::Compose)?;
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let uri = post_uri.trim();
+    let (collection, rkey) =
+        super::own_record_target(uri, POST_COLLECTION, &did).map_err(AppError::Compose)?;
+    let current = agent
+        .get_record(
+            get_record::ParametersData {
+                cid: None,
+                collection: collection.clone(),
+                repo: did.clone().into(),
+                rkey: rkey.clone(),
+            }
+            .into(),
+        )
+        .await
+        .map_err(AppError::Compose)?;
+    let mut record = serde_json::to_value(&current.value)
+        .map_err(|error| AppError::Compose(error.to_string()))?;
+    let facets = build_facets(agent, text).await;
+    let Some(object) = record.as_object_mut() else {
+        return Err(AppError::Compose("post record is invalid".into()));
+    };
+    object.insert("text".into(), serde_json::json!(text));
+    if facets.is_empty() {
+        object.remove("facets");
+    } else {
+        object.insert("facets".into(), serde_json::Value::Array(facets));
+    }
+    if langs.is_empty() {
+        object.remove("langs");
+    } else {
+        object.insert("langs".into(), serde_json::json!(langs));
+    }
+    let record = record
+        .try_into_unknown()
+        .map_err(|error| AppError::Compose(error.to_string()))?;
+    let input = put_record::InputData {
+        collection,
+        record,
+        repo: did.into(),
+        rkey,
+        swap_commit: None,
+        swap_record: current.cid,
+        validate: None,
+    };
+    let output = agent
+        .put_record(input.into())
+        .await
+        .map_err(AppError::Compose)?;
+    Ok(CreatedPost {
+        uri: uri.to_string(),
+        cid: output.cid.as_ref().to_string(),
         poll_url: None,
     })
 }

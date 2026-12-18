@@ -1,0 +1,130 @@
+<script lang="ts">
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import { Textarea } from "$lib/components/ui/textarea";
+  import { LANGUAGE_OPTIONS } from "$lib/domain/composeModel";
+  import { settingsDialogClass } from "$lib/domain/dialogSize";
+  import { t } from "$lib/state/i18n.svelte";
+  import {
+    closeEditPost,
+    postEditUi,
+    savePostEdit,
+  } from "$lib/state/postEdit.svelte";
+
+  const maxLength = 300;
+
+  let text = $state("");
+  let lang = $state("");
+  let loadedFor = "";
+
+  $effect(() => {
+    const post = postEditUi.editing;
+    if (!post) {
+      loadedFor = "";
+      return;
+    }
+    if (post.id === loadedFor) return;
+    loadedFor = post.id;
+    text = post.text;
+    lang = post.langs?.[0] ?? "";
+  });
+
+  const length = $derived([...text].length);
+  const canSave = $derived(
+    !postEditUi.saving &&
+      text.trim().length > 0 &&
+      length <= maxLength,
+  );
+  const langOptions = $derived(
+    lang && !LANGUAGE_OPTIONS.some((option) => option.id === lang)
+      ? [{ id: lang, labelKey: lang }, ...LANGUAGE_OPTIONS]
+      : LANGUAGE_OPTIONS,
+  );
+
+  async function submit(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    const post = postEditUi.editing;
+    if (!post || !canSave) return;
+    await savePostEdit(post, text, lang ? [lang] : []);
+  }
+</script>
+
+<Dialog.Root
+  open={postEditUi.editing !== null}
+  onOpenChange={(open) => {
+    if (!open) closeEditPost();
+  }}
+>
+  <Dialog.Content class={settingsDialogClass("medium")}>
+    <Dialog.Header>
+      <Dialog.Title>{t("post.edit")}</Dialog.Title>
+    </Dialog.Header>
+
+    <form onsubmit={submit} class="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+      <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+        <Textarea
+          bind:value={text}
+          rows={5}
+          disabled={postEditUi.saving}
+          class="min-h-28 rounded-lg"
+        />
+        <div class="flex items-center justify-between gap-2 text-xs text-ink-muted">
+          <label class="flex items-center gap-2">
+            <span>{t("compose.language")}</span>
+            <select
+              value={lang}
+              disabled={postEditUi.saving}
+              onchange={(event) => (lang = event.currentTarget.value)}
+              aria-label={t("compose.language")}
+              class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+            >
+              {#each langOptions as option (option.id)}
+                <option value={option.id}>{t(option.labelKey)}</option>
+              {/each}
+            </select>
+          </label>
+          <span
+            class="font-mono tabular-nums"
+            class:text-danger={length > maxLength}
+            class:text-ink-faint={length <= maxLength}
+          >
+            {length} / {maxLength}
+          </span>
+        </div>
+        {#if postEditUi.error}
+          <p class="text-xs leading-relaxed text-danger">
+            {t("post.editError", { detail: postEditUi.error })}
+          </p>
+        {/if}
+        <p class="text-xs leading-relaxed text-ink-faint">
+          {t("post.editHint")}
+        </p>
+      </div>
+
+      <Dialog.Footer>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={postEditUi.saving}
+          onclick={closeEditPost}
+          class="h-8 rounded-lg px-3 text-sm font-medium"
+        >
+          {t("common.cancel")}
+        </Button>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={!canSave}
+          class="h-8 gap-1.5 rounded-lg px-4 text-sm font-medium"
+        >
+          {#if postEditUi.saving}
+            <LoaderCircle class="animate-spin" />
+          {/if}
+          {t("common.save")}
+        </Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>

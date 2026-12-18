@@ -872,4 +872,12 @@ export const fr = {
   "messages.joinLinkPlaceholder": "https://bsky.app/chat/...",
   "messages.joinGroup": "Rejoindre",
   "messages.joinRequested": "Demande d'adhésion envoyée",
+  "post.edit": "Modifier la publication",
+  "post.editHistory": "Historique des modifications",
+  "post.edited": "Modifié",
+  "post.editHint": "Une publication peut être modifiée une fois dans les cinq minutes suivant sa publication.",
+  "post.editError": "Impossible de modifier la publication : {detail}",
+  "post.editOriginal": "Original",
+  "post.editPrevious": "Modification précédente",
+  "post.editHistoryEmpty": "Aucun historique de versions disponible",
 } as const;

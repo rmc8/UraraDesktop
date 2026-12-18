@@ -15,6 +15,8 @@
   import PostCard from "$lib/components/post/PostCard.svelte";
   import QuickFilterBar from "$lib/components/feed/QuickFilterBar.svelte";
   import PostReactionsDialog from "$lib/components/post/PostReactionsDialog.svelte";
+  import EditPostDialog from "$lib/components/post/EditPostDialog.svelte";
+  import PostEditHistoryDialog from "$lib/components/post/PostEditHistoryDialog.svelte";
   import SingleFeedView from "$lib/components/feed/SingleFeedView.svelte";
   import ProfileView from "$lib/components/profile/ProfileView.svelte";
   import StarterPackView from "$lib/components/profile/StarterPackView.svelte";
@@ -278,3 +280,5 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 <CommandPalette />
 
 <PostReactionsDialog />
+<EditPostDialog />
+<PostEditHistoryDialog />

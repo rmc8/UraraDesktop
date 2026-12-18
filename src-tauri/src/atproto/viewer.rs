@@ -9,8 +9,8 @@ use atrium_api::app::bsky::actor::{get_preferences, get_profile, put_preferences
 use atrium_api::app::bsky::bookmark::{create_bookmark, delete_bookmark, get_bookmarks};
 use atrium_api::app::bsky::feed::{
     get_actor_feeds, get_actor_likes, get_author_feed, get_feed, get_feed_generators, get_likes,
-    get_list_feed, get_post_thread, get_posts, get_quotes, get_reposted_by, get_suggested_feeds,
-    get_timeline, search_posts, search_posts_v2,
+    get_list_feed, get_post_thread, get_post_versions, get_posts, get_quotes, get_reposted_by,
+    get_suggested_feeds, get_timeline, search_posts, search_posts_v2,
 };
 use atrium_api::app::bsky::graph::{
     get_actor_starter_packs, get_blocks, get_followers, get_follows, get_list, get_lists,
@@ -619,6 +619,16 @@ impl ViewerAgent {
         params: search_posts_v2::Parameters,
     ) -> Result<search_posts_v2::OutputData, String> {
         viewer_call!(self, params, feed, search_posts_v2)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_post_versions(
+        &self,
+        params: get_post_versions::Parameters,
+    ) -> Result<get_post_versions::OutputData, String> {
+        viewer_call!(self, params, feed, get_post_versions)
     }
 
     /// # Errors

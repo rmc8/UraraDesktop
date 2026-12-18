@@ -982,6 +982,28 @@ async fn translate_text(text: String, target_lang: String) -> Result<String, App
 }
 
 #[tauri::command]
+async fn edit_post(
+    uri: String,
+    text: String,
+    langs: Option<Vec<String>>,
+    state: State<'_, AppState>,
+) -> Result<actions::CreatedPost, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::edit_post(&agent, &uri, &text, langs.as_deref()).await
+}
+
+#[tauri::command]
+async fn get_post_versions(
+    uri: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<timeline::TimelinePost>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    timeline::fetch_post_versions(&agent, &uri).await
+}
+
+#[tauri::command]
 async fn delete_post(uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -1498,6 +1520,8 @@ pub fn run() {
             show_desktop_notification,
             create_post,
             translate_text,
+            edit_post,
+            get_post_versions,
             delete_post,
             follow_actor,
             unfollow_actor,

@@ -118,6 +118,7 @@ export interface TimelinePost {
   cid?: string;
   author: PostAuthor;
   createdAt: string;
+  editedAt?: string | null;
   text: string;
   langs?: string[] | null;
   via?: string | null;

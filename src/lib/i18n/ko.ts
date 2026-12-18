@@ -872,4 +872,12 @@ export const ko = {
   "messages.joinLinkPlaceholder": "https://bsky.app/chat/...",
   "messages.joinGroup": "참여",
   "messages.joinRequested": "참여 요청을 보냈습니다",
+  "post.edit": "게시물 편집",
+  "post.editHistory": "편집 기록",
+  "post.edited": "편집됨",
+  "post.editHint": "게시 후 5분 이내에 한 번만 편집할 수 있습니다.",
+  "post.editError": "게시물을 편집하지 못했습니다: {detail}",
+  "post.editOriginal": "원본",
+  "post.editPrevious": "이전 편집",
+  "post.editHistoryEmpty": "버전 기록이 없습니다",
 } as const;

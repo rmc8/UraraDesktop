@@ -7,8 +7,8 @@ use atrium_api::app::bsky::actor::{get_preferences, put_preferences};
 use atrium_api::app::bsky::bookmark::get_bookmarks;
 use atrium_api::app::bsky::feed::defs::FeedViewPost;
 use atrium_api::app::bsky::feed::{
-    get_actor_likes, get_feed, get_feed_generators, get_list_feed, get_posts, get_suggested_feeds,
-    get_timeline, search_posts_v2,
+    get_actor_likes, get_feed, get_feed_generators, get_list_feed, get_post_versions, get_posts,
+    get_suggested_feeds, get_timeline, search_posts_v2,
 };
 use atrium_api::app::bsky::graph::get_lists;
 use atrium_api::app::bsky::unspecced::get_popular_feed_generators;
@@ -32,6 +32,33 @@ pub use models::*;
 /// Bluesky's curated Discover feed.
 const DISCOVER_FEED_URI: &str =
     "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot";
+
+/// Fetch every indexed version of a post, newest first.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the URI is invalid or the request fails.
+pub async fn fetch_post_versions(
+    agent: &ViewerAgent,
+    post_uri: &str,
+) -> Result<Vec<TimelinePost>, AppError> {
+    let uri = post_uri.trim();
+    if !uri.starts_with("at://") || uri.len() > 2048 {
+        return Err(AppError::Timeline("invalid post URI".into()));
+    }
+    let params = get_post_versions::ParametersData {
+        uri: uri.to_string(),
+    };
+    let output = agent
+        .get_post_versions(params.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(output
+        .versions
+        .into_iter()
+        .filter_map(map_post_view)
+        .collect())
+}
 
 /// Fetch one page of the requested feed using the active viewer agent.
 ///

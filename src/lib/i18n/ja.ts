@@ -872,4 +872,12 @@ export const ja = {
   "messages.joinLinkPlaceholder": "https://bsky.app/chat/...",
   "messages.joinGroup": "参加",
   "messages.joinRequested": "参加リクエストを送信しました",
+  "post.edit": "投稿を編集",
+  "post.editHistory": "編集履歴",
+  "post.edited": "編集済み",
+  "post.editHint": "投稿から5分以内に1回だけ編集できます。",
+  "post.editError": "投稿を編集できませんでした：{detail}",
+  "post.editOriginal": "元の投稿",
+  "post.editPrevious": "以前の編集",
+  "post.editHistoryEmpty": "バージョン履歴はありません",
 } as const;

@@ -9,7 +9,9 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Flag from "@lucide/svelte/icons/flag";
   import Heart from "@lucide/svelte/icons/heart";
+  import History from "@lucide/svelte/icons/history";
   import Info from "@lucide/svelte/icons/info";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import Languages from "@lucide/svelte/icons/languages";
   import Link from "@lucide/svelte/icons/link";
   import MessageSquare from "@lucide/svelte/icons/message-square";
@@ -65,6 +67,11 @@
   import { cn } from "$lib/domain/utils";
   import { postFocus } from "$lib/state/postFocus.svelte";
   import { openPostReactions } from "$lib/state/postReactions.svelte";
+  import { canEditPost } from "$lib/domain/postEdit";
+  import {
+    openEditPost,
+    openPostHistory,
+  } from "$lib/state/postEdit.svelte";
 
   let {
     post,
@@ -111,6 +118,7 @@
   const isOwn = $derived(
     Boolean(post.author.did && post.author.did === auth.account?.did),
   );
+  const editable = $derived(canEditPost(post, auth.account?.did));
   const isPinned = $derived(
     pinned ||
       Boolean(
@@ -245,6 +253,16 @@
         >
           · {formatRelativeTime(post.createdAt)}
         </button>
+        {#if post.editedAt}
+          <button
+            type="button"
+            onclick={() => void openPostHistory(post)}
+            class="shrink-0 text-xs text-ink-faint hover:underline"
+            title={t("post.editHistory")}
+          >
+            {t("post.edited")}
+          </button>
+        {/if}
         {#if post.via}
           <span class="min-w-0 truncate text-xs text-ink-faint">
             {t("post.via", { client: post.via })}
@@ -301,6 +319,12 @@
               <Copy data-icon="inline-start" />
               {t("post.copyText")}
             </DropdownMenu.Item>
+            {#if post.editedAt}
+              <DropdownMenu.Item onSelect={() => void openPostHistory(post)}>
+                <History data-icon="inline-start" />
+                {t("post.editHistory")}
+              </DropdownMenu.Item>
+            {/if}
             <DropdownMenu.Item
               disabled={!post.text}
               onSelect={() => {
@@ -362,6 +386,13 @@
                   <Pin data-icon="inline-start" />
                 {/if}
                 {isPinned ? t("post.unpin") : t("post.pin")}
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                disabled={!post.cid}
+                onSelect={() => openEditPost(post)}
+              >
+                <Pencil data-icon="inline-start" />
+                {t("post.edit")}
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 disabled={action.pendingDelete}

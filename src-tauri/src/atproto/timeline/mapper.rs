@@ -128,6 +128,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
             avatar: author.avatar,
         },
         created_at,
+        edited_at: post.edited_at.map(|value| value.as_str().to_string()),
         text,
         langs,
         via,

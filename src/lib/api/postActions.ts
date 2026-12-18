@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { WirePost as WireTimelinePost } from "$lib/domain/feedWire";
 
 export function likePost(uri: string, cid: string): Promise<string> {
   return invoke<string>("like_post", { uri, cid });
@@ -26,4 +27,21 @@ export function unbookmarkPost(uri: string): Promise<void> {
 
 export function deletePost(uri: string): Promise<void> {
   return invoke("delete_post", { uri });
+}
+
+export interface EditedPost {
+  uri: string;
+  cid: string;
+}
+
+export function editPost(
+  uri: string,
+  text: string,
+  langs: string[],
+): Promise<EditedPost> {
+  return invoke<EditedPost>("edit_post", { uri, text, langs });
+}
+
+export function getPostVersions(uri: string): Promise<WireTimelinePost[]> {
+  return invoke<WireTimelinePost[]>("get_post_versions", { uri });
 }
