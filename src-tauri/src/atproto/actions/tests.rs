@@ -1,0 +1,216 @@
+use super::follow::build_follow_record;
+use super::post::{FacetCandidate, UploadedImage, build_post_record, decode_image, find_facets};
+use super::standard_site::build_standard_site_record;
+use super::*;
+
+const POST_URI: &str = "at://did:plc:alice/app.bsky.feed.post/abc";
+const POST_CID: &str = "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku";
+
+#[test]
+fn parses_at_uris_strictly() {
+    assert!(parse_at_uri(POST_URI).is_ok());
+    assert!(parse_at_uri("https://example.com/post").is_err());
+    assert!(parse_at_uri("at://did:plc:alice/app.bsky.feed.post").is_err());
+    assert!(parse_at_uri("at://did:plc:alice/app.bsky.feed.post/abc/extra").is_err());
+    assert!(parse_at_uri("at://did:plc:alice/app.bsky.feed.post/a b").is_err());
+}
+
+#[test]
+fn builds_subject_records_with_type_and_subject() {
+    let record = build_subject_record("app.bsky.feed.like", POST_URI, POST_CID).unwrap();
+    let json = serde_json::to_value(record).unwrap();
+    assert_eq!(json["$type"], "app.bsky.feed.like");
+    assert_eq!(json["subject"]["uri"], POST_URI);
+    assert_eq!(json["subject"]["cid"], POST_CID);
+    assert!(json["createdAt"].is_string());
+}
+
+#[test]
+fn rejects_wrong_subject_and_cid() {
+    assert!(build_subject_record("app.bsky.feed.like", POST_URI, "not-a-cid").is_err());
+    assert!(
+        build_subject_record(
+            "app.bsky.feed.like",
+            "at://did:plc:alice/app.bsky.graph.follow/abc",
+            POST_CID
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn builds_standard_site_reaction_records() {
+    let document =
+        build_standard_site_record(false, "at://did:plc:alice/site.standard.document/post-1")
+            .unwrap();
+    let json = serde_json::to_value(document).unwrap();
+    assert_eq!(json["$type"], "site.standard.graph.recommend");
+    assert_eq!(
+        json["document"],
+        "at://did:plc:alice/site.standard.document/post-1"
+    );
+    assert!(json["createdAt"].is_string());
+
+    let publication =
+        build_standard_site_record(true, "at://did:plc:alice/site.standard.publication/main")
+            .unwrap();
+    let json = serde_json::to_value(publication).unwrap();
+    assert_eq!(json["$type"], "site.standard.graph.subscription");
+    assert_eq!(
+        json["publication"],
+        "at://did:plc:alice/site.standard.publication/main"
+    );
+
+    assert!(
+        build_standard_site_record(false, "at://did:plc:alice/site.standard.publication/main")
+            .is_err()
+    );
+    assert!(build_standard_site_record(true, "https://example.com/publication").is_err());
+}
+
+#[test]
+fn builds_follow_records_with_subject_did() {
+    let record = build_follow_record("did:plc:bob").unwrap();
+    let json = serde_json::to_value(record).unwrap();
+    assert_eq!(json["$type"], "app.bsky.graph.follow");
+    assert_eq!(json["subject"], "did:plc:bob");
+    assert!(json["createdAt"].is_string());
+    assert!(build_follow_record("bob.test").is_err());
+}
+
+#[test]
+fn finds_link_tag_and_mention_facets() {
+    let text = "見て https://example.com/a. @alice.test #青空";
+    let facets = find_facets(text);
+    assert_eq!(facets.len(), 3);
+    match &facets[0] {
+        FacetCandidate::Link { start, end, uri } => {
+            assert_eq!(&text[*start..*end], "https://example.com/a");
+            assert_eq!(uri, "https://example.com/a");
+        }
+        _ => panic!("expected link"),
+    }
+    match &facets[1] {
+        FacetCandidate::Mention { start, end, handle } => {
+            assert_eq!(&text[*start..*end], "@alice.test");
+            assert_eq!(handle, "alice.test");
+        }
+        _ => panic!("expected mention"),
+    }
+    match &facets[2] {
+        FacetCandidate::Tag { start, end, tag } => {
+            assert_eq!(&text[*start..*end], "#青空");
+            assert_eq!(tag, "青空");
+        }
+        _ => panic!("expected tag"),
+    }
+}
+
+#[test]
+fn builds_post_records_for_replies_and_quotes() {
+    let root = PostReference {
+        uri: POST_URI.into(),
+        cid: POST_CID.into(),
+    };
+    let parent = PostReference {
+        uri: "at://did:plc:alice/app.bsky.feed.post/parent".into(),
+        cid: POST_CID.into(),
+    };
+    let record = build_post_record(
+        "Hello",
+        Some(&root),
+        Some(&parent),
+        Some(&root),
+        vec![],
+        &[],
+    )
+    .unwrap();
+    let json = serde_json::to_value(record).unwrap();
+    assert_eq!(json["$type"], "app.bsky.feed.post");
+    assert_eq!(json["text"], "Hello");
+    assert_eq!(json["via"], "Urara Desktop");
+    assert_eq!(json["reply"]["root"]["uri"], POST_URI);
+    assert_eq!(json["reply"]["parent"]["cid"], POST_CID);
+    assert_eq!(json["embed"]["$type"], "app.bsky.embed.record");
+    assert_eq!(json["embed"]["record"]["uri"], POST_URI);
+
+    assert!(build_post_record("", None, None, None, vec![], &[]).is_err());
+    assert!(build_post_record("Hi", Some(&root), None, None, vec![], &[]).is_err());
+    assert!(build_post_record("", None, None, Some(&root), vec![], &[]).is_ok());
+
+    let bad = PostReference {
+        uri: POST_URI.into(),
+        cid: "not-a-cid".into(),
+    };
+    assert!(build_post_record("Hi", None, None, Some(&bad), vec![], &[]).is_err());
+}
+
+#[test]
+fn builds_image_and_record_with_media_embeds() {
+    let image = UploadedImage {
+        blob: serde_json::json!({
+            "$type": "blob",
+            "ref": { "$link": POST_CID },
+            "mimeType": "image/jpeg",
+            "size": 10,
+        }),
+        alt: "A cat".into(),
+        width: Some(640),
+        height: Some(480),
+    };
+    let quote = PostReference {
+        uri: POST_URI.into(),
+        cid: POST_CID.into(),
+    };
+
+    let images_only = build_post_record("", None, None, None, vec![], &[image.clone()]).unwrap();
+    let json = serde_json::to_value(images_only).unwrap();
+    assert_eq!(json["embed"]["$type"], "app.bsky.embed.images");
+    assert_eq!(json["embed"]["images"][0]["alt"], "A cat");
+    assert_eq!(json["embed"]["images"][0]["image"]["$type"], "blob");
+    assert_eq!(json["embed"]["images"][0]["aspectRatio"]["width"], 640);
+    assert_eq!(json["embed"]["images"][0]["aspectRatio"]["height"], 480);
+
+    let combined =
+        build_post_record("Look", None, None, Some(&quote), vec![], &[image.clone()]).unwrap();
+    let json = serde_json::to_value(combined).unwrap();
+    assert_eq!(json["embed"]["$type"], "app.bsky.embed.recordWithMedia");
+    assert_eq!(json["embed"]["record"]["$type"], "app.bsky.embed.record");
+    assert_eq!(json["embed"]["record"]["record"]["uri"], POST_URI);
+    assert_eq!(json["embed"]["media"]["$type"], "app.bsky.embed.images");
+
+    let too_many = vec![image; MAX_POST_IMAGES + 1];
+    assert!(build_post_record("Hi", None, None, None, vec![], &too_many).is_err());
+}
+
+#[test]
+fn validates_base64_image_payloads() {
+    let mut input = PostImageInput {
+        data: "aGVsbG8=".into(),
+        alt: "Greeting".into(),
+        mime_type: "image/png".into(),
+        width: Some(1),
+        height: Some(1),
+    };
+    assert_eq!(decode_image(&input).unwrap(), b"hello");
+
+    input.data = "data:image/png;base64,aGVsbG8=".into();
+    assert_eq!(decode_image(&input).unwrap(), b"hello");
+
+    input.mime_type = "image/svg+xml".into();
+    assert!(decode_image(&input).is_err());
+
+    input.mime_type = "image/png".into();
+    input.data = "not base64!".into();
+    assert!(decode_image(&input).is_err());
+}
+
+#[test]
+fn only_deletes_own_records_from_expected_collection() {
+    let did = Did::new("did:plc:alice".into()).unwrap();
+    assert!(own_record_target(POST_URI, "app.bsky.feed.post", &did).is_ok());
+    assert!(own_record_target(POST_URI, "app.bsky.feed.like", &did).is_err());
+
+    let other = Did::new("did:plc:bob".into()).unwrap();
+    assert!(own_record_target(POST_URI, "app.bsky.feed.post", &other).is_err());
+}

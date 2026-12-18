@@ -1,0 +1,248 @@
+use serde::{Deserialize, Serialize};
+
+/// Which timeline feed to fetch.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TimelineFeed {
+    Following,
+    Discover,
+    Bookmarks,
+    Likes {
+        #[serde(default)]
+        actor: Option<String>,
+    },
+    Media {
+        #[serde(default)]
+        actor: Option<String>,
+    },
+    Replies {
+        #[serde(default)]
+        actor: Option<String>,
+    },
+    Reposts {
+        #[serde(default)]
+        actor: Option<String>,
+    },
+    Feed {
+        uri: String,
+    },
+    Author {
+        actor: String,
+    },
+    List {
+        uri: String,
+    },
+}
+
+/// One saved custom feed offered in the deck's add-column picker.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedFeedSummary {
+    pub uri: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_handle: Option<String>,
+}
+
+/// One of the signed-in account's user lists offered in the column picker.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedListSummary {
+    pub uri: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_handle: Option<String>,
+}
+
+/// One page of the authenticated home timeline.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelinePage {
+    pub posts: Vec<TimelinePost>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+/// A timeline post flattened for the frontend.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+// Flat wire shape consumed by the Svelte client; flags stay separate booleans.
+#[allow(clippy::struct_excessive_bools)]
+pub struct TimelinePost {
+    pub id: String,
+    pub cid: String,
+    pub author: PostAuthor,
+    pub created_at: String,
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub facets: Option<Vec<PostFacet>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub embed: Option<PostEmbed>,
+    pub stats: PostStats,
+    pub liked: bool,
+    pub reposted: bool,
+    pub bookmarked: bool,
+    pub is_reply: bool,
+    pub is_repost: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub like_uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repost_uri: Option<String>,
+}
+
+/// Author fields shown on a timeline post.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostAuthor {
+    pub did: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    pub handle: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+}
+
+/// Engagement counts for a post.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostStats {
+    pub replies: i64,
+    pub reposts: i64,
+    pub likes: i64,
+}
+
+/// Supported post embeds. Unsupported embed types are omitted.
+#[derive(Clone, Debug, Serialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum PostEmbed {
+    External {
+        uri: String,
+        title: String,
+        description: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reading_time_minutes: Option<i64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        thumb: Option<String>,
+        article: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        standard_site: Option<StandardSiteInfo>,
+    },
+    Images {
+        images: Vec<PostImage>,
+    },
+    Video {
+        playlist: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        thumbnail: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        alt: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        width: Option<u64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        height: Option<u64>,
+    },
+    Record {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        record: Option<QuotedPost>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        unavailable: Option<QuoteUnavailable>,
+    },
+    RecordWithMedia {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        record: Option<QuotedPost>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        unavailable: Option<QuoteUnavailable>,
+        media: Box<PostEmbed>,
+    },
+}
+
+/// A rich-text annotation using UTF-16 offsets for the frontend.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostFacet {
+    pub start: usize,
+    pub end: usize,
+    #[serde(flatten)]
+    pub feature: PostFacetFeature,
+}
+
+/// What a rich-text annotation points at.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PostFacetFeature {
+    Link { uri: String },
+    Mention { did: String },
+    Tag { tag: String },
+}
+
+/// Quoted post preview shown inside a record embed.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotedPost {
+    pub uri: String,
+    pub author: PostAuthor,
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub facets: Option<Vec<PostFacet>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub media: Option<Box<PostEmbed>>,
+}
+
+/// Why a quoted record cannot be shown.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum QuoteUnavailable {
+    Blocked,
+    Detached,
+    NotFound,
+    Unsupported,
+}
+
+/// Which Standard.site subject an external embed points at.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StandardSiteKind {
+    Document,
+    Publication,
+}
+
+/// Standard.site viewer state attached to an external embed.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StandardSiteInfo {
+    pub kind: StandardSiteKind,
+    pub subject_uri: String,
+    pub count: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reaction_uri: Option<String>,
+}
+
+/// One image inside an images embed.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostImage {
+    pub url: String,
+    pub alt: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u64>,
+}
