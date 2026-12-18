@@ -11,7 +11,9 @@ use atrium_api::app::bsky::feed::{
     get_actor_likes, get_author_feed, get_feed, get_feed_generators, get_list_feed,
     get_post_thread, get_posts, get_timeline, search_posts, search_posts_v2,
 };
-use atrium_api::app::bsky::graph::{get_followers, get_follows, get_lists};
+use atrium_api::app::bsky::graph::{
+    get_blocks, get_followers, get_follows, get_lists, get_mutes, mute_actor, unmute_actor,
+};
 use atrium_api::app::bsky::notification::{
     get_unread_count as notification_get_unread_count, list_notifications,
     update_seen as notification_update_seen,
@@ -22,7 +24,9 @@ use atrium_api::chat::bsky::convo::{
     send_message, update_read,
 };
 use atrium_api::com::atproto::identity::resolve_handle;
-use atrium_api::com::atproto::repo::{create_record, delete_record, list_records};
+use atrium_api::com::atproto::repo::{
+    create_record, delete_record, get_record, list_records, put_record,
+};
 use atrium_api::com::atproto::server::get_session;
 use atrium_api::types::BlobRef;
 use atrium_api::types::string::{Did, Handle};
@@ -454,6 +458,80 @@ impl ViewerAgent {
 
     /// Upload an image blob referenced by a post record.
     ///
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_record(
+        &self,
+        parameters: get_record::Parameters,
+    ) -> Result<get_record::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.repo.get_record(parameters).await,
+            Self::Password { agent, .. } => agent.api.com.atproto.repo.get_record(parameters).await,
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn put_record(
+        &self,
+        input: put_record::Input,
+    ) -> Result<put_record::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.repo.put_record(input).await,
+            Self::Password { agent, .. } => agent.api.com.atproto.repo.put_record(input).await,
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn mute_actor(&self, input: mute_actor::Input) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.app.bsky.graph.mute_actor(input).await,
+            Self::Password { agent, .. } => agent.api.app.bsky.graph.mute_actor(input).await,
+        };
+        result.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn unmute_actor(&self, input: unmute_actor::Input) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.app.bsky.graph.unmute_actor(input).await,
+            Self::Password { agent, .. } => agent.api.app.bsky.graph.unmute_actor(input).await,
+        };
+        result.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_mutes(
+        &self,
+        params: get_mutes::Parameters,
+    ) -> Result<get_mutes::OutputData, String> {
+        viewer_call!(self, params, graph, get_mutes)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_blocks(
+        &self,
+        params: get_blocks::Parameters,
+    ) -> Result<get_blocks::OutputData, String> {
+        viewer_call!(self, params, graph, get_blocks)
+    }
+
     /// # Errors
     ///
     /// Returns the XRPC error message as a string.

@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+  import Ban from "@lucide/svelte/icons/ban";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import Heart from "@lucide/svelte/icons/heart";
   import Image from "@lucide/svelte/icons/image";
@@ -9,6 +10,7 @@
   import Mail from "@lucide/svelte/icons/mail";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Repeat from "@lucide/svelte/icons/repeat";
   import Tag from "@lucide/svelte/icons/tag";
@@ -16,6 +18,8 @@
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import UserRound from "@lucide/svelte/icons/user-round";
+  import VolumeX from "@lucide/svelte/icons/volume-x";
+  import ProfileEditDialog from "./ProfileEditDialog.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
   import PostCard from "./PostCard.svelte";
   import StandardSiteLogo from "./StandardSiteLogo.svelte";
@@ -30,6 +34,7 @@
     openProfileColumn,
     type DeckTargetFeedKind,
   } from "$lib/deck.svelte";
+  import { toAppError } from "$lib/errors";
   import { i18n, t } from "$lib/i18n.svelte";
   import { layout, setLayout } from "$lib/layout.svelte";
   import {
@@ -39,6 +44,12 @@
     selectView,
   } from "$lib/navigation.svelte";
   import { openFollowList } from "$lib/followList.svelte";
+  import {
+    blockActor,
+    muteActor,
+    unblockActor,
+    unmuteActor,
+  } from "$lib/moderation.svelte";
   import { hostOf } from "$lib/post";
   import {
     loadMoreProfile,
@@ -54,6 +65,58 @@
   let { actor }: { actor: string } = $props();
   let startingConvo = $state(false);
   let messageError = $state("");
+  let editOpen = $state(false);
+  let moderationPending = $state(false);
+  let moderationError = $state("");
+
+  async function toggleMute() {
+    const profile = profileState.profile;
+    if (!profile || moderationPending) return;
+    moderationPending = true;
+    moderationError = "";
+    try {
+      if (profile.muted) {
+        await unmuteActor(profile.did);
+      } else {
+        await muteActor(profile.did);
+      }
+      if (profileState.profile?.did === profile.did) {
+        profileState.profile = { ...profile, muted: !profile.muted };
+      }
+    } catch (error) {
+      moderationError = t("profile.moderationError", {
+        detail: toAppError(error, "moderation").detail ?? "",
+      });
+    } finally {
+      moderationPending = false;
+    }
+  }
+
+  async function toggleBlock() {
+    const profile = profileState.profile;
+    if (!profile || moderationPending) return;
+    moderationPending = true;
+    moderationError = "";
+    try {
+      if (profile.blocking) {
+        await unblockActor(profile.blocking);
+        if (profileState.profile?.did === profile.did) {
+          profileState.profile = { ...profile, blocking: null };
+        }
+      } else {
+        const blockUri = await blockActor(profile.did);
+        if (profileState.profile?.did === profile.did) {
+          profileState.profile = { ...profile, blocking: blockUri };
+        }
+      }
+    } catch (error) {
+      moderationError = t("profile.moderationError", {
+        detail: toAppError(error, "moderation").detail ?? "",
+      });
+    } finally {
+      moderationPending = false;
+    }
+  }
 
   async function openMessage() {
     const profile = profileState.profile;
@@ -105,6 +168,8 @@
     Boolean(profileState.profile?.displayName?.trim()),
   );
   const isFollowing = $derived(Boolean(profileState.profile?.following));
+  const isMuted = $derived(Boolean(profileState.profile?.muted));
+  const isBlocked = $derived(Boolean(profileState.profile?.blocking));
   const initial = $derived([...displayName][0]?.toUpperCase() || "U");
   const joinedDate = $derived.by(() => {
     const value = profileState.profile?.createdAt;
@@ -335,6 +400,17 @@
                           {/if}
                           {t("profile.message")}
                         </Button>
+                      {:else}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!isTauriRuntime() || auth.status !== "ready"}
+                          onclick={() => (editOpen = true)}
+                          class="h-9 gap-2 rounded-lg border-line px-4 text-sm font-medium text-ink hover:border-line-strong hover:bg-panel-2"
+                        >
+                          <Pencil data-icon="inline-start" />
+                          {t("profile.edit")}
+                        </Button>
                       {/if}
                       <DropdownMenu.Root>
                         <DropdownMenu.Trigger>
@@ -393,6 +469,27 @@
                             <Heart data-icon="inline-start" />
                             {t("deck.addLikesColumn")}
                           </DropdownMenu.Item>
+                          {#if auth.account?.did !== profile.did}
+                            <DropdownMenu.Separator />
+                            <DropdownMenu.Item
+                              disabled={moderationPending}
+                              onSelect={() => void toggleMute()}
+                            >
+                              <VolumeX data-icon="inline-start" />
+                              {isMuted
+                                ? t("profile.unmute")
+                                : t("profile.mute")}
+                            </DropdownMenu.Item>
+                            <DropdownMenu.Item
+                              disabled={moderationPending}
+                              onSelect={() => void toggleBlock()}
+                            >
+                              <Ban data-icon="inline-start" />
+                              {isBlocked
+                                ? t("profile.unblock")
+                                : t("profile.block")}
+                            </DropdownMenu.Item>
+                          {/if}
                         </DropdownMenu.Content>
                       </DropdownMenu.Root>
                     </div>
@@ -411,6 +508,13 @@
                           class="max-w-[280px] text-right text-xs leading-relaxed text-danger"
                         >
                           {messageError}
+                        </p>
+                      {/if}
+                      {#if moderationError}
+                        <p
+                          class="max-w-[280px] text-right text-xs leading-relaxed text-danger"
+                        >
+                          {moderationError}
                         </p>
                       {/if}
                     {/if}
@@ -614,4 +718,10 @@
       </div>
     </div>
   </section>
+
+  <ProfileEditDialog
+    bind:open={editOpen}
+    profile={profileState.profile}
+    onSaved={() => void loadProfile(actor, true)}
+  />
 </main>

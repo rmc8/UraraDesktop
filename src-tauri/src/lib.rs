@@ -4,6 +4,7 @@ mod chat;
 mod desktop;
 mod dev_login;
 mod error;
+mod moderation;
 mod poll;
 mod session_store;
 mod social;
@@ -417,6 +418,60 @@ async fn unbookmark_post(uri: String, state: State<'_, AppState>) -> Result<(), 
 }
 
 #[tauri::command]
+async fn update_profile(
+    input: actions::ProfileUpdateInput,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::update_profile(&agent, &input).await
+}
+
+#[tauri::command]
+async fn mute_actor(actor: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::mute_actor(&agent, &actor).await
+}
+
+#[tauri::command]
+async fn unmute_actor(actor: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::unmute_actor(&agent, &actor).await
+}
+
+#[tauri::command]
+async fn block_actor(did: String, state: State<'_, AppState>) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::block_actor(&agent, &did).await
+}
+
+#[tauri::command]
+async fn unblock_actor(block_uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::unblock_actor(&agent, &block_uri).await
+}
+
+#[tauri::command]
+async fn list_mutes(state: State<'_, AppState>) -> Result<Vec<social::ActorSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::list_mutes(&agent).await
+}
+
+#[tauri::command]
+async fn list_blocks(
+    state: State<'_, AppState>,
+) -> Result<Vec<moderation::BlockedActor>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::list_blocks(&agent).await
+}
+
+#[tauri::command]
 async fn toggle_standard_site_reaction(
     subject_uri: String,
     publication: bool,
@@ -544,6 +599,13 @@ pub fn run() {
             bookmark_post,
             unbookmark_post,
             toggle_standard_site_reaction,
+            update_profile,
+            mute_actor,
+            unmute_actor,
+            block_actor,
+            unblock_actor,
+            list_mutes,
+            list_blocks,
             create_post,
             delete_post,
             follow_actor,

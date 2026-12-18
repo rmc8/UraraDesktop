@@ -146,6 +146,24 @@ function removeFromThreadState(state: ThreadState, uri: string): void {
   state.replies = prune(state.replies);
 }
 
+function removeActorFromThreadState(state: ThreadState, did: string): void {
+  if (state.focus?.author.did === did) state.focus = null;
+  state.parents = state.parents.filter((post) => post.author.did !== did);
+  const prune = (replies: ThreadReply[]): ThreadReply[] =>
+    replies
+      .filter((reply) => reply.post.author.did !== did)
+      .map((reply) => ({ ...reply, replies: prune(reply.replies) }));
+  state.replies = prune(state.replies);
+}
+
+/** Remove all loaded posts by an actor from thread views (after blocking). */
+export function removeActorFromThread(did: string): void {
+  removeActorFromThreadState(threadState, did);
+  for (const state of Object.values(columnStates)) {
+    removeActorFromThreadState(state, did);
+  }
+}
+
 /** Remove a deleted post from loaded thread views. */
 export function removePostFromThread(uri: string): void {
   removeFromThreadState(threadState, uri);

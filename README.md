@@ -4,7 +4,7 @@ A desktop client for Bluesky / AT Protocol built with Tauri 2, SvelteKit, and an
 
 ## Status
 
-Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, multi-account switching and adding, the live Following and Discover feeds with cursor pagination, infinite scroll, live Jetstream updates for Following, periodic latest-post refresh, a configurable deck layout (Following, Discover, Bookmarks, and saved custom feeds), Notifications with unread badge and mark-seen, Profiles, Search, Thread detail views, direct messages (conversation list, message history, sending, read receipts), and real like / repost / bookmark actions are implemented. Posting and chat reactions/group management are not connected yet.
+Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, multi-account switching and adding, the live Following and Discover feeds with cursor pagination, infinite scroll, live Jetstream updates for Following, periodic latest-post refresh, a configurable deck layout (Following, Discover, Bookmarks, saved custom feeds and lists, notifications, messages, search, profiles, threads), Notifications with unread badge and mark-seen, Profiles with editing (display name, bio, avatar, banner), Search, Thread detail views, direct messages (conversation list, message history, sending, read receipts), real like / repost / bookmark actions, mute / block moderation, and the composer (text with RichText facets, up to 4 images with ALT text, quote and reply previews, thread posting, per-account drafts, optimistic timeline insertion, and post deletion) are implemented. Chat reactions and group management are not connected yet.
 
 ## Stack
 
@@ -56,7 +56,9 @@ The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
 - Read-only display views: Notifications (`get_notifications` via `app.bsky.notification.listNotifications`, plus `get_unread_count` and `update_notifications_seen`; the badge polls with the 20s refresh), Profiles (`get_profile` + `get_author_feed`), Search (`search_posts` + `search_actors`), and Thread detail (`get_post_thread`, focus with parent chain and nested replies) are shown from the sidebar and by clicking post authors, timestamps, or reply counts. Notification rows open the subject thread for likes/reposts, their own thread for replies/mentions/quotes, and the profile for follows. `src-tauri/src/social.rs` maps these DTOs; only `http`/`https` avatar and banner URLs are forwarded.
 - Direct messages: `src-tauri/src/chat.rs` implements `list_convos`, `get_messages`, `send_message`, `mark_convo_read`, `start_convo` (`getConvoForMembers`), and `get_chat_unread_counts`. Chat XRPC calls go through Atrium's `api_with_proxy(did:web:api.bsky.chat, AtprotoServiceType::BskyChat)`; without the proxy header the PDS rejects the token audience. `MessagesView.svelte` provides a conversation list with unread badges and a message pane with sending and older-message loading; the profile Message button creates or opens a direct conversation. The API returns message pages newest-first and `src/lib/chat.svelte.ts` reverses each page into chronological order. Read receipts call `updateRead` and refresh chat unread counts.
 - Engagement actions: `like_post` / `unlike_post` and `repost_post` / `unrepost_post` create and delete `app.bsky.feed.like` / `app.bsky.feed.repost` records through `createRecord` / `deleteRecord` (validating the active account's DID and record collection); `bookmark_post` / `unbookmark_post` call the bookmark endpoints. `src/lib/postActions.svelte.ts` keeps optimistic overlays shared by every card, rolling back and showing `action.error` on failure, and clears on account changes. Post DTOs include `cid` and viewer `likeUri` / `repostUri`. Demo/preview cards toggle locally.
-- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `password_login`, `oauth_complete`, `refresh_session`, `oauth_current_account`, `list_accounts`, `switch_account`, `remove_account`, `oauth_logout`, `get_timeline`, `list_saved_feeds`, `get_notifications`, `get_unread_count`, `update_notifications_seen`, `get_profile`, `get_author_feed`, `search_posts`, `search_actors`, `get_post_thread`, `like_post`, `unlike_post`, `repost_post`, `unrepost_post`, `bookmark_post`, `unbookmark_post`, `list_convos`, `get_messages`, `send_message`, `mark_convo_read`, `start_convo`, `get_chat_unread_counts`, `start_following_stream`, `stop_following_stream`.
+- Composer and posting: `create_post` supports RichText facets (links, mentions, hashtags), up to 4 base64 images with ALT text (validated size/MIME, uploaded via `upload_blob`), replies, quotes, and `recordWithMedia` embeds. It returns `{ uri, cid }` so the composer can chain thread posts; `delete_post` removes only the active account's `app.bsky.feed.post` records. `src/lib/compose.svelte.ts` inserts the published post optimistically into compatible timelines and replaces it with the server copy when the background refresh or stream returns it. New-post drafts are stored per account in localStorage (`urara-desktop.draft.<did>`). The composer shows a preview card for the reply target or quoted post.
+- Profile editing and moderation: `update_profile` reads the existing `app.bsky.actor.profile` record, preserves unrelated fields, uploads avatar/banner blobs, and `putRecord`s `self`. `mute_actor` / `unmute_actor` call the graph mute procedures; `block_actor` avoids duplicates using profile viewer state and creates `app.bsky.graph.block` records, `unblock_actor` deletes them, and `list_mutes` / `list_blocks` power the sidebar moderation dialog (`ModerationSettingsDialog.svelte`). Profile header DTOs include `muted`, `blockedBy`, and `blocking`. Blocking from a post menu also strips the actor's posts from loaded timelines, threads, and profiles.
+- Tauri commands exposed to the frontend: `oauth_start` (no arguments), `password_login`, `oauth_complete`, `refresh_session`, `oauth_current_account`, `list_accounts`, `switch_account`, `remove_account`, `oauth_logout`, `get_timeline`, `list_saved_feeds`, `list_saved_lists`, `get_notifications`, `get_unread_count`, `update_notifications_seen`, `get_profile`, `get_author_feed`, `search_posts`, `search_actors`, `get_follows`, `get_followers`, `get_post_thread`, `like_post`, `unlike_post`, `repost_post`, `unrepost_post`, `bookmark_post`, `unbookmark_post`, `toggle_standard_site_reaction`, `update_profile`, `mute_actor`, `unmute_actor`, `block_actor`, `unblock_actor`, `list_mutes`, `list_blocks`, `create_post`, `delete_post`, `follow_actor`, `unfollow_actor`, `list_convos`, `get_messages`, `send_message`, `mark_convo_read`, `start_convo`, `get_chat_unread_counts`, `start_following_stream`, `stop_following_stream`.
 
 > **Storage note:** OAuth sessions and DPoP keys for every saved account are stored in one encrypted keychain entry (macOS Keychain / Windows Credential Manager / Linux Secret Service) under service `com.rmc8.desktop.urara`, together with profile summaries and the last active DID. `src-tauri/src/session_store.rs` wraps `keyring`; the previous single-account entry is migrated on read. `remove_account` clears the account locally even if server-side revocation fails. App-password sessions are never written to the keychain. When the keychain refuses access (locked keychain or an unbundled dev binary), accounts stay in memory for the current run and a warning is logged instead of failing login.
 
@@ -77,7 +79,9 @@ src/                     SvelteKit frontend
   lib/profile.svelte.ts    Profile header and author feed state
   lib/search.svelte.ts     Post and actor search state
   lib/thread.svelte.ts     Thread focus, parents, and nested replies
-  lib/postActions.svelte.ts Shared optimistic like/repost/bookmark state
+  lib/postActions.svelte.ts Shared optimistic like/repost/bookmark state and post moderation actions
+  lib/moderation.svelte.ts  Mute/block lists and dialog state
+  lib/compose.svelte.ts      Composer state, optimistic publishing, and thread chaining
   lib/savedFeeds.svelte.ts Saved custom feed list from list_saved_feeds
 src-tauri/               Tauri + Rust backend
   src/lib.rs             Tauri commands and app setup
@@ -87,7 +91,8 @@ src-tauri/               Tauri + Rust backend
   src/timeline.rs        Timeline feed fetch (following/discover/bookmarks/custom) and DTO mapping
   src/social.rs          Notifications, profile, author feed, search, and thread read layer
   src/chat.rs            Direct conversation list, messages, sending, and read receipts
-  src/actions.rs         Like, repost, and bookmark write actions
+  src/actions.rs         Post, profile, follow, like/repost/bookmark, and Standard.site write actions
+  src/moderation.rs      Mute/block write actions and muted/blocked list queries
   src/stream.rs          Jetstream live following-feed stream
   src/error.rs           Typed command errors
   capabilities/          Tauri permissions (default window + opener/event)
@@ -107,9 +112,12 @@ src-tauri/               Tauri + Rust backend
 - [x] Notification unread count, mark-seen, and subject navigation
 - [x] Direct messages: conversation list, message history, sending, read receipts
 - [x] Like, repost, and bookmark actions
-- [ ] Rust commands for posting and chat reactions/groups
+- [x] Rust commands for posting, deletion, and image upload
+- [x] Composer with RichText facets, image/ALT upload, quote/reply previews, threads, drafts, and optimistic timeline insertion
+- [x] Profile editing (display name, bio, avatar, banner)
+- [x] Mute and block moderation with account lists
+- [ ] Chat reactions and group management
 - [ ] Replace remaining demo data in the UI with live backend data
-- [ ] Composer with RichText facets and image/ALT upload
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)
 - [ ] Tablet-responsive layouts (Tauri mobile targets later)
 

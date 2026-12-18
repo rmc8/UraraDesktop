@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
+  import Ban from "@lucide/svelte/icons/ban";
   import Bookmark from "@lucide/svelte/icons/bookmark";
   import Check from "@lucide/svelte/icons/check";
   import Copy from "@lucide/svelte/icons/copy";
@@ -14,6 +15,7 @@
   import Reply from "@lucide/svelte/icons/reply";
   import Share from "@lucide/svelte/icons/share";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import VolumeX from "@lucide/svelte/icons/volume-x";
   import PostAvatar from "./PostAvatar.svelte";
   import PostEmbed from "./PostEmbed.svelte";
   import RichText from "./RichText.svelte";
@@ -31,7 +33,9 @@
   import { postWebUrl, type TimelinePost } from "$lib/post";
   import {
     actionFor,
+    blockPostAuthor,
     deletePost,
+    mutePostAuthor,
     toggleBookmark,
     toggleLike,
     toggleRepost,
@@ -187,6 +191,17 @@
               <Copy data-icon="inline-start" />
               {t("post.copyText")}
             </DropdownMenu.Item>
+            {#if !isOwn && post.author.did}
+              <DropdownMenu.Separator />
+              <DropdownMenu.Item onSelect={() => void mutePostAuthor(post)}>
+                <VolumeX data-icon="inline-start" />
+                {t("post.mute")}
+              </DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={() => void blockPostAuthor(post)}>
+                <Ban data-icon="inline-start" />
+                {t("post.block")}
+              </DropdownMenu.Item>
+            {/if}
             {#if isOwn}
               <DropdownMenu.Separator />
               <DropdownMenu.Item

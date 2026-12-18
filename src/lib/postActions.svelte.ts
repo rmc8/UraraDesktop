@@ -2,9 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { auth, isTauriRuntime } from "$lib/auth.svelte";
 import { toAppError, type AppError } from "$lib/errors";
 import type { TimelinePost } from "$lib/post";
-import { removePostFromProfile } from "$lib/profile.svelte";
-import { removePostFromThread } from "$lib/thread.svelte";
-import { removePostFromTimelines } from "$lib/timeline.svelte";
+import { removeActorFromProfile, removePostFromProfile } from "$lib/profile.svelte";
+import { removeActorFromThread, removePostFromThread } from "$lib/thread.svelte";
+import {
+  removeActorFromTimelines,
+  removePostFromTimelines,
+} from "$lib/timeline.svelte";
 
 interface PostActionOverlay {
   liked?: boolean;
@@ -223,6 +226,38 @@ export async function deletePost(post: TimelinePost): Promise<void> {
       pendingDelete: false,
       error: toAppError(error, "postAction"),
     });
+  }
+}
+
+export async function mutePostAuthor(post: TimelinePost): Promise<void> {
+  const did = post.author.did;
+  if (!did) return;
+  if (!isTauriRuntime() || auth.status !== "ready") {
+    update(post.id, { error: { code: "moderation", detail: "not authenticated" } });
+    return;
+  }
+  try {
+    await invoke("mute_actor", { actor: did });
+    update(post.id, { error: null });
+  } catch (error) {
+    update(post.id, { error: toAppError(error, "moderation") });
+  }
+}
+
+export async function blockPostAuthor(post: TimelinePost): Promise<void> {
+  const did = post.author.did;
+  if (!did) return;
+  if (!isTauriRuntime() || auth.status !== "ready") {
+    update(post.id, { error: { code: "moderation", detail: "not authenticated" } });
+    return;
+  }
+  try {
+    await invoke<string>("block_actor", { did });
+    removeActorFromTimelines(did);
+    removeActorFromThread(did);
+    removeActorFromProfile(did);
+  } catch (error) {
+    update(post.id, { error: toAppError(error, "moderation") });
   }
 }
 

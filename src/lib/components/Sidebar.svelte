@@ -8,10 +8,12 @@
   import Pen from "@lucide/svelte/icons/pen";
   import Plus from "@lucide/svelte/icons/plus";
   import Settings2 from "@lucide/svelte/icons/settings-2";
+  import ShieldBan from "@lucide/svelte/icons/shield-ban";
   import Sun from "@lucide/svelte/icons/sun";
   import DeckColumnIcon from "./DeckColumnIcon.svelte";
   import LayoutToggle from "./LayoutToggle.svelte";
   import LoginPanel from "./LoginPanel.svelte";
+  import ModerationSettingsDialog from "./ModerationSettingsDialog.svelte";
   import ThemeSettingsDialog from "./ThemeSettingsDialog.svelte";
   import UraraLogo from "./UraraLogo.svelte";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
@@ -34,6 +36,7 @@
   } from "$lib/deckDrag.svelte";
   import { deckColumnTitle } from "$lib/deckPresentation";
   import { layout, setLayout } from "$lib/layout.svelte";
+  import { openModerationSettings } from "$lib/moderation.svelte";
   import {
     focusDeckColumn,
     nav,
@@ -357,6 +360,22 @@
 
     <Button
       variant="ghost"
+      aria-label={t("sidebar.moderation")}
+      title={collapsed ? t("sidebar.moderation") : undefined}
+      onclick={() => openModerationSettings()}
+      class={cn(
+        "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
+        collapsed ? "w-full justify-center px-0" : "w-full justify-start gap-2.5 px-3",
+      )}
+    >
+      <ShieldBan />
+      {#if !collapsed}
+        <span>{t("sidebar.moderation")}</span>
+      {/if}
+    </Button>
+
+    <Button
+      variant="ghost"
       aria-label={t("sidebar.appearance")}
       title={collapsed ? t("sidebar.appearance") : undefined}
       onclick={() => {
@@ -406,3 +425,5 @@
 </aside>
 
 <ThemeSettingsDialog bind:open={themeUi.open} />
+
+<ModerationSettingsDialog />

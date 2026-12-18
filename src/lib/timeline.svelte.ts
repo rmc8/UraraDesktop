@@ -528,6 +528,22 @@ export function insertOptimisticPost(post: TimelinePost): void {
   }
 }
 
+/** Remove every post by an actor from loaded timelines (after blocking). */
+export function removeActorFromTimelines(did: string): void {
+  for (const slot of Object.values(slots)) {
+    if (slot.state.posts.some((post) => post.author.did === did)) {
+      slot.state.posts = slot.state.posts.filter(
+        (post) => post.author.did !== did,
+      );
+    }
+    if (slot.state.pending.some((post) => post.author.did === did)) {
+      slot.state.pending = slot.state.pending.filter(
+        (post) => post.author.did !== did,
+      );
+    }
+  }
+}
+
 /** Remove a deleted post from every loaded timeline slot. */
 export function removePostFromTimelines(uri: string): void {
   for (const slot of Object.values(slots)) {

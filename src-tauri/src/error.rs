@@ -43,6 +43,8 @@ pub enum AppError {
     Follows(String),
     #[error("Failed to update follow: {0}")]
     Follow(String),
+    #[error("Moderation failed: {0}")]
+    Moderation(String),
     #[error("Failed to update Standard.site reaction: {0}")]
     StandardSite(String),
     #[error("Poll request failed: {0}")]
@@ -72,6 +74,7 @@ impl AppError {
             Self::Compose(_) => "compose",
             Self::Follows(_) => "follows",
             Self::Follow(_) => "follow",
+            Self::Moderation(_) => "moderation",
             Self::StandardSite(_) => "standardSite",
             Self::Poll(_) => "poll",
             Self::Chat(_) => "chat",
@@ -94,6 +97,7 @@ impl AppError {
             | Self::Compose(detail)
             | Self::Follows(detail)
             | Self::Follow(detail)
+            | Self::Moderation(detail)
             | Self::StandardSite(detail)
             | Self::Poll(detail)
             | Self::Chat(detail) => Some(detail),

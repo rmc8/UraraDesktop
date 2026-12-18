@@ -7,8 +7,10 @@ import { auth } from "$lib/auth.svelte";
 import type { TimelinePost } from "$lib/post";
 import {
   actionFor,
+  blockPostAuthor,
   clearPostActions,
   deletePost,
+  mutePostAuthor,
   toggleBookmark,
   toggleLike,
   toggleRepost,
@@ -106,6 +108,27 @@ describe("post actions", () => {
     invokeMock.mockRejectedValueOnce({ code: "postAction", detail: "denied" });
     await deletePost(post);
     expect(actionFor(post).pendingDelete).toBe(false);
+    expect(actionFor(post).error?.detail).toBe("denied");
+  });
+
+  it("mutes and blocks post authors via moderation commands", async () => {
+    invokeMock.mockResolvedValueOnce(undefined);
+    await mutePostAuthor(post);
+    expect(invokeMock).toHaveBeenCalledWith("mute_actor", {
+      actor: post.author.did,
+    });
+    expect(actionFor(post).error).toBeNull();
+
+    invokeMock.mockResolvedValueOnce(
+      "at://did:plc:alice/app.bsky.graph.block/b1",
+    );
+    await blockPostAuthor(post);
+    expect(invokeMock).toHaveBeenCalledWith("block_actor", {
+      did: post.author.did,
+    });
+
+    invokeMock.mockRejectedValueOnce({ code: "moderation", detail: "denied" });
+    await blockPostAuthor(post);
     expect(actionFor(post).error?.detail).toBe("denied");
   });
 

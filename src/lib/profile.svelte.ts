@@ -27,6 +27,9 @@ export interface ProfileSummary {
   banner?: string | null;
   description?: string | null;
   following?: string | null;
+  muted?: boolean | null;
+  blockedBy?: boolean | null;
+  blocking?: string | null;
   pronouns?: string | null;
   createdAt?: string | null;
   followers: number;
@@ -425,6 +428,16 @@ export function toggleFollowColumn(columnId: string): Promise<void> {
 function removeFromProfileState(state: ProfileState, uri: string): void {
   if (state.posts.some((post) => post.id === uri)) {
     state.posts = state.posts.filter((post) => post.id !== uri);
+  }
+}
+
+/** Remove all loaded posts by an actor after blocking them. */
+export function removeActorFromProfile(did: string): void {
+  const states = [profileState, ...Object.values(columnStates)];
+  for (const state of states) {
+    if (state.posts.some((post) => post.author.did === did)) {
+      state.posts = state.posts.filter((post) => post.author.did !== did);
+    }
   }
 }
 

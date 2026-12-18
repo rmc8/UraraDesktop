@@ -55,6 +55,13 @@ pub struct ProfileSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub following: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub muted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocked_by: Option<bool>,
+    /// URI of the active account's block record, when blocking.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocking: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub pronouns: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
@@ -143,7 +150,7 @@ fn map_profile_author(profile: ProfileView) -> PostAuthor {
     }
 }
 
-fn map_actor_summary(profile: ProfileView) -> ActorSummary {
+pub(crate) fn map_actor_summary(profile: ProfileView) -> ActorSummary {
     let Object { data: profile, .. } = profile;
     ActorSummary {
         did: profile.did.as_ref().to_string(),
@@ -163,10 +170,18 @@ fn map_actor_list(profiles: Vec<ProfileView>, cursor: Option<String>) -> ActorLi
 
 fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
     let Object { data: profile, .. } = profile;
-    let following = profile.viewer.and_then(|viewer| {
-        let Object { data: viewer, .. } = viewer;
-        viewer.following
-    });
+    let (following, muted, blocked_by, blocking) = match profile.viewer {
+        Some(viewer) => {
+            let Object { data: viewer, .. } = viewer;
+            (
+                viewer.following,
+                viewer.muted,
+                viewer.blocked_by,
+                viewer.blocking,
+            )
+        }
+        None => (None, None, None, None),
+    };
     ProfileSummary {
         did: profile.did.as_ref().to_string(),
         handle: profile.handle.as_ref().to_string(),
@@ -175,6 +190,9 @@ fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
         banner: profile.banner.filter(|url| is_http_url(url)),
         description: profile.description,
         following,
+        muted,
+        blocked_by,
+        blocking,
         pronouns: profile.pronouns,
         created_at: profile.created_at.map(|date| date.as_str().to_string()),
         followers: profile.followers_count.unwrap_or(0),
@@ -551,7 +569,12 @@ mod tests {
             "postsCount": 56,
             "pronouns": "they/them",
             "createdAt": "2024-03-01T00:00:00.000Z",
-            "viewer": { "following": "at://did:plc:bob/app.bsky.graph.follow/1" }
+            "viewer": {
+                "following": "at://did:plc:bob/app.bsky.graph.follow/1",
+                "muted": true,
+                "blockedBy": true,
+                "blocking": "at://did:plc:bob/app.bsky.graph.block/1"
+            }
         }))
         .unwrap();
         let summary = map_profile_summary(profile);
@@ -571,6 +594,12 @@ mod tests {
         assert_eq!(
             summary.following.as_deref(),
             Some("at://did:plc:bob/app.bsky.graph.follow/1")
+        );
+        assert_eq!(summary.muted, Some(true));
+        assert_eq!(summary.blocked_by, Some(true));
+        assert_eq!(
+            summary.blocking.as_deref(),
+            Some("at://did:plc:bob/app.bsky.graph.block/1")
         );
     }
 
