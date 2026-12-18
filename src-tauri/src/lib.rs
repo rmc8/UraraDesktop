@@ -951,6 +951,8 @@ async fn create_post(
     reply_parent: Option<actions::PostReference>,
     quote: Option<actions::PostReference>,
     images: Option<Vec<actions::PostImageInput>>,
+    video: Option<actions::PostVideoInput>,
+    external: Option<actions::PostExternalInput>,
     poll: Option<actions::PollInput>,
     langs: Option<Vec<String>>,
     reply_restriction: Option<String>,
@@ -967,6 +969,8 @@ async fn create_post(
         reply_parent.as_ref(),
         quote.as_ref(),
         images.as_deref().unwrap_or(&[]),
+        video.as_ref(),
+        external.as_ref(),
         poll.as_ref(),
         langs.as_deref(),
         reply_restriction.as_deref(),
@@ -974,6 +978,11 @@ async fn create_post(
         self_labels.as_deref(),
     )
     .await
+}
+
+#[tauri::command]
+async fn fetch_link_card(url: String) -> Result<actions::LinkCardPreview, AppError> {
+    actions::fetch_link_card(&url).await
 }
 
 #[tauri::command]
@@ -1520,6 +1529,7 @@ pub fn run() {
             show_desktop_notification,
             create_post,
             translate_text,
+            fetch_link_card,
             edit_post,
             get_post_versions,
             delete_post,

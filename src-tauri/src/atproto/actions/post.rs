@@ -1,6 +1,7 @@
 use atrium_api::com::atproto::repo::{create_record, get_record, put_record};
 use atrium_api::types::string::{Cid, Datetime, Nsid, RecordKey};
 use atrium_api::types::{TryIntoUnknown, Unknown};
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 
 const POLL_COLLECTION: &str = "tech.tokimeki.poll.poll";
@@ -19,6 +20,11 @@ const SELF_LABEL_VALUES: [&str; 7] = [
 const POLL_OPTIONS_MIN: usize = 2;
 const POLL_OPTIONS_MAX: usize = 4;
 const POLL_OPTION_MAX_CHARS: usize = 80;
+const MAX_VIDEO_BYTES: usize = 50 * 1024 * 1024;
+const ALLOWED_VIDEO_MIME_TYPES: [&str; 1] = ["video/mp4"];
+const MAX_LINK_HTML_BYTES: usize = 512 * 1024;
+const MAX_LINK_TITLE_CHARS: usize = 300;
+const MAX_LINK_DESCRIPTION_CHARS: usize = 1000;
 
 use crate::atproto::viewer::ViewerAgent;
 use crate::error::AppError;
@@ -74,6 +80,44 @@ pub(super) struct UploadedImage {
     pub(super) alt: String,
     pub(super) width: Option<u32>,
     pub(super) height: Option<u32>,
+}
+
+/// Video attachment supplied by the frontend as base64-encoded bytes.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostVideoInput {
+    pub data: String,
+    #[serde(default)]
+    pub alt: String,
+    pub mime_type: String,
+    #[serde(default)]
+    pub width: Option<u32>,
+    #[serde(default)]
+    pub height: Option<u32>,
+}
+
+/// Link card (external embed) supplied by the composer.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostExternalInput {
+    pub uri: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub thumb_url: Option<String>,
+}
+
+/// Metadata fetched for a link card preview.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkCardPreview {
+    pub uri: String,
+    pub title: String,
+    pub description: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumb_url: Option<String>,
 }
 
 pub(super) enum FacetCandidate {
@@ -441,6 +485,274 @@ pub(super) fn build_post_record_with_poll(
     )
 }
 
+fn decode_video_data(data: &str, mime_type: &str) -> Result<Vec<u8>, String> {
+    let mime = mime_type.trim().to_ascii_lowercase();
+    if !ALLOWED_VIDEO_MIME_TYPES.contains(&mime.as_str()) {
+        return Err("unsupported video type".into());
+    }
+    let encoded = data.rsplit(',').next().unwrap_or_default().trim();
+    if encoded.is_empty() {
+        return Err("video data is empty".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .map_err(|_| "invalid video data".to_string())?;
+    if bytes.is_empty() {
+        return Err("video data is empty".into());
+    }
+    if bytes.len() > MAX_VIDEO_BYTES {
+        return Err("video is too large".into());
+    }
+    Ok(bytes)
+}
+
+async fn build_video_embed(
+    agent: &ViewerAgent,
+    video: &PostVideoInput,
+) -> Result<serde_json::Value, AppError> {
+    let alt = video.alt.trim();
+    if alt.chars().count() > MAX_IMAGE_ALT_CHARS {
+        return Err(AppError::Compose("video alt text is too long".into()));
+    }
+    let bytes = decode_video_data(&video.data, &video.mime_type).map_err(AppError::Compose)?;
+    let blob = agent.upload_blob(bytes).await.map_err(AppError::Compose)?;
+    let blob = serde_json::to_value(&blob).map_err(|error| AppError::Compose(error.to_string()))?;
+    let mut embed = serde_json::json!({
+        "$type": "app.bsky.embed.video",
+        "video": blob,
+    });
+    if !alt.is_empty() {
+        embed["alt"] = serde_json::json!(alt);
+    }
+    if let (Some(width), Some(height)) = (video.width, video.height)
+        && width > 0
+        && height > 0
+    {
+        embed["aspectRatio"] = serde_json::json!({"width": width, "height": height});
+    }
+    Ok(embed)
+}
+
+fn validate_http_url(raw: &str, error: &str) -> Result<url::Url, AppError> {
+    let parsed = url::Url::parse(raw.trim()).map_err(|_| AppError::Compose(error.into()))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(AppError::Compose(error.into()));
+    }
+    Ok(parsed)
+}
+
+async fn fetch_limited_bytes(url: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let response = client
+        .get(url)
+        .header(reqwest::header::USER_AGENT, "Urara Desktop")
+        .send()
+        .await
+        .map_err(|error| error.to_string())?;
+    if !response.status().is_success() {
+        return Err(format!("request failed with status {}", response.status()));
+    }
+    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+    if bytes.len() > max_bytes {
+        return Err("response is too large".into());
+    }
+    Ok(bytes.to_vec())
+}
+
+async fn build_external_embed(
+    agent: &ViewerAgent,
+    external: &PostExternalInput,
+) -> Result<serde_json::Value, AppError> {
+    let parsed = validate_http_url(&external.uri, "invalid link URL")?;
+    let uri = parsed.to_string();
+    let title = if external.title.trim().is_empty() {
+        uri.clone()
+    } else {
+        external
+            .title
+            .trim()
+            .chars()
+            .take(MAX_LINK_TITLE_CHARS)
+            .collect()
+    };
+    let description: String = external
+        .description
+        .trim()
+        .chars()
+        .take(MAX_LINK_DESCRIPTION_CHARS)
+        .collect();
+    let mut payload = serde_json::json!({
+        "uri": uri,
+        "title": title,
+    });
+    if !description.is_empty() {
+        payload["description"] = serde_json::json!(description);
+    }
+    if let Some(thumb_url) = external.thumb_url.as_deref()
+        && let Ok(parsed_thumb) = validate_http_url(thumb_url, "invalid thumbnail URL")
+        && let Ok(bytes) = fetch_limited_bytes(parsed_thumb.as_str(), 1_500_000).await
+        && let Ok(blob) = agent.upload_blob(bytes).await
+        && let Ok(blob) = serde_json::to_value(&blob)
+    {
+        payload["thumb"] = blob;
+    }
+    Ok(serde_json::json!({
+        "$type": "app.bsky.embed.external",
+        "external": payload,
+    }))
+}
+
+fn decode_html_entities(input: &str) -> String {
+    input
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+}
+
+fn parse_html_attrs(tag: &str) -> Vec<(String, String)> {
+    let mut attrs = Vec::new();
+    let bytes = tag.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        while index < bytes.len() && !bytes[index].is_ascii_alphabetic() {
+            index += 1;
+        }
+        let key_start = index;
+        while index < bytes.len()
+            && (bytes[index].is_ascii_alphanumeric()
+                || matches!(bytes[index], b'-' | b'_' | b':' | b'.'))
+        {
+            index += 1;
+        }
+        if key_start == index {
+            break;
+        }
+        let key = tag[key_start..index].to_ascii_lowercase();
+        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
+            index += 1;
+        }
+        if index >= bytes.len() || bytes[index] != b'=' {
+            continue;
+        }
+        index += 1;
+        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
+            index += 1;
+        }
+        if index >= bytes.len() {
+            break;
+        }
+        let quote = bytes[index];
+        let value = if quote == b'"' || quote == b'\'' {
+            index += 1;
+            let value_start = index;
+            while index < bytes.len() && bytes[index] != quote {
+                index += 1;
+            }
+            let value = tag[value_start..index].to_string();
+            if index < bytes.len() {
+                index += 1;
+            }
+            value
+        } else {
+            let value_start = index;
+            while index < bytes.len() && !bytes[index].is_ascii_whitespace() && bytes[index] != b'>'
+            {
+                index += 1;
+            }
+            tag[value_start..index].to_string()
+        };
+        attrs.push((key, decode_html_entities(&value).trim().to_string()));
+    }
+    attrs
+}
+
+fn extract_meta_content(html: &str, names: &[&str]) -> Option<String> {
+    let lower = html.to_ascii_lowercase();
+    let mut metas: Vec<(String, String)> = Vec::new();
+    let mut index = 0;
+    while let Some(offset) = lower[index..].find("<meta") {
+        let start = index + offset;
+        let Some(end_offset) = lower[start..].find('>') else {
+            break;
+        };
+        let end = start + end_offset;
+        let attrs = parse_html_attrs(&html[start..end]);
+        let key = attrs
+            .iter()
+            .find(|(name, _)| name == "property" || name == "name")
+            .map(|(_, value)| value.to_ascii_lowercase());
+        let content = attrs
+            .iter()
+            .find(|(name, _)| name == "content")
+            .map(|(_, value)| value.clone());
+        if let (Some(key), Some(content)) = (key, content)
+            && !content.is_empty()
+        {
+            metas.push((key, content));
+        }
+        index = end + 1;
+    }
+    for name in names {
+        if let Some((_, value)) = metas.iter().find(|(key, _)| key == name) {
+            return Some(value.clone());
+        }
+    }
+    None
+}
+
+fn extract_title_tag(html: &str) -> Option<String> {
+    let lower = html.to_ascii_lowercase();
+    let start = lower.find("<title")?;
+    let open_end = lower[start..].find('>')? + start + 1;
+    let close = lower[open_end..].find("</title>")? + open_end;
+    let title = html[open_end..close]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let title = decode_html_entities(title.trim());
+    (!title.is_empty()).then_some(title)
+}
+
+/// Fetch title, description, and thumbnail URL for a link card.
+///
+/// # Errors
+///
+/// Returns [`AppError::Compose`] when the URL is invalid or the fetch fails.
+pub async fn fetch_link_card(url: &str) -> Result<LinkCardPreview, AppError> {
+    let parsed = validate_http_url(url, "invalid link URL")?;
+    let bytes = fetch_limited_bytes(parsed.as_str(), MAX_LINK_HTML_BYTES)
+        .await
+        .map_err(AppError::Compose)?;
+    let html = String::from_utf8_lossy(&bytes);
+    let title = extract_meta_content(&html, &["og:title", "twitter:title"])
+        .or_else(|| extract_title_tag(&html))
+        .unwrap_or_else(|| parsed.as_str().to_string());
+    let description = extract_meta_content(
+        &html,
+        &["og:description", "twitter:description", "description"],
+    )
+    .unwrap_or_default();
+    let thumb_url = extract_meta_content(&html, &["og:image", "twitter:image"])
+        .and_then(|raw| parsed.join(raw.trim()).ok())
+        .filter(|url| matches!(url.scheme(), "http" | "https"))
+        .map(|url| url.to_string());
+    Ok(LinkCardPreview {
+        uri: parsed.to_string(),
+        title: title.chars().take(MAX_LINK_TITLE_CHARS).collect(),
+        description: description
+            .chars()
+            .take(MAX_LINK_DESCRIPTION_CHARS)
+            .collect(),
+        thumb_url,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_post_record_with_options(
     text: &str,
@@ -633,6 +945,8 @@ pub async fn create_post(
     reply_parent: Option<&PostReference>,
     quote: Option<&PostReference>,
     images: &[PostImageInput],
+    video: Option<&PostVideoInput>,
+    external: Option<&PostExternalInput>,
     poll: Option<&PollInput>,
     langs: Option<&[String]>,
     reply_restriction: Option<&str>,
@@ -654,11 +968,26 @@ pub async fn create_post(
     } else {
         None
     };
-    if text.is_empty() && quote.is_none() && images.is_empty() && poll.is_none() {
+    if text.is_empty()
+        && quote.is_none()
+        && images.is_empty()
+        && poll.is_none()
+        && video.is_none()
+        && external.is_none()
+    {
         return Err(AppError::Compose("post text is empty".into()));
     }
     if text.chars().count() > 3000 {
         return Err(AppError::Compose("post text is too long".into()));
+    }
+    let media_kinds = usize::from(!images.is_empty())
+        + usize::from(video.is_some())
+        + usize::from(external.is_some())
+        + usize::from(poll.is_some());
+    if media_kinds > 1 {
+        return Err(AppError::Compose(
+            "post can only include one media type".into(),
+        ));
     }
     let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
     let poll_plan = if let Some(poll) = poll {
@@ -685,6 +1014,15 @@ pub async fn create_post(
     let poll_embed = poll_plan
         .as_ref()
         .map(|(_, url, options, _)| build_poll_embed(url, options));
+    let video_embed = match video {
+        Some(video) => Some(build_video_embed(agent, video).await?),
+        None => None,
+    };
+    let external_embed = match external {
+        Some(external) => Some(build_external_embed(agent, external).await?),
+        None => None,
+    };
+    let media_embed = poll_embed.or(video_embed).or(external_embed);
     let record = build_post_record_with_options(
         text,
         reply_root,
@@ -692,7 +1030,7 @@ pub async fn create_post(
         quote,
         facets,
         &uploaded,
-        poll_embed,
+        media_embed,
         &langs,
         &self_labels,
     )

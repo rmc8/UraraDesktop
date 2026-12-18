@@ -1,11 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  ComposeExternal,
   ComposeImage,
   ComposePollPayload,
+  ComposeVideo,
   CreatedPost,
   PostRef,
   ReplyRestriction,
 } from "$lib/domain/composeModel";
+
+export interface LinkCardPreview {
+  uri: string;
+  title: string;
+  description: string;
+  thumbUrl?: string | null;
+}
 
 export interface CreatePostInput {
   text: string;
@@ -13,6 +22,8 @@ export interface CreatePostInput {
   replyParent: PostRef | null;
   quote: PostRef | null;
   images: ComposeImage[];
+  video?: ComposeVideo;
+  external?: ComposeExternal;
   poll?: ComposePollPayload | null;
   langs?: string[];
   replyRestriction?: ReplyRestriction;
@@ -43,5 +54,15 @@ export function createPost(input: CreatePostInput): Promise<CreatedPost> {
   if (input.poll) {
     args.poll = { options: input.poll.options, endsAt: input.poll.endsAt };
   }
+  if (input.video) {
+    args.video = input.video;
+  }
+  if (input.external) {
+    args.external = input.external;
+  }
   return invoke<CreatedPost>("create_post", args);
+}
+
+export function fetchLinkCard(url: string): Promise<LinkCardPreview> {
+  return invoke<LinkCardPreview>("fetch_link_card", { url });
 }

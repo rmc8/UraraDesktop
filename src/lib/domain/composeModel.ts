@@ -54,8 +54,27 @@ export interface CreatedPost extends PostRef {
   pollUrl?: string | null;
 }
 
+/** Base64-encoded video attachment passed to the `create_post` command. */
+export interface ComposeVideo {
+  data: string;
+  mimeType: string;
+  alt: string;
+  width?: number;
+  height?: number;
+}
+
+/** Link card (external embed) passed to the `create_post` command. */
+export interface ComposeExternal {
+  uri: string;
+  title: string;
+  description: string;
+  thumbUrl?: string | null;
+}
+
 export interface PublishOptions {
   images?: ComposeImage[];
+  video?: ComposeVideo;
+  external?: ComposeExternal;
   replyRoot?: PostRef;
   replyParent?: PostRef;
   poll?: ComposePoll;

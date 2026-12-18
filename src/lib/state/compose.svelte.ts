@@ -3,6 +3,7 @@ import { getPostThread } from "$lib/api/thread";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import {
   pollEndsAt,
+  type ComposeExternal,
   type ComposeImage,
   type ComposeMode,
   type CreatedPost,
@@ -140,6 +141,7 @@ function buildOptimisticEmbed(
   quoteTarget: TimelinePost | null,
   pollUrl?: string | null,
   pollOptions: string[] = [],
+  external: ComposeExternal | undefined = undefined,
 ): PostEmbed | null {
   if (pollUrl) {
     return buildOptimisticPollEmbed(pollUrl, pollOptions, quoteTarget);
@@ -156,12 +158,26 @@ function buildOptimisticEmbed(
           })),
         }
       : null;
+  const externalEmbed: ExternalEmbed | null = external
+    ? {
+        kind: "external",
+        uri: external.uri,
+        title: external.title || external.uri,
+        description: external.description,
+        source: null,
+        readingTimeMinutes: null,
+        thumb: external.thumbUrl ?? null,
+        article: false,
+        standardSite: null,
+      }
+    : null;
   const quoted = quoteTarget ? quotedFromPost(quoteTarget) : null;
-  if (quoted && imageEmbed) {
-    return { kind: "recordWithMedia", record: quoted, media: imageEmbed };
+  const mediaEmbed = imageEmbed ?? externalEmbed;
+  if (quoted && mediaEmbed) {
+    return { kind: "recordWithMedia", record: quoted, media: mediaEmbed };
   }
   if (quoted) return { kind: "record", record: quoted };
-  return imageEmbed;
+  return mediaEmbed;
 }
 
 async function resolveReply(
@@ -226,6 +242,8 @@ export async function publishPost(
       replyParent: replyParent ?? null,
       quote: quote ?? null,
       images,
+      video: options.video,
+      external: options.external,
       poll,
       langs: options.langs && options.langs.length > 0 ? options.langs : undefined,
       replyRestriction: options.replyRestriction,
@@ -252,6 +270,7 @@ export async function publishPost(
         mode === "quote" ? target : null,
         created.pollUrl,
         poll?.options ?? [],
+        options.external,
       ),
       stats: { replies: 0, reposts: 0, likes: 0 },
       isReply: Boolean(replyRoot && replyParent) || undefined,

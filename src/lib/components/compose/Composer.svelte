@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
   import Clock from "@lucide/svelte/icons/clock";
+  import Clapperboard from "@lucide/svelte/icons/clapperboard";
   import FilePen from "@lucide/svelte/icons/file-pen";
   import Film from "@lucide/svelte/icons/film";
   import ImagePlus from "@lucide/svelte/icons/image-plus";
+  import LinkIcon from "@lucide/svelte/icons/link";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Plus from "@lucide/svelte/icons/plus";
@@ -21,6 +23,7 @@
   import { Input } from "$lib/components/ui/input";
   import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
   import { searchActors } from "$lib/api/search";
+  import { fetchLinkCard, type LinkCardPreview } from "$lib/api/compose";
   import type { ActorResult } from "$lib/domain/actorModel";
   import { publishPost } from "$lib/state/compose.svelte";
   import {
@@ -71,6 +74,8 @@
   const maxImages = 4;
   const maxImageBytes = 1_000_000;
   const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
+  const maxVideoBytes = 50 * 1024 * 1024;
+  const allowedVideoTypes = ["video/mp4"];
 
   interface DraftImage {
     id: string;
@@ -83,8 +88,23 @@
     height?: number;
   }
 
+  interface DraftVideo {
+    file: File;
+    url: string;
+    alt: string;
+    width?: number;
+    height?: number;
+  }
+
   let draft = $state("");
   let images = $state<DraftImage[]>([]);
+  let video = $state<DraftVideo | null>(null);
+  let videoInput = $state<HTMLInputElement | null>(null);
+  let linkPanelOpen = $state(false);
+  let linkUrl = $state("");
+  let linkLoading = $state(false);
+  let linkError = $state<string | null>(null);
+  let linkCard = $state<LinkCardPreview | null>(null);
   let imageError = $state<string | null>(null);
   let submitting = $state(false);
   let error = $state<AppError | null>(null);
@@ -127,9 +147,13 @@
     pollOptions.map((option) => option.trim()).filter(Boolean),
   );
   const pollInvalid = $derived(pollActive && trimmedPollOptions.length < 2);
-  const pollConflict = $derived(pollActive && images.length > 0);
+  const mediaSelected = $derived(
+    images.length > 0 || video !== null || linkCard !== null,
+  );
+  const pollConflict = $derived(pollActive && mediaSelected);
   const altMissing = $derived(
-    images.length > 0 && images.some((image) => !image.alt.trim()),
+    (images.length > 0 && images.some((image) => !image.alt.trim())) ||
+      (video !== null && !video.alt.trim()),
   );
   const showPostSettings = $derived(mode !== "reply" && !threadRoot);
   const canSplit = $derived(
@@ -137,6 +161,8 @@
       mode === "new" &&
       length > maxLength &&
       images.length === 0 &&
+      video === null &&
+      linkCard === null &&
       !pollActive &&
       draft.trim().length > 0,
   );
@@ -156,6 +182,8 @@
       (mode === "quote" ||
         draft.trim().length > 0 ||
         images.length > 0 ||
+        video !== null ||
+        linkCard !== null ||
         pollActive),
   );
   const contextLabel = $derived.by(() => {
@@ -206,12 +234,18 @@
 
   onDestroy(() => {
     for (const image of images) URL.revokeObjectURL(image.url);
+    if (video) URL.revokeObjectURL(video.url);
     if (mentionTimer) clearTimeout(mentionTimer);
   });
 
   function clearImages() {
     for (const image of images) URL.revokeObjectURL(image.url);
     images = [];
+  }
+
+  function clearVideo() {
+    if (video) URL.revokeObjectURL(video.url);
+    video = null;
   }
 
   function snapshotDraft(): StoredDraft {
@@ -274,6 +308,11 @@
     postLang = stored.langs?.[0] ?? localPrefs.defaultPostLanguage;
     error = null;
     imageError = null;
+    linkError = null;
+    linkCard = null;
+    linkUrl = "";
+    linkPanelOpen = false;
+    clearVideo();
     clearImages();
     const savedImages = (stored.images ?? []).slice(0, maxImages);
     if (savedImages.length === 0) {
@@ -410,6 +449,66 @@
   function setAlt(id: string, value: string) {
     const found = images.find((image) => image.id === id);
     if (found) found.alt = value;
+  }
+
+  function setVideoAlt(value: string): void {
+    if (video) video.alt = value;
+  }
+
+  function measureVideo(url: string): Promise<{ width?: number; height?: number }> {
+    return new Promise((resolve) => {
+      const element = document.createElement("video");
+      element.preload = "metadata";
+      element.onloadedmetadata = () =>
+        resolve({
+          width: element.videoWidth > 0 ? element.videoWidth : undefined,
+          height: element.videoHeight > 0 ? element.videoHeight : undefined,
+        });
+      element.onerror = () => resolve({});
+      element.src = url;
+    });
+  }
+
+  async function onVideoFile(event: Event): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    imageError = null;
+    if (!file) return;
+    if (!allowedVideoTypes.includes(file.type)) {
+      imageError = t("compose.unsupportedVideo");
+      return;
+    }
+    if (file.size > maxVideoBytes) {
+      imageError = t("compose.videoTooLarge");
+      return;
+    }
+    clearVideo();
+    const url = URL.createObjectURL(file);
+    const dims = await measureVideo(url);
+    video = { file, url, alt: "", ...dims };
+  }
+
+  async function loadLinkCard(): Promise<void> {
+    if (linkLoading || !linkUrl.trim()) return;
+    linkLoading = true;
+    linkError = null;
+    try {
+      linkCard = await fetchLinkCard(linkUrl.trim());
+    } catch (error) {
+      linkError = t("compose.linkFetchError", {
+        detail: toAppError(error, "compose").detail ?? "",
+      });
+    } finally {
+      linkLoading = false;
+    }
+  }
+
+  function removeLinkCard(): void {
+    linkCard = null;
+    linkUrl = "";
+    linkError = null;
+    linkPanelOpen = false;
   }
 
   function readFileDataUrl(file: File): Promise<string> {
@@ -592,8 +691,27 @@
       const poll = pollActive
         ? { options: trimmedPollOptions, duration: pollDuration }
         : undefined;
+      const videoPayload = video
+        ? {
+            data: await fileToBase64(video.file),
+            mimeType: video.file.type,
+            alt: video.alt.trim(),
+            width: video.width,
+            height: video.height,
+          }
+        : undefined;
+      const externalPayload = linkCard
+        ? {
+            uri: linkCard.uri,
+            title: linkCard.title.trim(),
+            description: linkCard.description.trim(),
+            thumbUrl: linkCard.thumbUrl ?? null,
+          }
+        : undefined;
       const created = await publishPost(draft, mode, target, {
         images: payloadImages,
+        video: videoPayload,
+        external: externalPayload,
         ...thread,
         poll,
         ...(showPostSettings
@@ -607,6 +725,11 @@
       });
       draft = "";
       clearImages();
+      clearVideo();
+      linkCard = null;
+      linkUrl = "";
+      linkPanelOpen = false;
+      linkError = null;
       pollActive = false;
       pollOptions = ["", ""];
       pollDuration = "1d";
@@ -864,6 +987,130 @@
           />
         </div>
       {/if}
+      {#if linkPanelOpen || linkCard}
+        <div
+          class="mt-2 flex flex-col gap-2 rounded-lg border border-line bg-panel-2/40 p-3"
+        >
+          {#if linkCard}
+            <div class="flex items-start gap-3">
+              {#if linkCard.thumbUrl}
+                <img
+                  src={linkCard.thumbUrl}
+                  alt=""
+                  class="h-16 w-24 shrink-0 rounded-md border border-line object-cover"
+                />
+              {/if}
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <Input
+                  value={linkCard.title}
+                  oninput={(event) => {
+                    if (linkCard) linkCard.title = event.currentTarget.value;
+                  }}
+                  placeholder={t("compose.linkTitle")}
+                  aria-label={t("compose.linkTitle")}
+                  disabled={submitting}
+                  class="h-8 rounded-md text-xs"
+                />
+                <Input
+                  value={linkCard.description}
+                  oninput={(event) => {
+                    if (linkCard)
+                      linkCard.description = event.currentTarget.value;
+                  }}
+                  placeholder={t("compose.linkDescription")}
+                  aria-label={t("compose.linkDescription")}
+                  disabled={submitting}
+                  class="h-8 rounded-md text-xs"
+                />
+                <span class="truncate text-[11px] text-ink-faint">
+                  {linkCard.uri}
+                </span>
+              </div>
+              <button
+                type="button"
+                onclick={removeLinkCard}
+                disabled={submitting}
+                aria-label={t("compose.removeLink")}
+                title={t("compose.removeLink")}
+                class="grid size-6 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink disabled:opacity-60"
+              >
+                <X />
+              </button>
+            </div>
+          {:else}
+            <div class="flex items-center gap-2">
+              <Input
+                bind:value={linkUrl}
+                placeholder={t("compose.linkUrlPlaceholder")}
+                aria-label={t("compose.linkUrlPlaceholder")}
+                disabled={linkLoading}
+                class="h-8 min-w-0 flex-1 rounded-md text-xs"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={linkLoading || !linkUrl.trim()}
+                onclick={() => void loadLinkCard()}
+                class="h-8 shrink-0 rounded-md px-3 text-xs"
+              >
+                {#if linkLoading}
+                  <LoaderCircle class="animate-spin" />
+                {/if}
+                {t("compose.linkLoad")}
+              </Button>
+              <button
+                type="button"
+                onclick={() => {
+                  linkPanelOpen = false;
+                  linkError = null;
+                }}
+                aria-label={t("common.close")}
+                title={t("common.close")}
+                class="grid size-7 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink"
+              >
+                <X />
+              </button>
+            </div>
+          {/if}
+          {#if linkError}
+            <p class="text-xs leading-relaxed text-danger">{linkError}</p>
+          {/if}
+        </div>
+      {/if}
+      {#if video}
+        <div class="mt-2 rounded-lg border border-line bg-panel-2/40 p-1.5">
+          <div class="relative overflow-hidden rounded-md bg-black">
+            <video
+              src={video.url}
+              controls
+              muted
+              playsinline
+              class="max-h-64 w-full object-contain"
+            ></video>
+            <button
+              type="button"
+              onclick={clearVideo}
+              disabled={submitting}
+              aria-label={t("compose.removeVideo")}
+              title={t("compose.removeVideo")}
+              class="absolute right-1 top-1 grid size-6 place-items-center rounded-md bg-panel/90 text-ink-muted transition-colors hover:text-ink disabled:opacity-60"
+            >
+              <X />
+            </button>
+          </div>
+          <input
+            type="text"
+            value={video.alt}
+            oninput={(event) => setVideoAlt(event.currentTarget.value)}
+            maxlength={1000}
+            disabled={submitting}
+            placeholder={t("compose.addAlt")}
+            aria-label={t("compose.addAlt")}
+            class="mt-1 h-7 w-full rounded-md border-0 bg-transparent px-1 text-xs text-ink placeholder:text-ink-faint focus-visible:outline-none disabled:opacity-60"
+          />
+        </div>
+      {/if}
       {#if images.length > 0}
         <div class="mt-2 grid grid-cols-2 gap-2">
           {#each images as image (image.id)}
@@ -997,6 +1244,13 @@
           class="hidden"
           onchange={onFiles}
         />
+        <input
+          bind:this={videoInput}
+          type="file"
+          accept="video/mp4"
+          class="hidden"
+          onchange={onVideoFile}
+        />
         <Button
           type="button"
           variant="ghost"
@@ -1043,7 +1297,48 @@
           type="button"
           variant="ghost"
           size="icon-sm"
-          disabled={submitting || images.length >= maxImages || pollActive}
+          disabled={submitting ||
+            images.length > 0 ||
+            video !== null ||
+            pollActive}
+          aria-pressed={linkPanelOpen || linkCard !== null}
+          onclick={() => (linkPanelOpen = !linkPanelOpen)}
+          aria-label={t("compose.linkCard")}
+          title={t("compose.linkCard")}
+          class={cn(
+            "size-8 rounded-lg hover:bg-panel-2",
+            linkPanelOpen || linkCard !== null
+              ? "bg-brand-soft text-brand hover:text-brand"
+              : "text-ink-faint hover:text-ink",
+          )}
+        >
+          <LinkIcon />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={submitting ||
+            video !== null ||
+            images.length > 0 ||
+            pollActive ||
+            linkCard !== null}
+          onclick={() => videoInput?.click()}
+          aria-label={t("compose.addVideo")}
+          title={t("compose.addVideo")}
+          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        >
+          <Clapperboard />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={submitting ||
+            images.length >= maxImages ||
+            pollActive ||
+            video !== null ||
+            linkCard !== null}
           onclick={() => fileInput?.click()}
           aria-label={t("compose.addImage")}
           title={t("compose.addImage")}
@@ -1055,7 +1350,7 @@
           type="button"
           variant="ghost"
           size="icon-sm"
-          disabled={submitting || (images.length > 0 && !pollActive)}
+          disabled={submitting || mediaSelected}
           onclick={() => (pollActive = !pollActive)}
           aria-pressed={pollActive}
           aria-label={t("compose.pollToggle")}
