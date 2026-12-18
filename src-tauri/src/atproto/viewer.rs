@@ -247,7 +247,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.com.atproto.server.update_email(input).await,
             Self::Password { agent, .. } => agent.api.com.atproto.server.update_email(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     pub async fn did(&self) -> Option<Did> {
@@ -349,7 +349,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.actor.put_preferences(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.actor.put_preferences(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -649,7 +649,7 @@ impl ViewerAgent {
                     .await
             }
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -823,7 +823,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.graph.mute_actor(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.graph.mute_actor(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -834,7 +834,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.graph.unmute_actor(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.graph.unmute_actor(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -845,7 +845,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.graph.mute_actor_list(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.graph.mute_actor_list(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -856,7 +856,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.graph.unmute_actor_list(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.graph.unmute_actor_list(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -918,6 +918,10 @@ impl ViewerAgent {
     /// # Errors
     ///
     /// Returns the service error message as a string.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Upload flow keeps service auth, upload, and job polling together"
+    )]
     pub async fn upload_video(
         &self,
         bytes: Vec<u8>,
@@ -934,10 +938,13 @@ impl ViewerAgent {
             .unwrap_or_else(|| "bsky.social".to_string());
         let exp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|duration| duration.as_secs() as i64 + 1800)
-            .unwrap_or(0);
+            .map_or(0, |duration| {
+                i64::try_from(duration.as_secs())
+                    .unwrap_or(i64::MAX)
+                    .saturating_add(1800)
+            });
         let lxm = atrium_api::types::string::Nsid::new("com.atproto.repo.uploadBlob".to_string())
-            .map_err(|error| error.to_string())?;
+            .map_err(std::string::ToString::to_string)?;
         let input = get_service_auth::ParametersData {
             aud: format!("did:web:{host}"),
             exp: Some(exp),

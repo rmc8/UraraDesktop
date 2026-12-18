@@ -4,10 +4,12 @@ export const onboardingUi = $state<{
   open: boolean;
   done: boolean;
   initialized: boolean;
+  step: number;
 }>({
   open: false,
   done: false,
   initialized: false,
+  step: 0,
 });
 
 export function initOnboarding(): void {
@@ -20,7 +22,10 @@ export function initOnboarding(): void {
   }
   onboardingUi.done = done;
   onboardingUi.initialized = true;
-  if (!done) onboardingUi.open = true;
+  if (!done) {
+    onboardingUi.step = 0;
+    onboardingUi.open = true;
+  }
 }
 
 export function completeOnboarding(): void {
@@ -34,5 +39,6 @@ export function completeOnboarding(): void {
 }
 
 export function reopenOnboarding(): void {
+  onboardingUi.step = 0;
   onboardingUi.open = true;
 }

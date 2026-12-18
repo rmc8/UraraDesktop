@@ -1,0 +1,13 @@
+# BeautifulRust clippy configuration, adapted for this Tauri application crate.
+# See https://github.com/morganlinton/BeautifulRust
+
+# Flag functions with more than four bool parameters. Tauri command signatures
+# mirror boolean fields from the frontend payload, so boolean parameters there
+# are part of the IPC contract rather than an API smell.
+max-fn-params-bools = 4
+
+# Allow unwrap and printing in tests, where a panic is the assertion. The
+# lint config allows expect everywhere, so allow-expect-in-tests would have no
+# effect.
+allow-unwrap-in-tests = true
+allow-print-in-tests = true

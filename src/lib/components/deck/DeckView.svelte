@@ -9,7 +9,10 @@
   import ThreadColumn from "../thread/ThreadColumn.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth } from "$lib/state/auth.svelte";
-  import { DECK_COLUMN_WIDTHS, isDeckFeedColumn } from "$lib/domain/deckModel";
+  import {
+    DECK_COLUMN_WIDTH_DEFAULT,
+    isDeckFeedColumn,
+  } from "$lib/domain/deckModel";
 import { deckUi, openDeckAddDialog } from "$lib/state/deckUi.svelte";
 import { deck, deckDisplay } from "$lib/state/deck.svelte";
   import { deckDrag } from "$lib/state/deckDrag.svelte";
@@ -17,7 +20,7 @@ import { deck, deckDisplay } from "$lib/state/deck.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
 
   let { preview = false }: { preview?: boolean } = $props();
-  const addColumnWidth = DECK_COLUMN_WIDTHS.normal;
+  const addColumnWidth = DECK_COLUMN_WIDTH_DEFAULT;
 
   let scroller = $state<HTMLElement | null>(null);
   const deckScrollKey = $derived(
@@ -69,7 +72,7 @@ import { deck, deckDisplay } from "$lib/state/deck.svelte";
   data-deck-scroller
   data-deck-display={deckDisplay.mode}
   aria-label={t("layout.deck")}
-  use:scrollMemory={{ key: deckScrollKey, axis: "x" }}
+  {@attach scrollMemory({ key: deckScrollKey, axis: "x" })}
   onpointerdown={selectColumnFromEvent}
   onfocusin={selectColumnFromEvent}
   class={deckDisplay.mode === "tiles"

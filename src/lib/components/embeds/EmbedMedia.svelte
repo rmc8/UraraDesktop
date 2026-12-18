@@ -5,7 +5,7 @@
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Link from "@lucide/svelte/icons/link";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Play from "@lucide/svelte/icons/play";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
@@ -400,7 +400,7 @@
             )}
           >
             {#if standardSiteAction.pending}
-              <LoaderCircle data-icon="inline-start" class="animate-spin" />
+              <Spinner data-icon="inline-start" class="animate-spin" />
             {:else if standardSiteAction.reacted}
               <Check data-icon="inline-start" />
             {:else}
@@ -444,7 +444,7 @@
 {:else if imageEmbed}
   {#if localPrefs.imageLayoutMode === "horizontal" && images.length > 1}
     <div class="flex gap-1 overflow-x-auto rounded-xl border border-line p-1">
-      {#each images as image, index (index)}
+      {#each images as image, index (image)}
         <button
           type="button"
           onclick={() => openImage(index)}
@@ -474,7 +474,7 @@
             : "grid-cols-2",
     )}
   >
-    {#each images as image, index (index)}
+    {#each images as image, index (image)}
       <button
         type="button"
         onclick={() => openImage(index)}

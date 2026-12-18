@@ -210,7 +210,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 
         <div
           bind:this={feedScroller}
-          use:scrollMemory={timelineScrollKey}
+          {@attach scrollMemory(timelineScrollKey)}
           class="flex-1 overflow-y-auto"
         >
           {#if pendingCount > 0}

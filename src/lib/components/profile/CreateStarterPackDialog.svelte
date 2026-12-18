@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
@@ -135,7 +135,7 @@
             class="h-8 gap-1.5 rounded-lg px-3 text-sm font-medium"
           >
             {#if starterPackCreateUi.saving}
-              <LoaderCircle class="animate-spin" />
+              <Spinner class="animate-spin" />
             {/if}
             {t("starterPack.create")}
           </Button>

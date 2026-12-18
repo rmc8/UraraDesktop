@@ -4,8 +4,9 @@
   import BookmarkPlus from "@lucide/svelte/icons/bookmark-plus";
   import Compass from "@lucide/svelte/icons/compass";
   import History from "@lucide/svelte/icons/history";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import X from "@lucide/svelte/icons/x";
+  import { Button } from "$lib/components/ui/button";
   import { t } from "$lib/state/i18n.svelte";
   import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
   import {
@@ -55,13 +56,15 @@
         <h2 class="text-xs font-medium text-ink-muted">
           {t("search.recent")}
         </h2>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onclick={clearSearchHistory}
-          class="rounded-md px-1.5 py-0.5 text-xs text-ink-faint transition-colors hover:text-ink"
+          class="text-ink-faint hover:text-ink"
         >
           {t("search.clearHistory")}
-        </button>
+        </Button>
       </div>
       <ul class="flex flex-col">
         {#each searchHistory.queries as query (query)}
@@ -74,15 +77,17 @@
               <History class="size-4 shrink-0 text-ink-faint" />
               <span class="truncate">{query}</span>
             </button>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               aria-label={t("search.removeHistory")}
               title={t("search.removeHistory")}
               onclick={() => removeSearchHistory(query)}
-              class="grid size-7 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink"
+              class="text-ink-faint hover:text-ink"
             >
-              <X class="size-3.5" />
-            </button>
+              <X />
+            </Button>
           </li>
         {/each}
       </ul>
@@ -96,14 +101,16 @@
           {t("search.saved")}
         </h2>
         {#if canSave}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onclick={saveCurrent}
-            class="flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-ink-faint transition-colors hover:text-ink"
+            class="text-ink-faint hover:text-ink"
           >
-            <BookmarkPlus class="size-3.5" />
+            <BookmarkPlus data-icon="inline-start" />
             {t("search.save")}
-          </button>
+          </Button>
         {/if}
       </div>
       {#if searchHistory.saved.length > 0}
@@ -118,15 +125,17 @@
                 <Bookmark class="size-4 shrink-0 text-ink-faint" />
                 <span class="truncate">{query}</span>
               </button>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 aria-label={t("search.removeSaved")}
                 title={t("search.removeSaved")}
                 onclick={() => removeSavedSearch(query)}
-                class="grid size-7 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink"
+                class="text-ink-faint hover:text-ink"
               >
-                <X class="size-3.5" />
-              </button>
+                <X />
+              </Button>
             </li>
           {/each}
         </ul>
@@ -140,17 +149,19 @@
         <h2 class="text-xs font-medium text-ink-muted">
           {t("search.explore")}
         </h2>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onclick={() => navigate({ kind: "explore" })}
-          class="rounded-md px-1.5 py-0.5 text-xs text-ink-faint transition-colors hover:text-ink"
+          class="text-ink-faint hover:text-ink"
         >
           {t("search.allFeeds")}
-        </button>
+        </Button>
       </div>
       {#if exploreState.status === "loading" && exploreState.feeds.length === 0}
         <p class="flex items-center gap-2 px-2 text-xs text-ink-faint">
-          <LoaderCircle class="size-3.5 animate-spin" />
+          <Spinner class="size-3.5 animate-spin" />
           {t("search.loading")}
         </p>
       {:else if exploreState.status === "error"}
@@ -160,13 +171,15 @@
               detail: exploreState.error?.detail ?? "",
             })}
           </p>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onclick={() => void loadExploreFeeds(true)}
-            class="self-start rounded-lg border border-line px-3 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
+            class="self-start"
           >
             {t("timeline.retry")}
-          </button>
+          </Button>
         </div>
       {:else if exploreState.status === "ready" && exploreState.feeds.length === 0}
         <p class="px-2 text-xs text-ink-faint">{t("search.exploreEmpty")}</p>

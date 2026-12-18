@@ -130,7 +130,10 @@ pub struct TimelinePage {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 // Flat wire shape consumed by the Svelte client; flags stay separate booleans.
-#[allow(clippy::struct_excessive_bools)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "TimelinePost mirrors the AT Protocol feed view flags"
+)]
 pub struct TimelinePost {
     pub id: String,
     pub cid: String,
@@ -158,6 +161,10 @@ pub struct TimelinePost {
     pub is_repost: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reposted_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reply_parent_did: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reply_parent_following: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub like_uri: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

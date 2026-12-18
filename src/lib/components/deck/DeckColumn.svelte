@@ -7,7 +7,11 @@
   import TimelineLoadMore from "../post/TimelineLoadMore.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { auth } from "$lib/state/auth.svelte";
-  import { columnWidth, type DeckColumnSettings, type DeckFeedColumn } from "$lib/domain/deckModel";
+  import {
+    columnWidth,
+    type DeckFeedColumn,
+  } from "$lib/domain/deckModel";
+  import { filterColumnPosts } from "$lib/domain/deckFilters";
   import { displayColumnTitle } from "$lib/domain/deckPresentation";
   import { t } from "$lib/state/i18n.svelte";
   import type { TimelinePost } from "$lib/domain/post";
@@ -90,37 +94,6 @@
     }
   });
 
-  function filterPosts(
-    posts: TimelinePost[],
-    settings: DeckColumnSettings | undefined,
-  ): TimelinePost[] {
-    if (!settings) return posts;
-    const languages = (settings.languageFilter ?? "")
-      .split(",")
-      .map((item) => item.trim().toLowerCase())
-      .filter(Boolean);
-    return posts.filter((post) => {
-      if (settings.hideReplies && post.isReply) return false;
-      if (settings.hideReposts && post.isRepost) return false;
-      if (languages.length > 0) {
-        const postLangs = (post.langs ?? []).map((lang) =>
-          lang.toLowerCase(),
-        );
-        if (
-          postLangs.length > 0 &&
-          !postLangs.some((lang) =>
-            languages.some(
-              (wanted) => lang === wanted || lang.startsWith(`${wanted}-`),
-            ),
-          )
-        ) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }
-
   function isMediaColumn(column: DeckFeedColumn): boolean {
     return column.kind === "media" || column.kind === "author-media";
   }
@@ -131,7 +104,11 @@
       column.kind === "bookmarks"
         ? posts.filter((post) => actionFor(post).bookmarked)
         : posts;
-    return filterPosts(bookmarked, column.settings);
+    return filterColumnPosts(
+      bookmarked,
+      column.settings,
+      auth.account?.did ?? null,
+    );
   }
 
   const posts = $derived(postsFor(column));
@@ -209,7 +186,7 @@
 
   <div
     bind:this={scroller}
-    use:scrollMemory={scrollKey}
+    {@attach scrollMemory(scrollKey)}
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
   >
     {#if !preview && pendingCount > 0}

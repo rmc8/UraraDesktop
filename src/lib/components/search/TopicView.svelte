@@ -1,9 +1,10 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import PostCard from "../post/PostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
   import { toAppError } from "$lib/domain/errors";
   import { searchPosts } from "$lib/api/search";
@@ -11,7 +12,6 @@
   import type { TimelinePost } from "$lib/domain/post";
   import { t } from "$lib/state/i18n.svelte";
   import { goBack } from "$lib/state/navigation.svelte";
-  import { cn } from "$lib/domain/utils";
 
   let { topic }: { topic: string } = $props();
 
@@ -112,22 +112,23 @@
           {topic}
         </h1>
       </div>
-      <div class="mx-auto flex w-full max-w-content gap-1 px-6 pb-2">
-        {#each tabs as item (item.id)}
-          <button
-            type="button"
-            aria-pressed={tab === item.id}
-            onclick={() => (tab = item.id)}
-            class={cn(
-              "h-8 rounded-lg px-3 text-xs transition-colors",
-              tab === item.id
-                ? "bg-brand-soft font-medium text-brand"
-                : "text-ink-muted hover:bg-panel-2 hover:text-ink",
-            )}
-          >
-            {t(item.labelKey)}
-          </button>
-        {/each}
+      <div class="mx-auto w-full max-w-content px-6 pb-2">
+        <ToggleGroup.Root
+          type="single"
+          value={tab}
+          onValueChange={(value) => {
+            if (value === "top" || value === "latest") tab = value;
+          }}
+          variant="outline"
+          size="sm"
+          aria-label={topic}
+        >
+          {#each tabs as item (item.id)}
+            <ToggleGroup.Item value={item.id}>
+              {t(item.labelKey)}
+            </ToggleGroup.Item>
+          {/each}
+        </ToggleGroup.Root>
       </div>
     </header>
 
@@ -165,7 +166,7 @@
                 class="h-8 gap-1.5 rounded-lg border-line px-3 text-xs"
               >
                 {#if loadingMore}
-                  <LoaderCircle class="size-3.5 animate-spin" />
+                  <Spinner class="size-3.5 animate-spin" />
                 {/if}
                 {loadingMore ? t("timeline.loadingMore") : t("common.loadMore")}
               </Button>

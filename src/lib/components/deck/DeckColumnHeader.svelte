@@ -2,12 +2,13 @@
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { Button } from "$lib/components/ui/button";
+  import { Badge } from "$lib/components/ui/badge";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { isDeckFeedColumn, type DeckColumn } from "$lib/domain/deckModel";
   import { openColumnSettings } from "$lib/state/deckUi.svelte";
@@ -62,9 +63,9 @@
   </span>
   <h2 class="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
   {#if count !== null && count !== undefined}
-    <span class="font-mono text-xs tabular-nums text-ink-faint">
+    <Badge variant="outline" class="font-mono tabular-nums text-ink-faint">
       {count}
-    </span>
+    </Badge>
   {/if}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger>
@@ -89,18 +90,28 @@
       {#if isDeckFeedColumn(column)}
         <DropdownMenu.Separator />
         <DropdownMenu.CheckboxItem
-          checked={Boolean(column.settings?.hideReplies)}
+          checked={column.settings?.hideReply
+            ? column.settings.hideReply === "me"
+            : Boolean(column.settings?.hideReplies)}
           disabled={preview}
           onCheckedChange={(checked) =>
-            updateColumnSettings(column.id, { hideReplies: checked })}
+            updateColumnSettings(column.id, {
+              hideReply: checked ? "me" : "all",
+              hideReplies: undefined,
+            })}
         >
           {t("deck.hideReplies")}
         </DropdownMenu.CheckboxItem>
         <DropdownMenu.CheckboxItem
-          checked={Boolean(column.settings?.hideReposts)}
+          checked={column.settings?.hideRepost
+            ? column.settings.hideRepost === "none"
+            : Boolean(column.settings?.hideReposts)}
           disabled={preview}
           onCheckedChange={(checked) =>
-            updateColumnSettings(column.id, { hideReposts: checked })}
+            updateColumnSettings(column.id, {
+              hideRepost: checked ? "none" : "all",
+              hideReposts: undefined,
+            })}
         >
           {t("deck.hideReposts")}
         </DropdownMenu.CheckboxItem>
@@ -111,7 +122,7 @@
         onSelect={() => refresh?.()}
       >
         {#if refreshing}
-          <LoaderCircle data-icon="inline-start" class="animate-spin" />
+          <Spinner data-icon="inline-start" class="animate-spin" />
         {:else}
           <RefreshCw data-icon="inline-start" />
         {/if}

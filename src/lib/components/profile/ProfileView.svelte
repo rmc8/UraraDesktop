@@ -11,7 +11,7 @@
   import Image from "@lucide/svelte/icons/image";
   import Link from "@lucide/svelte/icons/link";
   import List from "@lucide/svelte/icons/list";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Mail from "@lucide/svelte/icons/mail";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
@@ -388,7 +388,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
           class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
         >
           {#if profileState.status === "loading"}
-            <LoaderCircle class="animate-spin" />
+            <Spinner class="animate-spin" />
           {:else}
             <RefreshCw />
           {/if}
@@ -515,7 +515,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                           )}
                         >
                           {#if profileState.pendingFollow}
-                            <LoaderCircle
+                            <Spinner
                               data-icon="inline-start"
                               class="animate-spin"
                             />
@@ -538,7 +538,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                           class="h-9 gap-2 rounded-lg border-line px-4 text-sm font-medium text-ink hover:border-line-strong hover:bg-panel-2"
                         >
                           {#if startingConvo}
-                            <LoaderCircle
+                            <Spinner
                               data-icon="inline-start"
                               class="animate-spin"
                             />
@@ -888,7 +888,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
               <div
                 class="flex items-center justify-center gap-2 px-6 py-8 text-xs text-ink-faint"
               >
-                <LoaderCircle class="size-4 animate-spin" />
+                <Spinner class="size-4 animate-spin" />
                 {t("search.loading")}
               </div>
             {:else if profileState.searchStatus === "error"}
@@ -931,7 +931,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                       <span
                         class="flex items-center gap-2 text-xs text-ink-faint"
                       >
-                        <LoaderCircle class="animate-spin" />
+                        <Spinner class="animate-spin" />
                         {t("timeline.loadingMore")}
                       </span>
                     {:else if profileState.searchLoadMoreError}
@@ -1032,7 +1032,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
               <div
                 class="flex items-center justify-center gap-2 px-6 py-8 text-xs text-ink-faint"
               >
-                <LoaderCircle class="size-4 animate-spin" />
+                <Spinner class="size-4 animate-spin" />
                 {t("timeline.loading")}
               </div>
             {:else if profileState.tabStatus === "error"}
@@ -1063,7 +1063,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
             <div
               class="flex items-center justify-center gap-2 px-6 py-8 text-xs text-ink-faint"
             >
-              <LoaderCircle class="size-4 animate-spin" />
+              <Spinner class="size-4 animate-spin" />
               {t("timeline.loading")}
             </div>
           {:else if profileState.tabStatus === "error"}
@@ -1103,7 +1103,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                 <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
                 {#if profileState.loadingMore}
                   <span class="flex items-center gap-2 text-xs text-ink-faint">
-                    <LoaderCircle class="animate-spin" />
+                    <Spinner class="animate-spin" />
                     {t("timeline.loadingMore")}
                   </span>
                 {:else if profileState.loadMoreError}

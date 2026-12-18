@@ -76,7 +76,7 @@
 
     <div
       bind:this={scroller}
-      use:scrollMemory={scrollKey}
+      {@attach scrollMemory(scrollKey)}
       class="flex-1 overflow-y-auto"
     >
       {#if pendingCount > 0}

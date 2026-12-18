@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import SearchIcon from "@lucide/svelte/icons/search";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import PostCard from "../post/PostCard.svelte";
@@ -213,7 +213,7 @@
   </header>
 
   <div
-    use:scrollMemory={scrollKey}
+    {@attach scrollMemory(scrollKey)}
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
   >
     {#if preview ||
@@ -260,7 +260,7 @@
         <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
         {#if searchSlot.loadingMore}
           <span class="flex items-center gap-2 text-xs text-ink-faint">
-            <LoaderCircle class="animate-spin" />
+            <Spinner class="animate-spin" />
             {t("timeline.loadingMore")}
           </span>
         {:else if searchSlot.loadMoreError}

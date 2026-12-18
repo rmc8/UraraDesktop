@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ScrollArea } from "$lib/components/ui/scroll-area";
+
   let { onpick }: { onpick: (emoji: string) => void } = $props();
 
   const emojis = [
@@ -17,11 +19,9 @@
   ];
 </script>
 
-<div
-  class="max-h-56 overflow-y-auto rounded-lg border border-line bg-panel p-2"
->
-  <div class="grid grid-cols-8 gap-0.5 sm:grid-cols-10">
-    {#each emojis as emoji}
+<ScrollArea class="h-56 rounded-lg border border-line bg-panel">
+  <div class="grid grid-cols-8 gap-0.5 p-2 sm:grid-cols-10">
+    {#each emojis as emoji (emoji)}
       <button
         type="button"
         aria-label={emoji}
@@ -32,4 +32,4 @@
       </button>
     {/each}
   </div>
-</div>
+</ScrollArea>

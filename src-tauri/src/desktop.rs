@@ -66,23 +66,24 @@ fn restore_window(app: &App, geometry: WindowGeometry) {
     if geometry.width >= MIN_WIDTH && geometry.height >= MIN_HEIGHT {
         let _ = window.set_size(PhysicalSize::new(geometry.width, geometry.height));
     }
-    let visible = window
-        .available_monitors()
-        .map(|monitors| {
-            monitors.iter().any(|monitor| {
-                let origin = monitor.position();
-                let size = monitor.size();
-                let right = geometry.x + geometry.width as i32;
-                let bottom = geometry.y + geometry.height as i32;
-                let monitor_right = origin.x + size.width as i32;
-                let monitor_bottom = origin.y + size.height as i32;
-                right > origin.x
-                    && geometry.x < monitor_right
-                    && bottom > origin.y
-                    && geometry.y < monitor_bottom
-            })
+    let visible = window.available_monitors().is_ok_and(|monitors| {
+        monitors.iter().any(|monitor| {
+            let origin = monitor.position();
+            let size = monitor.size();
+            let left = i64::from(geometry.x);
+            let top = i64::from(geometry.y);
+            let right = left + i64::from(geometry.width);
+            let bottom = top + i64::from(geometry.height);
+            let monitor_left = i64::from(origin.x);
+            let monitor_top = i64::from(origin.y);
+            let monitor_right = monitor_left + i64::from(size.width);
+            let monitor_bottom = monitor_top + i64::from(size.height);
+            right > monitor_left
+                && left < monitor_right
+                && bottom > monitor_top
+                && top < monitor_bottom
         })
-        .unwrap_or(false);
+    });
     if visible {
         let _ = window.set_position(PhysicalPosition::new(geometry.x, geometry.y));
     }

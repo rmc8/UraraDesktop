@@ -3,7 +3,7 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Bell from "@lucide/svelte/icons/bell";
   import BellOff from "@lucide/svelte/icons/bell-off";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import LogOut from "@lucide/svelte/icons/log-out";
   import LinkIcon from "@lucide/svelte/icons/link";
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
@@ -22,6 +22,8 @@
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { Input } from "$lib/components/ui/input";
+  import { Badge } from "$lib/components/ui/badge";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import {
     acceptConvoRequest,
@@ -280,44 +282,31 @@
   {:else if auth.status !== "ready"}
     <TimelineState loading message={t("timeline.loading")} />
   {:else if !showThread}
-    <div
-      class="flex shrink-0 items-center gap-1 border-b border-line px-3 py-1.5"
-      role="tablist"
-      aria-label={t("messages.tabsLabel")}
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={listTab === "chats"}
-        onclick={() => selectMessagesTab("chats")}
-        class={cn(
-          "h-7 rounded-lg px-2 text-xs transition-colors",
-          listTab === "chats"
-            ? "bg-panel-2 font-medium text-ink"
-            : "text-ink-muted hover:bg-panel-2 hover:text-ink",
-        )}
+    <div class="flex shrink-0 items-center gap-1 border-b border-line px-3 py-1.5">
+      <ToggleGroup.Root
+        type="single"
+        value={listTab}
+        onValueChange={(value) => {
+          if (value === "chats" || value === "requests") {
+            selectMessagesTab(value);
+          }
+        }}
+        variant="outline"
+        size="sm"
+        aria-label={t("messages.tabsLabel")}
       >
-        {t("messages.tabChats")}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={listTab === "requests"}
-        onclick={() => selectMessagesTab("requests")}
-        class={cn(
-          "inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs transition-colors",
-          listTab === "requests"
-            ? "bg-panel-2 font-medium text-ink"
-            : "text-ink-muted hover:bg-panel-2 hover:text-ink",
-        )}
-      >
-        {t("messages.tabRequests")}
-        {#if chatUnread.requests > 0}
-          <span class="font-mono tabular-nums text-ink-faint">
-            {chatUnread.requests > 99 ? "99+" : chatUnread.requests}
-          </span>
-        {/if}
-      </button>
+        <ToggleGroup.Item value="chats">
+          {t("messages.tabChats")}
+        </ToggleGroup.Item>
+        <ToggleGroup.Item value="requests" class="gap-1">
+          {t("messages.tabRequests")}
+          {#if chatUnread.requests > 0}
+            <Badge variant="secondary" class="h-4 px-1 font-mono text-[10px] tabular-nums">
+              {chatUnread.requests > 99 ? "99+" : chatUnread.requests}
+            </Badge>
+          {/if}
+        </ToggleGroup.Item>
+      </ToggleGroup.Root>
     </div>
     {#if listTab === "requests" && chatState.actionError}
       <p class="border-b border-line px-4 py-2 text-xs text-danger">
@@ -347,7 +336,7 @@
       </Button>
     </div>
     <div
-      use:scrollMemory={scrollKey}
+      {@attach scrollMemory(scrollKey)}
       class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
     >
       {#if listStatus === "idle" || listStatus === "loading"}
@@ -441,7 +430,7 @@
                 class="h-7 rounded-lg px-2 text-xs text-ink-faint hover:text-ink"
               >
                 {#if listLoadingMore}
-                  <LoaderCircle class="animate-spin" />
+                  <Spinner class="animate-spin" />
                 {/if}
                 {t("messages.loadMore")}
               </Button>
@@ -560,7 +549,7 @@
               class="h-7 self-center rounded-lg px-2 text-xs text-ink-faint hover:text-ink"
             >
               {#if chatState.loadingMessagesMore}
-                <LoaderCircle class="animate-spin" />
+                <Spinner class="animate-spin" />
               {/if}
               {t("messages.loadOlder")}
             </Button>

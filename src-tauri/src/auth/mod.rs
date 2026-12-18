@@ -80,7 +80,10 @@ pub struct AuthService {
 impl AuthService {
     /// Bind the loopback callback listener, create the `ATrium` OAuth client, and
     /// restore saved accounts from the OS keychain.
-    #[allow(clippy::default_trait_access)] // resolver config types are private to atrium-oauth
+    #[expect(
+        clippy::default_trait_access,
+        reason = "resolver config types are private to atrium-oauth"
+    )]
     pub async fn initialize(app: AppHandle) -> Result<Self, AppError> {
         let (_, redirect_uri) = spawn_loopback_listener(app)?;
 

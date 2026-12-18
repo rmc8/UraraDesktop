@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import RichText from "./RichText.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
@@ -28,7 +28,7 @@
     <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
       {#if postEditUi.historyStatus === "loading"}
         <div class="flex items-center gap-2 py-6 text-xs text-ink-faint">
-          <LoaderCircle class="size-4 animate-spin" />
+          <Spinner class="size-4 animate-spin" />
           {t("timeline.loading")}
         </div>
       {:else if postEditUi.historyStatus === "error"}

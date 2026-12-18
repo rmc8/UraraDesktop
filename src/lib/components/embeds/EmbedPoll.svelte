@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { openUrl } from "$lib/api/opener";
   import {
     getTokimekiPoll,
@@ -194,7 +194,7 @@
     </div>
   {:else if loading}
     <div class="mt-4 flex items-center gap-2 text-xs text-ink-muted">
-      <LoaderCircle class="animate-spin" />
+      <Spinner class="animate-spin" />
       {t("poll.loading")}
     </div>
   {:else if loadError}

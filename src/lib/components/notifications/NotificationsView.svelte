@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import NotificationFilterBar from "./NotificationFilterBar.svelte";
   import NotificationRow from "./NotificationRow.svelte";
@@ -90,7 +90,7 @@
           class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
         >
           {#if notificationsState.status === "loading"}
-            <LoaderCircle class="animate-spin" />
+            <Spinner class="animate-spin" />
           {:else}
             <RefreshCw />
           {/if}
@@ -157,7 +157,7 @@
               <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
               {#if notificationsState.loadingMore}
                 <span class="flex items-center gap-2 text-xs text-ink-faint">
-                  <LoaderCircle class="animate-spin" />
+                  <Spinner class="animate-spin" />
                   {t("timeline.loadingMore")}
                 </span>
               {:else if notificationsState.loadMoreError}

@@ -155,7 +155,7 @@
       <div
         class="mt-1 flex flex-wrap gap-1 rounded-lg border border-line bg-panel p-1"
       >
-        {#each QUICK_REACTIONS as emoji}
+        {#each QUICK_REACTIONS as emoji (emoji)}
           <button
             type="button"
             onclick={() => {

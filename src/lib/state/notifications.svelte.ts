@@ -25,6 +25,9 @@ export type NotificationsStatus = "idle" | "loading" | "ready" | "error";
 export const notificationsState = $state<{
   status: NotificationsStatus;
   items: NotificationItem[];
+  /** Item ids that were unread when loaded, kept for unread-only views. */
+  unreadIds: string[];
+  priority: boolean;
   cursor: string | null;
   loadingMore: boolean;
   error: AppError | null;
@@ -32,6 +35,8 @@ export const notificationsState = $state<{
 }>({
   status: "idle",
   items: [],
+  unreadIds: [],
+  priority: false,
   cursor: null,
   loadingMore: false,
   error: null,
@@ -50,20 +55,33 @@ function mapNotification(item: WireNotification): NotificationItem {
   };
 }
 
-export async function loadNotifications(force = false): Promise<void> {
+export async function loadNotifications(
+  force = false,
+  priority = notificationsState.priority,
+): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
   if (notificationsState.status === "loading") return;
-  if (notificationsState.status === "ready" && !force) return;
+  if (
+    notificationsState.status === "ready" &&
+    !force &&
+    notificationsState.priority === priority
+  ) {
+    return;
+  }
 
   const selection = auth.selection;
+  notificationsState.priority = priority;
   notificationsState.status = "loading";
   notificationsState.error = null;
   notificationsState.loadMoreError = null;
 
   try {
-    const page = await getNotifications(null);
+    const page = await getNotifications(null, priority);
     if (auth.status !== "ready" || auth.selection !== selection) return;
     notificationsState.items = page.notifications.map(mapNotification);
+    notificationsState.unreadIds = page.notifications
+      .filter((item) => !item.isRead)
+      .map((item) => item.id);
     notificationsState.cursor = page.cursor ?? null;
     notificationsState.status = "ready";
     if (notificationsState.items.some((item) => !item.isRead)) {
@@ -91,13 +109,25 @@ export async function loadMoreNotifications(): Promise<void> {
   notificationsState.loadMoreError = null;
 
   try {
-    const page = await getNotifications(notificationsState.cursor);
+    const page = await getNotifications(
+      notificationsState.cursor,
+      notificationsState.priority,
+    );
     if (auth.status !== "ready" || auth.selection !== selection) return;
     const existing = new Set(notificationsState.items.map((item) => item.id));
     const next = page.notifications
       .map(mapNotification)
       .filter((item) => !existing.has(item.id));
     notificationsState.items = [...notificationsState.items, ...next];
+    const newUnreadIds = page.notifications
+      .filter((item) => !item.isRead && !existing.has(item.id))
+      .map((item) => item.id);
+    if (newUnreadIds.length > 0) {
+      notificationsState.unreadIds = [
+        ...notificationsState.unreadIds,
+        ...newUnreadIds,
+      ];
+    }
     notificationsState.cursor = page.cursor ?? null;
     if (next.some((item) => !item.isRead)) {
       void markNotificationsSeen();
@@ -155,6 +185,8 @@ export function clearNotifications(): void {
   notificationFilter.value = "all";
   notificationsState.status = "idle";
   notificationsState.items = [];
+  notificationsState.unreadIds = [];
+  notificationsState.priority = false;
   notificationsState.cursor = null;
   notificationsState.loadingMore = false;
   notificationsState.error = null;

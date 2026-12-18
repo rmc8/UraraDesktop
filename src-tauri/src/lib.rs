@@ -249,11 +249,12 @@ async fn remove_list_member(item: String, state: State<'_, AppState>) -> Result<
 #[tauri::command]
 async fn get_notifications(
     cursor: Option<String>,
+    priority: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<NotificationPage, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    social::fetch_notifications(&agent, cursor).await
+    social::fetch_notifications(&agent, cursor, priority.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -853,7 +854,7 @@ async fn get_starter_pack(
 ) -> Result<starter_pack::StarterPackDetail, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    starter_pack::fetch_starter_pack(&agent, &uri).await
+    Box::pin(starter_pack::fetch_starter_pack(&agent, &uri)).await
 }
 
 #[tauri::command]
@@ -1031,7 +1032,10 @@ async fn toggle_standard_site_reaction(
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Tauri command mirrors the frontend compose payload"
+)]
 async fn create_post(
     text: String,
     reply_root: Option<actions::PostReference>,
@@ -1541,11 +1545,19 @@ async fn revoke_app_password(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes command arguments by value"
+)]
 fn update_tray_unread(count: u32, tooltip: String, app: tauri::AppHandle) {
     desktop::set_tray_unread(&app, count, &tooltip);
 }
 
 #[tauri::command]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes command arguments by value"
+)]
 fn show_desktop_notification(
     id: i32,
     title: String,
@@ -1558,6 +1570,10 @@ fn show_desktop_notification(
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "Tauri setup and command registration live together in run()"
+)]
 pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())

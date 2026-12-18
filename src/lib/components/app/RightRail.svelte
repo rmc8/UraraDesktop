@@ -60,13 +60,13 @@
     </CardHeader>
     <CardContent class="px-4 pb-4 pt-3">
       <ul class="flex flex-col gap-2">
-        {#each shortcuts as shortcut}
+        {#each shortcuts as shortcut (shortcut.id)}
           <li
             class="flex h-7 items-center justify-between text-sm text-ink-muted"
           >
             <span>{t(shortcut.labelKey)}</span>
             <span class="flex items-center gap-1">
-              {#each shortcut.keys as key}
+              {#each shortcut.keys as key (key)}
                 <kbd class="keycap">
                   {key}
                 </kbd>

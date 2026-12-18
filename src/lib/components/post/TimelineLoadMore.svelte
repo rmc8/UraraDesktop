@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import { t } from "$lib/state/i18n.svelte";
   import { type FeedKind, type TimelineFeed } from "$lib/domain/timelineFeed";
@@ -75,7 +75,7 @@ import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineF
     <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
     {#if loadingMore}
       <span class="flex items-center gap-2 text-xs text-ink-faint">
-        <LoaderCircle class="animate-spin" />
+        <Spinner class="animate-spin" />
         {t("timeline.loadingMore")}
       </span>
     {:else if showLoadMoreError}

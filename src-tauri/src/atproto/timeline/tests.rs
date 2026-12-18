@@ -232,6 +232,68 @@ fn maps_reply_and_repost_flags() {
 }
 
 #[test]
+fn maps_reply_parent_author_and_following() {
+    let cid = "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku";
+    let output = feed_from(serde_json::json!({
+        "feed": [
+            {
+                "post": {
+                    "uri": "at://did:plc:alice/app.bsky.feed.post/1",
+                    "cid": cid,
+                    "author": { "did": "did:plc:alice", "handle": "alice.test" },
+                    "record": {
+                        "$type": "app.bsky.feed.post",
+                        "createdAt": "2026-01-01T00:00:00.000Z",
+                        "text": "Reply"
+                    },
+                    "indexedAt": "2026-01-01T00:00:01.000Z"
+                },
+                "reply": {
+                    "root": {
+                        "$type": "app.bsky.feed.defs#postView",
+                        "uri": "at://did:plc:bob/app.bsky.feed.post/0",
+                        "cid": cid,
+                        "author": {
+                            "did": "did:plc:bob",
+                            "handle": "bob.test",
+                            "viewer": { "following": "at://did:plc:me/app.bsky.graph.follow/1" }
+                        },
+                        "record": {
+                            "$type": "app.bsky.feed.post",
+                            "createdAt": "2026-01-01T00:00:00.000Z",
+                            "text": "Parent"
+                        },
+                        "indexedAt": "2026-01-01T00:00:00.000Z"
+                    },
+                    "parent": {
+                        "$type": "app.bsky.feed.defs#postView",
+                        "uri": "at://did:plc:bob/app.bsky.feed.post/0",
+                        "cid": cid,
+                        "author": {
+                            "did": "did:plc:bob",
+                            "handle": "bob.test",
+                            "viewer": { "following": "at://did:plc:me/app.bsky.graph.follow/1" }
+                        },
+                        "record": {
+                            "$type": "app.bsky.feed.post",
+                            "createdAt": "2026-01-01T00:00:00.000Z",
+                            "text": "Parent"
+                        },
+                        "indexedAt": "2026-01-01T00:00:00.000Z"
+                    }
+                }
+            }
+        ]
+    }));
+    let get_timeline::OutputData { feed, .. } = output;
+    let posts: Vec<_> = feed.into_iter().filter_map(map_feed_post).collect();
+
+    assert_eq!(posts.len(), 1);
+    assert_eq!(posts[0].reply_parent_did.as_deref(), Some("did:plc:bob"));
+    assert!(posts[0].reply_parent_following);
+}
+
+#[test]
 fn maps_trimmed_via_client_name() {
     let map_via = |via: &str| {
         let output = feed_from(serde_json::json!({

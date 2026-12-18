@@ -1,5 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use base64::Engine as _;
+
 use crate::atproto::timeline::is_http_url;
 use atrium_api::app::bsky::actor::defs::{
     AdultContentPrefData, ContentLabelPrefData, FeedViewPrefData, HiddenPostsPrefData,
@@ -199,8 +201,7 @@ fn validate_muted_word(value: &str) -> Result<String, AppError> {
 fn generate_muted_word_id() -> String {
     let micros = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_micros())
-        .unwrap_or_default();
+        .map_or_default(|duration| duration.as_micros());
     format!("mw{micros:x}")
 }
 
@@ -760,7 +761,7 @@ pub async fn fetch_display_settings(agent: &ViewerAgent) -> Result<DisplaySettin
             }
             Union::Refs(PreferencesItem::ThreadViewPref(pref)) => {
                 if let Some(sort) = &pref.data.sort {
-                    thread_sort = sort.clone();
+                    sort.clone_into(&mut thread_sort);
                 }
             }
             _ => {}
@@ -1022,7 +1023,9 @@ pub async fn update_post_interaction_settings(
     let mut postgate_embedding_rules = None;
     for preference in &preferences {
         if let Union::Refs(PreferencesItem::PostInteractionSettingsPref(pref)) = preference {
-            postgate_embedding_rules = pref.data.postgate_embedding_rules.clone();
+            pref.data
+                .postgate_embedding_rules
+                .clone_into(&mut postgate_embedding_rules);
         }
     }
     let threadgate_allow_rules = match reply_restriction {
@@ -1180,7 +1183,6 @@ pub async fn export_repo_car(agent: &ViewerAgent) -> Result<String, AppError> {
     if bytes.len() > MAX_REPO_EXPORT_BYTES {
         return Err(AppError::Settings("repo export is too large".into()));
     }
-    use base64::Engine as _;
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
@@ -1447,7 +1449,7 @@ pub async fn fetch_interests_settings(agent: &ViewerAgent) -> Result<InterestsSe
     };
     for preference in &preferences {
         if let Union::Refs(PreferencesItem::InterestsPref(pref)) = preference {
-            settings.tags = pref.data.tags.clone();
+            pref.data.tags.clone_into(&mut settings.tags);
             settings.updated_at = pref
                 .data
                 .updated_at
@@ -1613,7 +1615,7 @@ mod tests {
         let cleaned = clean_interest_tags(vec![
             " Art ".into(),
             "art".into(),
-            "".into(),
+            String::new(),
             "video-games".into(),
         ])
         .expect("valid tags");

@@ -11,7 +11,7 @@ use atrium_api::app::bsky::embed::record::{
 use atrium_api::app::bsky::embed::record_with_media::ViewMediaRefs;
 use atrium_api::app::bsky::embed::video::View as VideoView;
 use atrium_api::app::bsky::feed::defs::{
-    FeedViewPost, FeedViewPostReasonRefs, PostView, PostViewEmbedRefs,
+    FeedViewPost, FeedViewPostReasonRefs, PostView, PostViewEmbedRefs, ReplyRefParentRefs,
 };
 use atrium_api::app::bsky::feed::post;
 use atrium_api::app::bsky::graph::starterpack::RecordData as StarterPackRecord;
@@ -21,7 +21,10 @@ use atrium_api::com::atproto::repo::strong_ref;
 use atrium_api::types::{Object, TryFromUnknown, Union};
 use url::Url;
 
-use super::models::*;
+use super::models::{
+    PostAuthor, PostEmbed, PostFacet, PostFacetFeature, PostImage, PostStats, QuoteUnavailable,
+    QuotedCollection, QuotedPost, StandardSiteInfo, StandardSiteKind, TimelinePost,
+};
 
 fn is_verified(
     verification: Option<atrium_api::app::bsky::actor::defs::VerificationState>,
@@ -57,10 +60,28 @@ pub(super) fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
         _ => (false, None),
     };
     let is_reply = feed_item.reply.is_some();
+    let (reply_parent_did, reply_parent_following) = feed_item
+        .reply
+        .as_ref()
+        .and_then(|reply| match &reply.data.parent {
+            Union::Refs(ReplyRefParentRefs::PostView(parent)) => {
+                let Object { data: parent, .. } = parent.as_ref();
+                let Object { data: author, .. } = &parent.author;
+                let following = author
+                    .viewer
+                    .as_ref()
+                    .is_some_and(|viewer| viewer.data.following.is_some());
+                Some((Some(author.did.as_str().to_string()), following))
+            }
+            _ => None,
+        })
+        .unwrap_or((None, false));
     let mut post = map_post_view(feed_item.post)?;
     post.is_reply = post.is_reply || is_reply;
     post.is_repost = is_repost;
     post.reposted_by = reposted_by;
+    post.reply_parent_did = reply_parent_did;
+    post.reply_parent_following = reply_parent_following;
     Some(post)
 }
 
@@ -127,19 +148,16 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         likes: post.like_count.unwrap_or(0),
     };
     let embed = map_embed(post.embed);
-    let labels = post
-        .labels
-        .map(|labels| {
-            labels
-                .into_iter()
-                .filter_map(|label| {
-                    let Object { data: label, .. } = label;
-                    let val = label.val.trim().to_string();
-                    (!val.is_empty() && !label.neg.unwrap_or(false)).then_some(val)
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let labels = post.labels.map_or_default(|labels| {
+        labels
+            .into_iter()
+            .filter_map(|label| {
+                let Object { data: label, .. } = label;
+                let val = label.val.trim().to_string();
+                (!val.is_empty() && !label.neg.unwrap_or(false)).then_some(val)
+            })
+            .collect()
+    });
 
     Some(TimelinePost {
         id: post.uri,
@@ -167,6 +185,8 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         is_reply,
         is_repost: false,
         reposted_by: None,
+        reply_parent_did: None,
+        reply_parent_following: false,
         like_uri,
         repost_uri,
     })
@@ -560,7 +580,9 @@ fn map_record_view(
         ViewRecordRefs::ViewBlocked(_) => (None, None, Some(QuoteUnavailable::Blocked)),
         ViewRecordRefs::ViewDetached(_) => (None, None, Some(QuoteUnavailable::Detached)),
         ViewRecordRefs::ViewNotFound(_) => (None, None, Some(QuoteUnavailable::NotFound)),
-        _ => (None, None, Some(QuoteUnavailable::Unsupported)),
+        ViewRecordRefs::AppBskyLabelerDefsLabelerView(_) => {
+            (None, None, Some(QuoteUnavailable::Unsupported))
+        }
     }
 }
 

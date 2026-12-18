@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Globe from "@lucide/svelte/icons/globe";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import X from "@lucide/svelte/icons/x";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
@@ -301,7 +301,7 @@
     {/if}
   {:else if inProgress}
     <div class="flex items-center gap-2.5 text-sm text-ink-muted">
-      <LoaderCircle class="animate-spin text-brand" />
+      <Spinner class="animate-spin text-brand" />
       {#if auth.status === "starting"}
         {t("login.starting")}
       {:else if auth.status === "waiting"}

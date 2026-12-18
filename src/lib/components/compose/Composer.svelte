@@ -7,7 +7,7 @@
   import ImagePlus from "@lucide/svelte/icons/image-plus";
   import LinkIcon from "@lucide/svelte/icons/link";
   import ListChecks from "@lucide/svelte/icons/list-checks";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Plus from "@lucide/svelte/icons/plus";
   import SmilePlus from "@lucide/svelte/icons/smile-plus";
   import X from "@lucide/svelte/icons/x";
@@ -21,6 +21,9 @@
   import { Card, CardContent } from "$lib/components/ui/card";
   import { Textarea } from "$lib/components/ui/textarea";
   import { Input } from "$lib/components/ui/input";
+  import * as Select from "$lib/components/ui/select";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import * as Tooltip from "$lib/components/ui/tooltip";
   import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
   import { searchActors } from "$lib/api/search";
   import { fetchLinkCard, type LinkCardPreview } from "$lib/api/compose";
@@ -114,7 +117,19 @@
   let threadParent = $state<PostRef | null>(null);
   let threadActive = $state(false);
   let pollActive = $state(false);
-  let pollOptions = $state<string[]>(["", ""]);
+  interface PollOption {
+    id: number;
+    value: string;
+  }
+  let pollOptionId = 0;
+  function createPollOption(value = ""): PollOption {
+    pollOptionId += 1;
+    return { id: pollOptionId, value };
+  }
+  let pollOptions = $state<PollOption[]>([
+    createPollOption(),
+    createPollOption(),
+  ]);
   let pollDuration = $state<PollDuration>("1d");
   let replyRestriction = $state<ReplyRestriction>("everyone");
   let allowQuotes = $state(true);
@@ -144,7 +159,7 @@
     ).toUpperCase(),
   );
   const trimmedPollOptions = $derived(
-    pollOptions.map((option) => option.trim()).filter(Boolean),
+    pollOptions.map((option) => option.value.trim()).filter(Boolean),
   );
   const pollInvalid = $derived(pollActive && trimmedPollOptions.length < 2);
   const mediaSelected = $derived(
@@ -262,7 +277,10 @@
       threadParent,
       threadActive,
       poll: pollActive
-        ? { options: [...pollOptions], duration: pollDuration }
+        ? {
+            options: pollOptions.map((option) => option.value),
+            duration: pollDuration,
+          }
         : null,
       langs: postLang ? [postLang] : [],
       replyRestriction,
@@ -296,8 +314,10 @@
     pollActive = Boolean(stored.poll?.options?.length);
     pollOptions =
       stored.poll?.options && stored.poll.options.length >= 2
-        ? stored.poll.options.slice(0, POLL_MAX_OPTIONS)
-        : ["", ""];
+        ? stored.poll.options
+            .slice(0, POLL_MAX_OPTIONS)
+            .map((value) => createPollOption(value))
+        : [createPollOption(), createPollOption()];
     pollDuration = stored.poll?.duration ?? "1d";
     replyRestriction =
       stored.replyRestriction ??
@@ -630,13 +650,13 @@
 
   function setPollOption(index: number, value: string) {
     pollOptions = pollOptions.map((option, current) =>
-      current === index ? value : option,
+      current === index ? { ...option, value } : option,
     );
   }
 
   function addPollOption() {
     if (pollOptions.length < POLL_MAX_OPTIONS) {
-      pollOptions = [...pollOptions, ""];
+      pollOptions = [...pollOptions, createPollOption()];
     }
   }
 
@@ -732,7 +752,7 @@
       linkPanelOpen = false;
       linkError = null;
       pollActive = false;
-      pollOptions = ["", ""];
+      pollOptions = [createPollOption(), createPollOption()];
       pollDuration = "1d";
       selfLabels = [];
       imageError = null;
@@ -856,7 +876,7 @@
         >
           {#if mentionLoading && mentionSuggestions.length === 0}
             <div class="flex items-center gap-2 px-2 py-1.5 text-xs text-ink-faint">
-              <LoaderCircle class="size-3.5 animate-spin" />
+              <Spinner class="size-3.5 animate-spin" />
               {t("timeline.loading")}
             </div>
           {:else}
@@ -901,10 +921,10 @@
         <div
           class="mt-2 flex flex-col gap-2 rounded-lg border border-line bg-panel-2/40 p-3"
         >
-          {#each pollOptions as option, index (index)}
+          {#each pollOptions as option, index (option.id)}
             <div class="flex items-center gap-2">
               <Input
-                value={option}
+                value={option.value}
                 oninput={(event) =>
                   setPollOption(index, event.currentTarget.value)}
                 maxlength={25}
@@ -914,18 +934,19 @@
                 class="h-8 min-w-0 flex-1 rounded-md text-sm"
               />
               {#if pollOptions.length > 2}
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
                   onclick={() => removePollOption(index)}
                   disabled={submitting}
                   aria-label={t("compose.pollRemoveOption", {
                     index: index + 1,
                   })}
                   title={t("compose.pollRemoveOption", { index: index + 1 })}
-                  class="grid size-7 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink disabled:opacity-60"
                 >
                   <X />
-                </button>
+                </Button>
               {/if}
             </div>
           {/each}
@@ -947,18 +968,32 @@
             {/if}
             <label class="flex items-center gap-2 text-xs text-ink-muted">
               <span>{t("compose.pollDuration")}</span>
-              <select
+              <Select.Root
+                type="single"
                 value={pollDuration}
-                onchange={(event) =>
-                  (pollDuration = event.currentTarget.value as PollDuration)}
+                onValueChange={(value) =>
+                  (pollDuration = value as PollDuration)}
                 disabled={submitting}
-                aria-label={t("compose.pollDuration")}
-                class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
               >
-                {#each POLL_DURATIONS as duration (duration.id)}
-                  <option value={duration.id}>{t(duration.labelKey)}</option>
-                {/each}
-              </select>
+                <Select.Trigger
+                  size="sm"
+                  aria-label={t("compose.pollDuration")}
+                >
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Group>
+                    {#each POLL_DURATIONS as duration (duration.id)}
+                      <Select.Item
+                        value={duration.id}
+                        label={t(duration.labelKey)}
+                      >
+                        {t(duration.labelKey)}
+                      </Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Root>
             </label>
           </div>
           {#if pollInvalid}
@@ -1027,16 +1062,17 @@
                   {linkCard.uri}
                 </span>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onclick={removeLinkCard}
                 disabled={submitting}
                 aria-label={t("compose.removeLink")}
                 title={t("compose.removeLink")}
-                class="grid size-6 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink disabled:opacity-60"
               >
                 <X />
-              </button>
+              </Button>
             </div>
           {:else}
             <div class="flex items-center gap-2">
@@ -1056,22 +1092,23 @@
                 class="h-8 shrink-0 rounded-md px-3 text-xs"
               >
                 {#if linkLoading}
-                  <LoaderCircle class="animate-spin" />
+                  <Spinner class="animate-spin" />
                 {/if}
                 {t("compose.linkLoad")}
               </Button>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onclick={() => {
                   linkPanelOpen = false;
                   linkError = null;
                 }}
                 aria-label={t("common.close")}
                 title={t("common.close")}
-                class="grid size-7 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink"
               >
                 <X />
-              </button>
+              </Button>
             </div>
           {/if}
           {#if linkError}
@@ -1089,18 +1126,20 @@
               playsinline
               class="max-h-64 w-full object-contain"
             ></video>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               onclick={clearVideo}
               disabled={submitting}
               aria-label={t("compose.removeVideo")}
               title={t("compose.removeVideo")}
-              class="absolute right-1 top-1 grid size-6 place-items-center rounded-md bg-panel/90 text-ink-muted transition-colors hover:text-ink disabled:opacity-60"
+              class="absolute right-1 top-1 bg-panel/90"
             >
               <X />
-            </button>
+            </Button>
           </div>
-          <input
+          <Input
             type="text"
             value={video.alt}
             oninput={(event) => setVideoAlt(event.currentTarget.value)}
@@ -1108,7 +1147,7 @@
             disabled={submitting}
             placeholder={t("compose.addAlt")}
             aria-label={t("compose.addAlt")}
-            class="mt-1 h-7 w-full rounded-md border-0 bg-transparent px-1 text-xs text-ink placeholder:text-ink-faint focus-visible:outline-none disabled:opacity-60"
+            class="mt-1 h-7 w-full text-xs"
           />
         </div>
       {/if}
@@ -1122,18 +1161,20 @@
                   alt={image.alt}
                   class="h-24 w-full object-cover"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
                   onclick={() => removeImage(image.id)}
                   disabled={submitting}
                   aria-label={t("compose.removeImage")}
                   title={t("compose.removeImage")}
-                  class="absolute right-1 top-1 grid size-6 place-items-center rounded-md bg-panel/90 text-ink-muted transition-colors hover:text-ink disabled:opacity-60"
+                  class="absolute right-1 top-1 bg-panel/90"
                 >
                   <X />
-                </button>
+                </Button>
               </div>
-              <input
+              <Input
                 type="text"
                 value={image.alt}
                 oninput={(event) =>
@@ -1142,7 +1183,7 @@
                 disabled={submitting}
                 placeholder={t("compose.addAlt")}
                 aria-label={t("compose.addAlt")}
-                class="mt-1 h-7 w-full rounded-md border-0 bg-transparent px-1 text-xs text-ink placeholder:text-ink-faint focus-visible:outline-none disabled:opacity-60"
+                class="mt-1 h-7 w-full text-xs"
               />
             </div>
           {/each}
@@ -1170,70 +1211,108 @@
         <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
           <label class="flex items-center gap-2">
             <span>{t("compose.replyRestriction")}</span>
-            <select
+            <Select.Root
+              type="single"
               value={replyRestriction}
+              onValueChange={(value) =>
+                (replyRestriction = value as ReplyRestriction)}
               disabled={submitting}
-              aria-label={t("compose.replyRestriction")}
-              onchange={(event) =>
-                (replyRestriction = event.currentTarget
-                  .value as ReplyRestriction)}
-              class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
             >
-              {#each REPLY_RESTRICTIONS as option (option.id)}
-                <option value={option.id}>{t(option.labelKey)}</option>
-              {/each}
-            </select>
+              <Select.Trigger
+                size="sm"
+                aria-label={t("compose.replyRestriction")}
+              >
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  {#each REPLY_RESTRICTIONS as option (option.id)}
+                    <Select.Item value={option.id} label={t(option.labelKey)}>
+                      {t(option.labelKey)}
+                    </Select.Item>
+                  {/each}
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
           </label>
           <label class="flex items-center gap-2">
             <span>{t("compose.allowQuotes")}</span>
-            <select
+            <Select.Root
+              type="single"
               value={allowQuotes ? "true" : "false"}
+              onValueChange={(value) => (allowQuotes = value === "true")}
               disabled={submitting}
-              aria-label={t("compose.allowQuotes")}
-              onchange={(event) =>
-                (allowQuotes = event.currentTarget.value === "true")}
-              class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
             >
-              {#each QUOTE_RESTRICTIONS as option (option.id)}
-                <option value={String(option.id)}>{t(option.labelKey)}</option>
-              {/each}
-            </select>
+              <Select.Trigger size="sm" aria-label={t("compose.allowQuotes")}>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  {#each QUOTE_RESTRICTIONS as option (option.id)}
+                    <Select.Item
+                      value={String(option.id)}
+                      label={t(option.labelKey)}
+                    >
+                      {t(option.labelKey)}
+                    </Select.Item>
+                  {/each}
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
           </label>
           <label class="flex items-center gap-2">
             <span>{t("compose.language")}</span>
-            <select
-              value={postLang}
+            <Select.Root
+              type="single"
+              value={postLang || "auto"}
+              onValueChange={(value) =>
+                (postLang = value === "auto" ? "" : value)}
               disabled={submitting}
-              aria-label={t("compose.language")}
-              onchange={(event) => (postLang = event.currentTarget.value)}
-              class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
             >
-              {#each LANGUAGE_OPTIONS as option (option.id)}
-                <option value={option.id}>{t(option.labelKey)}</option>
-              {/each}
-            </select>
+              <Select.Trigger size="sm" aria-label={t("compose.language")}>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  {#each LANGUAGE_OPTIONS as option (option.id)}
+                    <Select.Item
+                      value={option.id || "auto"}
+                      label={t(option.labelKey)}
+                    >
+                      {t(option.labelKey)}
+                    </Select.Item>
+                  {/each}
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
           </label>
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-1.5">
           <span class="mr-1 text-xs text-ink-muted">
             {t("compose.selfLabels")}
           </span>
-          {#each SELF_LABEL_OPTIONS as option (option.id)}
-            <button
-              type="button"
-              disabled={submitting}
-              aria-pressed={selfLabels.includes(option.id)}
-              onclick={() => toggleSelfLabel(option.id)}
-              class={cn(
-                "h-6 rounded-md border px-2 text-xs transition-colors disabled:opacity-60",
-                selfLabels.includes(option.id)
-                  ? "border-brand bg-brand-soft text-brand"
-                  : "border-line bg-panel text-ink-muted hover:text-ink",
-              )}
-            >
-              {t(option.labelKey)}
-            </button>
-          {/each}
+          <ToggleGroup.Root
+            type="multiple"
+            value={selfLabels}
+            onValueChange={(next) => {
+              for (const option of SELF_LABEL_OPTIONS) {
+                const had = selfLabels.includes(option.id);
+                const has = next.includes(option.id);
+                if (had !== has) toggleSelfLabel(option.id);
+              }
+            }}
+            variant="outline"
+            size="sm"
+            class="flex-wrap"
+            disabled={submitting}
+            aria-label={t("compose.selfLabels")}
+          >
+            {#each SELF_LABEL_OPTIONS as option (option.id)}
+              <ToggleGroup.Item value={option.id} class="h-6">
+                {t(option.labelKey)}
+              </ToggleGroup.Item>
+            {/each}
+          </ToggleGroup.Root>
         </div>
       {/if}
       <div class="mt-2 flex items-center gap-2">
@@ -1252,144 +1331,200 @@
           class="hidden"
           onchange={onVideoFile}
         />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={submitting}
-          onclick={() => {
-            emojiOpen = !emojiOpen;
-            gifOpen = false;
-          }}
-          aria-pressed={emojiOpen}
-          aria-label={t("compose.emoji")}
-          title={t("compose.emoji")}
-          class={cn(
-            "size-8 rounded-lg hover:bg-panel-2",
-            emojiOpen
-              ? "bg-brand-soft text-brand hover:text-brand"
-              : "text-ink-faint hover:text-ink",
-          )}
-        >
-          <SmilePlus />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={submitting}
-          onclick={() => {
-            gifOpen = !gifOpen;
-            emojiOpen = false;
-          }}
-          aria-pressed={gifOpen}
-          aria-label={t("compose.gif")}
-          title={t("compose.gif")}
-          class={cn(
-            "size-8 rounded-lg hover:bg-panel-2",
-            gifOpen
-              ? "bg-brand-soft text-brand hover:text-brand"
-              : "text-ink-faint hover:text-ink",
-          )}
-        >
-          <Film />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={submitting ||
-            images.length > 0 ||
-            video !== null ||
-            pollActive}
-          aria-pressed={linkPanelOpen || linkCard !== null}
-          onclick={() => (linkPanelOpen = !linkPanelOpen)}
-          aria-label={t("compose.linkCard")}
-          title={t("compose.linkCard")}
-          class={cn(
-            "size-8 rounded-lg hover:bg-panel-2",
-            linkPanelOpen || linkCard !== null
-              ? "bg-brand-soft text-brand hover:text-brand"
-              : "text-ink-faint hover:text-ink",
-          )}
-        >
-          <LinkIcon />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={submitting ||
-            video !== null ||
-            images.length > 0 ||
-            pollActive ||
-            linkCard !== null}
-          onclick={() => videoInput?.click()}
-          aria-label={t("compose.addVideo")}
-          title={t("compose.addVideo")}
-          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-        >
-          <Clapperboard />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={submitting ||
-            images.length >= maxImages ||
-            pollActive ||
-            video !== null ||
-            linkCard !== null}
-          onclick={() => fileInput?.click()}
-          aria-label={t("compose.addImage")}
-          title={t("compose.addImage")}
-          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-        >
-          <ImagePlus />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={submitting || mediaSelected}
-          onclick={() => (pollActive = !pollActive)}
-          aria-pressed={pollActive}
-          aria-label={t("compose.pollToggle")}
-          title={t("compose.pollToggle")}
-          class={cn(
-            "size-8 rounded-lg hover:bg-panel-2",
-            pollActive
-              ? "bg-brand-soft text-brand hover:text-brand"
-              : "text-ink-faint hover:text-ink",
-          )}
-        >
-          <ListChecks />
-        </Button>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={submitting}
+                onclick={() => {
+                  emojiOpen = !emojiOpen;
+                  gifOpen = false;
+                }}
+                aria-pressed={emojiOpen}
+                aria-label={t("compose.emoji")}
+                class={cn(
+                  "size-8 rounded-lg hover:bg-panel-2",
+                  emojiOpen
+                    ? "bg-brand-soft text-brand hover:text-brand"
+                    : "text-ink-faint hover:text-ink",
+                )}
+              >
+                <SmilePlus />
+              </Button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content>{t("compose.emoji")}</Tooltip.Content>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={submitting}
+                onclick={() => {
+                  gifOpen = !gifOpen;
+                  emojiOpen = false;
+                }}
+                aria-pressed={gifOpen}
+                aria-label={t("compose.gif")}
+                class={cn(
+                  "size-8 rounded-lg hover:bg-panel-2",
+                  gifOpen
+                    ? "bg-brand-soft text-brand hover:text-brand"
+                    : "text-ink-faint hover:text-ink",
+                )}
+              >
+                <Film />
+              </Button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content>{t("compose.gif")}</Tooltip.Content>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={submitting ||
+                  images.length > 0 ||
+                  video !== null ||
+                  pollActive}
+                aria-pressed={linkPanelOpen || linkCard !== null}
+                onclick={() => (linkPanelOpen = !linkPanelOpen)}
+                aria-label={t("compose.linkCard")}
+                class={cn(
+                  "size-8 rounded-lg hover:bg-panel-2",
+                  linkPanelOpen || linkCard !== null
+                    ? "bg-brand-soft text-brand hover:text-brand"
+                    : "text-ink-faint hover:text-ink",
+                )}
+              >
+                <LinkIcon />
+              </Button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content>{t("compose.linkCard")}</Tooltip.Content>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={submitting ||
+                  video !== null ||
+                  images.length > 0 ||
+                  pollActive ||
+                  linkCard !== null}
+                onclick={() => videoInput?.click()}
+                aria-label={t("compose.addVideo")}
+                class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+              >
+                <Clapperboard />
+              </Button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content>{t("compose.addVideo")}</Tooltip.Content>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={submitting ||
+                  images.length >= maxImages ||
+                  pollActive ||
+                  video !== null ||
+                  linkCard !== null}
+                onclick={() => fileInput?.click()}
+                aria-label={t("compose.addImage")}
+                class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+              >
+                <ImagePlus />
+              </Button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content>{t("compose.addImage")}</Tooltip.Content>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={submitting || mediaSelected}
+                onclick={() => (pollActive = !pollActive)}
+                aria-pressed={pollActive}
+                aria-label={t("compose.pollToggle")}
+                class={cn(
+                  "size-8 rounded-lg hover:bg-panel-2",
+                  pollActive
+                    ? "bg-brand-soft text-brand hover:text-brand"
+                    : "text-ink-faint hover:text-ink",
+                )}
+              >
+                <ListChecks />
+              </Button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content>{t("compose.pollToggle")}</Tooltip.Content>
+        </Tooltip.Root>
         {#if mode === "new"}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={submitting}
-            onclick={() => (draftsOpen = true)}
-            aria-label={t("compose.drafts")}
-            title={t("compose.drafts")}
-            class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-          >
-            <FilePen />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={submitting}
-            onclick={() => (scheduleOpen = true)}
-            aria-label={t("compose.schedule")}
-            title={t("compose.schedule")}
-            class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-          >
-            <Clock />
-          </Button>
+          <Tooltip.Root>
+            <Tooltip.Trigger>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={submitting}
+                  onclick={() => (draftsOpen = true)}
+                  aria-label={t("compose.drafts")}
+                  class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+                >
+                  <FilePen />
+                </Button>
+              {/snippet}
+            </Tooltip.Trigger>
+            <Tooltip.Content>{t("compose.drafts")}</Tooltip.Content>
+          </Tooltip.Root>
+          <Tooltip.Root>
+            <Tooltip.Trigger>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={submitting}
+                  onclick={() => (scheduleOpen = true)}
+                  aria-label={t("compose.schedule")}
+                  class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+                >
+                  <Clock />
+                </Button>
+              {/snippet}
+            </Tooltip.Trigger>
+            <Tooltip.Content>{t("compose.schedule")}</Tooltip.Content>
+          </Tooltip.Root>
         {/if}
         <span class="font-mono text-xs tabular-nums text-ink-faint">
           {images.length} / {maxImages}
@@ -1412,9 +1547,10 @@
             </Button>
           {/if}
           <span
-            class="font-mono text-xs tabular-nums"
-            class:text-danger={length > maxLength}
-            class:text-ink-faint={length <= maxLength}
+            class={cn(
+              "font-mono text-xs tabular-nums",
+              length > maxLength ? "text-danger" : "text-ink-faint",
+            )}
           >
             {length} / {maxLength}
           </span>
@@ -1425,7 +1561,7 @@
             class="h-8 gap-1.5 rounded-lg px-4 text-sm font-medium"
           >
             {#if submitting}
-              <LoaderCircle class="animate-spin" />
+              <Spinner class="animate-spin" />
             {/if}
             {mode === "quote" ? t("post.quote") : t("compose.submit")}
           </Button>

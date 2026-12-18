@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { DECK_COLUMN_WIDTHS, columnWidth } from "$lib/domain/deckModel";
+import { DECK_COLUMN_WIDTH_DEFAULT, columnWidth } from "$lib/domain/deckModel";
 import { closeDeckAddDialog, closeDeckManage, deckAddUi, deckManageUi, deckUi, focusColumn, openDeckAddDialog, openDeckManage, setActiveColumn } from "$lib/state/deckUi.svelte";
 import { addColumn, createWorkspace, deck, deckDisplay, deleteWorkspace, ensureColumn, hasColumnKind, hasFeedColumn, hasTargetColumn, initDeck, moveColumn, moveColumnTo, openProfileColumn, openThreadColumn, removeColumn, removeEphemeralColumns, renameWorkspace, setColumnTitle, setDeckDisplayMode, switchDeckAccount, switchWorkspace, updateColumnSettings } from "$lib/state/deck.svelte";
 import { displayColumnTitle } from "$lib/domain/deckPresentation";
@@ -348,10 +348,10 @@ describe("deck columns", () => {
 
   it("persists and restores column settings", () => {
     const column = deck.columns[0];
-    expect(columnWidth(column)).toBe(DECK_COLUMN_WIDTHS.normal);
+    expect(columnWidth(column)).toBe(DECK_COLUMN_WIDTH_DEFAULT);
 
     updateColumnSettings(column.id, {
-      width: "wide",
+      width: 500,
       hideReplies: true,
       hideReposts: true,
       autoRefresh: false,
@@ -359,21 +359,41 @@ describe("deck columns", () => {
 
     const updated = deck.columns[0];
     expect(updated.settings).toEqual({
-      width: "wide",
+      width: 500,
       hideReplies: true,
       hideReposts: true,
       autoRefresh: false,
     });
-    expect(columnWidth(updated)).toBe(DECK_COLUMN_WIDTHS.wide);
+    expect(columnWidth(updated)).toBe(500);
 
     initDeck();
     expect(deck.columns[0].settings).toEqual({
-      width: "wide",
+      width: 500,
       hideReplies: true,
       hideReposts: true,
       autoRefresh: false,
       autoRefreshSeconds: 0,
     });
+  });
+
+  it("migrates legacy width presets and clamps numeric widths", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { id: "a", kind: "following", settings: { width: "wide" } },
+        { id: "b", kind: "discover", settings: { width: 900 } },
+        { id: "c", kind: "bookmarks", settings: { width: 100 } },
+      ]),
+    );
+
+    initDeck();
+
+    expect(deck.columns.map((column) => column.settings?.width)).toEqual([
+      420,
+      640,
+      240,
+    ]);
+    expect(deck.columns.map(columnWidth)).toEqual([420, 640, 240]);
   });
 
   it("persists realtime refresh on a following column", () => {

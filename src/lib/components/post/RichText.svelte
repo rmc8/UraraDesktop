@@ -16,7 +16,24 @@
     class?: string;
   } = $props();
 
-  const segments = $derived(splitRichText(text, facets));
+  const segments = $derived.by(() => {
+    const seen = new Map<string, number>();
+    return splitRichText(text, facets).map((segment) => {
+      const facet = segment.facet;
+      const identity =
+        facet?.kind === "link"
+          ? `link:${facet.uri}`
+          : facet?.kind === "mention"
+            ? `mention:${facet.did}`
+            : facet?.kind === "tag"
+              ? `tag:${facet.tag}`
+              : "text";
+      const base = `${identity}:${segment.text}`;
+      const count = seen.get(base) ?? 0;
+      seen.set(base, count + 1);
+      return { ...segment, key: `${base}#${count}` };
+    });
+  });
 
   async function openLink(event: MouseEvent, uri: string) {
     event.preventDefault();
@@ -51,7 +68,7 @@
     className,
   )}
 >
-  {#each segments as segment, index (index)}
+  {#each segments as segment (segment.key)}
     {@const facet = segment.facet}
     {#if facet?.kind === "link"}
       <a

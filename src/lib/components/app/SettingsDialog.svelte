@@ -1,11 +1,14 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import SearchIcon from "@lucide/svelte/icons/search";
   import ModerationSettingsPanel from "./ModerationSettingsPanel.svelte";
   import ThemeSettingsPanel from "./ThemeSettingsPanel.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
+  import * as Select from "$lib/components/ui/select";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import { Switch } from "$lib/components/ui/switch";
   import { Input } from "$lib/components/ui/input";
   import { copyToClipboard } from "$lib/domain/clipboard";
   import { exportRepoCar } from "$lib/api/settings";
@@ -27,7 +30,11 @@
     resetKeybinding,
     setKeybinding,
   } from "$lib/state/keybindings.svelte";
-  import { LANGUAGE_OPTIONS, REPLY_RESTRICTIONS } from "$lib/domain/composeModel";
+  import {
+    LANGUAGE_OPTIONS,
+    REPLY_RESTRICTIONS,
+    type ReplyRestriction,
+  } from "$lib/domain/composeModel";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import {
     CONTENT_LABELS,
@@ -502,24 +509,11 @@
   onToggle: () => void,
   label: string,
 )}
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
+  <Switch
+    checked={checked}
+    onCheckedChange={onToggle}
     aria-label={label}
-    onclick={onToggle}
-    class={cn(
-      "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors",
-      checked ? "border-brand bg-brand" : "border-line bg-panel-2",
-    )}
-  >
-    <span
-      class={cn(
-        "block size-3.5 rounded-full bg-canvas transition-transform",
-        checked ? "translate-x-[18px]" : "translate-x-[2px]",
-      )}
-    ></span>
-  </button>
+  />
 {/snippet}
 
 <Dialog.Root bind:open={settingsUi.open}>
@@ -599,7 +593,7 @@
         settingsUi.tab !== "shortcuts" &&
         (!settingsState.loaded || settingsState.loading)}
         <div class="flex items-center gap-2 py-8 text-xs text-ink-faint">
-          <LoaderCircle class="size-4 animate-spin" />
+          <Spinner class="size-4 animate-spin" />
           {t("settings.loading")}
         </div>
       {:else if settingsUi.tab === "appearance"}
@@ -682,25 +676,37 @@
                   {#if include !== null}
                     <label class="flex items-center gap-2 text-xs text-ink-muted">
                       <span>{t("settings.notifications.from")}</span>
-                      <select
+                      <Select.Root
+                        type="single"
                         value={include}
-                        aria-label={t("settings.notifications.from")}
-                        onchange={(event) =>
+                        onValueChange={(value) =>
                           void updateNotificationPref(name, {
-                            include:
-                              event.currentTarget.value === "follows"
-                                ? "follows"
-                                : "all",
+                            include: value === "follows" ? "follows" : "all",
                           })}
-                        class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
                       >
-                        <option value="all">
-                          {t("settings.fromEveryone")}
-                        </option>
-                        <option value="follows">
-                          {t("settings.fromFollows")}
-                        </option>
-                      </select>
+                        <Select.Trigger
+                          size="sm"
+                          aria-label={t("settings.notifications.from")}
+                        >
+                          <Select.Value />
+                        </Select.Trigger>
+                        <Select.Content>
+                          <Select.Group>
+                            <Select.Item
+                              value="all"
+                              label={t("settings.fromEveryone")}
+                            >
+                              {t("settings.fromEveryone")}
+                            </Select.Item>
+                            <Select.Item
+                              value="follows"
+                              label={t("settings.fromFollows")}
+                            >
+                              {t("settings.fromFollows")}
+                            </Select.Item>
+                          </Select.Group>
+                        </Select.Content>
+                      </Select.Root>
                     </label>
                   {/if}
                 </div>
@@ -727,30 +733,25 @@
               <h2 class="text-xs font-medium text-ink-muted">
                 {t(row.labelKey)}
               </h2>
-              <div
-                class="grid grid-cols-3 gap-1 rounded-lg border border-line bg-panel-2 p-1"
-                role="group"
+              <ToggleGroup.Root
+                type="single"
+                value={current}
+                onValueChange={(value) => {
+                  if (allowOptions.some((option) => option.id === value)) {
+                    void setChatSettings({ [row.key]: value });
+                  }
+                }}
+                variant="outline"
+                size="sm"
+                class="w-full"
                 aria-label={t(row.labelKey)}
               >
                 {#each allowOptions as option (option.id)}
-                  <button
-                    type="button"
-                    aria-pressed={current === option.id}
-                    onclick={() =>
-                      void setChatSettings({
-                        [row.key]: option.id,
-                      })}
-                    class={cn(
-                      "h-8 rounded-md px-2 text-xs transition-colors",
-                      current === option.id
-                        ? "bg-brand-soft font-medium text-brand"
-                        : "text-ink-muted hover:bg-canvas hover:text-ink",
-                    )}
-                  >
+                  <ToggleGroup.Item value={option.id} class="flex-1">
                     {t(option.labelKey)}
-                  </button>
+                  </ToggleGroup.Item>
                 {/each}
-              </div>
+              </ToggleGroup.Root>
             </section>
           {/each}
         {/if}
@@ -781,30 +782,27 @@
                   )}
                 </div>
               </div>
-              <div
-                class="grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel-2 p-1"
-                role="group"
+              <ToggleGroup.Root
+                type="single"
+                value={pref.include}
+                onValueChange={(value) => {
+                  if (value === "all" || value === "follows") {
+                    void updateChatNotificationPref(row.key, {
+                      include: value,
+                    });
+                  }
+                }}
+                variant="outline"
+                size="sm"
+                class="w-full"
                 aria-label={t(row.labelKey)}
               >
                 {#each chatNotificationIncludes as option (option.id)}
-                  <button
-                    type="button"
-                    aria-pressed={pref.include === option.id}
-                    onclick={() =>
-                      void updateChatNotificationPref(row.key, {
-                        include: option.id,
-                      })}
-                    class={cn(
-                      "h-8 rounded-md px-2 text-xs transition-colors",
-                      pref.include === option.id
-                        ? "bg-brand-soft font-medium text-brand"
-                        : "text-ink-muted hover:bg-canvas hover:text-ink",
-                    )}
-                  >
+                  <ToggleGroup.Item value={option.id} class="flex-1">
                     {t(option.labelKey)}
-                  </button>
+                  </ToggleGroup.Item>
                 {/each}
-              </div>
+              </ToggleGroup.Root>
             </section>
           {/each}
         {/if}
@@ -823,28 +821,25 @@
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.post.defaultReply")}
             </h2>
-            <div
-              class="grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel-2 p-1"
-              role="group"
+            <ToggleGroup.Root
+              type="single"
+              value={postPref.replyRestriction}
+              onValueChange={(value) => {
+                if (REPLY_RESTRICTIONS.some((option) => option.id === value)) {
+                  void setPostInteractionReplyRestriction(value as ReplyRestriction);
+                }
+              }}
+              variant="outline"
+              size="sm"
+              class="w-full"
               aria-label={t("settings.post.defaultReply")}
             >
               {#each REPLY_RESTRICTIONS as option (option.id)}
-                <button
-                  type="button"
-                  aria-pressed={postPref.replyRestriction === option.id}
-                  onclick={() =>
-                    void setPostInteractionReplyRestriction(option.id)}
-                  class={cn(
-                    "h-8 rounded-md px-2 text-xs transition-colors",
-                    postPref.replyRestriction === option.id
-                      ? "bg-brand-soft font-medium text-brand"
-                      : "text-ink-muted hover:bg-canvas hover:text-ink",
-                  )}
-                >
+                <ToggleGroup.Item value={option.id} class="flex-1">
                   {t(option.labelKey)}
-                </button>
+                </ToggleGroup.Item>
               {/each}
-            </div>
+            </ToggleGroup.Root>
           </section>
         {/if}
       {:else if settingsUi.tab === "muted"}
@@ -976,18 +971,30 @@
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.display.threadSort")}
             </h2>
-            <select
+            <Select.Root
+              type="single"
               value={settingsState.display.threadView.sort}
-              aria-label={t("settings.display.threadSort")}
-              onchange={(event) => void setThreadSort(event.currentTarget.value)}
-              class="h-9 w-full rounded-lg border border-line bg-panel-2 px-2 text-sm text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+              onValueChange={(value) => void setThreadSort(value)}
             >
-              {#each THREAD_SORTS as sort (sort)}
-                <option value={sort}>
-                  {t(`settings.display.sort.${sort}`)}
-                </option>
-              {/each}
-            </select>
+              <Select.Trigger
+                class="w-full"
+                aria-label={t("settings.display.threadSort")}
+              >
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  {#each THREAD_SORTS as sort (sort)}
+                    <Select.Item
+                      value={sort}
+                      label={t(`settings.display.sort.${sort}`)}
+                    >
+                      {t(`settings.display.sort.${sort}`)}
+                    </Select.Item>
+                  {/each}
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
           </section>
         {/if}
       {:else if settingsUi.tab === "content"}
@@ -1021,22 +1028,31 @@
                 <span class="text-sm text-ink">
                   {t(`settings.label.${label}`)}
                 </span>
-                <select
+                <Select.Root
+                  type="single"
                   value={labelVisibility(settingsState.content, label)}
-                  aria-label={t(`settings.label.${label}`)}
-                  onchange={(event) =>
-                    void setContentLabelVisibility(
-                      label,
-                      event.currentTarget.value,
-                    )}
-                  class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+                  onValueChange={(value) =>
+                    void setContentLabelVisibility(label, value)}
                 >
-                  {#each CONTENT_VISIBILITIES as visibility (visibility)}
-                    <option value={visibility}>
-                      {t(`settings.visibility.${visibility}`)}
-                    </option>
-                  {/each}
-                </select>
+                  <Select.Trigger
+                    size="sm"
+                    aria-label={t(`settings.label.${label}`)}
+                  >
+                    <Select.Value />
+                  </Select.Trigger>
+                  <Select.Content>
+                    <Select.Group>
+                      {#each CONTENT_VISIBILITIES as visibility (visibility)}
+                        <Select.Item
+                          value={visibility}
+                          label={t(`settings.visibility.${visibility}`)}
+                        >
+                          {t(`settings.visibility.${visibility}`)}
+                        </Select.Item>
+                      {/each}
+                    </Select.Group>
+                  </Select.Content>
+                </Select.Root>
               </div>
             {/each}
           </section>
@@ -1066,26 +1082,28 @@
                 {t("settings.interests.description")}
               </p>
             </div>
-            <div class="flex flex-wrap gap-1.5">
+            <ToggleGroup.Root
+              type="multiple"
+              value={settingsState.interests?.tags ?? []}
+              onValueChange={(next) => {
+                const current = settingsState.interests?.tags ?? [];
+                for (const interest of INTEREST_TAGS) {
+                  const had = current.includes(interest);
+                  const has = next.includes(interest);
+                  if (had !== has) toggleInterest(interest);
+                }
+              }}
+              variant="outline"
+              size="sm"
+              class="flex-wrap"
+              aria-label={t("settings.interests.title")}
+            >
               {#each INTEREST_TAGS as interest (interest)}
-                {@const selected = settingsState.interests?.tags.includes(
-                  interest,
-                ) ?? false}
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  onclick={() => toggleInterest(interest)}
-                  class={cn(
-                    "rounded-full border px-3 py-1 text-xs transition-colors",
-                    selected
-                      ? "border-brand bg-brand-soft text-brand"
-                      : "border-line bg-panel-2 text-ink-muted hover:border-line-strong hover:text-ink",
-                  )}
-                >
+                <ToggleGroup.Item value={interest} class="rounded-full">
                   {t(`settings.interest.${interest}`)}
-                </button>
+                </ToggleGroup.Item>
               {/each}
-            </div>
+            </ToggleGroup.Root>
           </section>
         {/if}
         <section class="flex flex-col gap-2">
@@ -1108,55 +1126,95 @@
             <span class="text-sm text-ink">
               {t("settings.local.translationLanguage")}
             </span>
-            <select
+            <Select.Root
+              type="single"
               value={localPrefs.translationLanguage}
-              aria-label={t("settings.local.translationLanguage")}
-              onchange={(event) =>
-                setLocalPref("translationLanguage", event.currentTarget.value)}
-              class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+              onValueChange={(value) =>
+                setLocalPref("translationLanguage", value)}
             >
-              {#each LANGUAGE_OPTIONS.filter((option) => option.id) as option (option.id)}
-                <option value={option.id}>{t(option.labelKey)}</option>
-              {/each}
-            </select>
+              <Select.Trigger
+                size="sm"
+                aria-label={t("settings.local.translationLanguage")}
+              >
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  {#each LANGUAGE_OPTIONS.filter((option) => option.id) as option (option.id)}
+                    <Select.Item value={option.id} label={t(option.labelKey)}>
+                      {t(option.labelKey)}
+                    </Select.Item>
+                  {/each}
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
           </div>
           <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
             <span class="text-sm text-ink">
               {t("settings.local.imageLayout")}
             </span>
-            <select
+            <Select.Root
+              type="single"
               value={localPrefs.imageLayoutMode}
-              aria-label={t("settings.local.imageLayout")}
-              onchange={(event) =>
+              onValueChange={(value) =>
                 setLocalPref(
                   "imageLayoutMode",
-                  event.currentTarget.value === "horizontal"
-                    ? "horizontal"
-                    : "grid",
+                  value === "horizontal" ? "horizontal" : "grid",
                 )}
-              class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
             >
-              <option value="grid">{t("settings.local.imageLayoutGrid")}</option>
-              <option value="horizontal">
-                {t("settings.local.imageLayoutHorizontal")}
-              </option>
-            </select>
+              <Select.Trigger
+                size="sm"
+                aria-label={t("settings.local.imageLayout")}
+              >
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  <Select.Item
+                    value="grid"
+                    label={t("settings.local.imageLayoutGrid")}
+                  >
+                    {t("settings.local.imageLayoutGrid")}
+                  </Select.Item>
+                  <Select.Item
+                    value="horizontal"
+                    label={t("settings.local.imageLayoutHorizontal")}
+                  >
+                    {t("settings.local.imageLayoutHorizontal")}
+                  </Select.Item>
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
           </div>
           <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
             <span class="text-sm text-ink">
               {t("settings.local.defaultPostLanguage")}
             </span>
-            <select
-              value={localPrefs.defaultPostLanguage}
-              aria-label={t("settings.local.defaultPostLanguage")}
-              onchange={(event) =>
-                setLocalPref("defaultPostLanguage", event.currentTarget.value)}
-              class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+            <Select.Root
+              type="single"
+              value={localPrefs.defaultPostLanguage || "auto"}
+              onValueChange={(value) =>
+                setLocalPref("defaultPostLanguage", value === "auto" ? "" : value)}
             >
-              {#each LANGUAGE_OPTIONS as option (option.id)}
-                <option value={option.id}>{t(option.labelKey)}</option>
-              {/each}
-            </select>
+              <Select.Trigger
+                size="sm"
+                aria-label={t("settings.local.defaultPostLanguage")}
+              >
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  {#each LANGUAGE_OPTIONS as option (option.id)}
+                    <Select.Item
+                      value={option.id || "auto"}
+                      label={t(option.labelKey)}
+                    >
+                      {t(option.labelKey)}
+                    </Select.Item>
+                  {/each}
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
           </div>
           <div
             class="flex flex-col gap-1.5 rounded-lg border border-line px-3 py-2"
@@ -1167,23 +1225,30 @@
             <span class="text-xs leading-relaxed text-ink-faint">
               {t("settings.local.contentLanguagesDescription")}
             </span>
-            <div class="flex flex-wrap gap-1.5">
+            <ToggleGroup.Root
+              type="multiple"
+              value={localPrefs.contentLanguages.filter((language) =>
+                LANGUAGE_OPTIONS.some((option) => option.id === language),
+              )}
+              onValueChange={(next) => {
+                for (const option of LANGUAGE_OPTIONS) {
+                  if (!option.id) continue;
+                  const had = localPrefs.contentLanguages.includes(option.id);
+                  const has = next.includes(option.id);
+                  if (had !== has) toggleContentLanguage(option.id);
+                }
+              }}
+              variant="outline"
+              size="sm"
+              class="flex-wrap"
+              aria-label={t("settings.local.contentLanguages")}
+            >
               {#each LANGUAGE_OPTIONS.filter((option) => option.id) as option (option.id)}
-                <button
-                  type="button"
-                  aria-pressed={localPrefs.contentLanguages.includes(option.id)}
-                  onclick={() => toggleContentLanguage(option.id)}
-                  class={cn(
-                    "h-7 rounded-md border px-2 text-xs transition-colors",
-                    localPrefs.contentLanguages.includes(option.id)
-                      ? "border-brand bg-brand-soft text-brand"
-                      : "border-line bg-panel text-ink-muted hover:text-ink",
-                  )}
-                >
+                <ToggleGroup.Item value={option.id}>
                   {t(option.labelKey)}
-                </button>
+                </ToggleGroup.Item>
               {/each}
-            </div>
+            </ToggleGroup.Root>
           </div>
         </section>
         <section class="flex flex-col gap-2">
@@ -1318,7 +1383,7 @@
                         {t("settings.shortcuts.pressKeys")}
                       </span>
                     {:else}
-                      {#each keysForBinding(formatRecordedBinding()) as key}
+                      {#each keysForBinding(formatRecordedBinding()) as key (key)}
                         <kbd class="keycap">{key}</kbd>
                       {/each}
                     {/if}
@@ -1333,7 +1398,7 @@
                   </Button>
                 {:else}
                   <span class="flex items-center gap-1">
-                    {#each keysForBinding(bindingFor(item.id)) as key}
+                    {#each keysForBinding(bindingFor(item.id)) as key (key)}
                       <kbd class="keycap">{key}</kbd>
                     {/each}
                   </span>

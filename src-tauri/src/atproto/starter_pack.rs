@@ -199,6 +199,10 @@ pub async fn search_starter_packs(
 /// # Errors
 ///
 /// Returns [`AppError::Timeline`] when the request fails.
+#[expect(
+    clippy::too_many_lines,
+    reason = "Starter pack detail resolves members, feeds, and record metadata together"
+)]
 pub async fn fetch_starter_pack(
     agent: &ViewerAgent,
     uri: &str,
@@ -270,7 +274,7 @@ pub async fn fetch_starter_pack(
     if let Some(feed_uris) = record.feeds {
         let uris: Vec<String> = feed_uris.into_iter().map(|item| item.data.uri).collect();
         if !uris.is_empty() {
-            match agent
+            if let Ok(generators) = agent
                 .get_feed_generators(
                     atrium_api::app::bsky::feed::get_feed_generators::ParametersData {
                         feeds: uris,
@@ -279,38 +283,31 @@ pub async fn fetch_starter_pack(
                 )
                 .await
             {
-                Ok(generators) => {
-                    feeds = generators
-                        .feeds
-                        .into_iter()
-                        .map(|feed| {
-                            let Object { data, .. } = feed;
-                            ActorFeedSummary {
-                                uri: data.uri,
-                                title: data.display_name.trim().to_string(),
-                                description: clean_text(data.description),
-                                avatar: data.avatar.filter(|url| is_http_url(url)),
-                                creator_handle: Some(data.creator.data.handle.as_str().to_string()),
-                                like_count: data.like_count,
-                            }
-                        })
-                        .collect();
-                }
-                Err(_) => {
-                    // Feed generators are supplementary; keep the pack usable.
-                }
+                feeds = generators
+                    .feeds
+                    .into_iter()
+                    .map(|feed| {
+                        let Object { data, .. } = feed;
+                        ActorFeedSummary {
+                            uri: data.uri,
+                            title: data.display_name.trim().to_string(),
+                            description: clean_text(data.description),
+                            avatar: data.avatar.filter(|url| is_http_url(url)),
+                            creator_handle: Some(data.creator.data.handle.as_str().to_string()),
+                            like_count: data.like_count,
+                        }
+                    })
+                    .collect();
+            } else {
+                // Feed generators are supplementary; keep the pack usable.
             }
         }
     }
 
-    let list_item_count = data
-        .list
-        .as_ref()
-        .map(|list| {
-            let Object { data: list, .. } = list;
-            list.list_item_count
-        })
-        .unwrap_or(None);
+    let list_item_count = data.list.as_ref().and_then(|list| {
+        let Object { data: list, .. } = list;
+        list.list_item_count
+    });
 
     Ok(StarterPackDetail {
         uri: data.uri,

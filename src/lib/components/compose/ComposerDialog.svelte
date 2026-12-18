@@ -18,13 +18,11 @@
     <Dialog.Header>
       <Dialog.Title>{title}</Dialog.Title>
     </Dialog.Header>
-    {#key `${composeState.mode}:${composeState.target?.id ?? ""}`}
-      <Composer
-        framed={false}
-        mode={composeState.mode}
-        target={composeState.target}
-        onSubmitted={closeComposer}
-      />
-    {/key}
+    <Composer
+      framed={false}
+      mode={composeState.mode}
+      target={composeState.target}
+      onSubmitted={closeComposer}
+    />
   </Dialog.Content>
 </Dialog.Root>

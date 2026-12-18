@@ -1,10 +1,12 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
+  import * as Select from "$lib/components/ui/select";
   import { Textarea } from "$lib/components/ui/textarea";
   import { LANGUAGE_OPTIONS } from "$lib/domain/composeModel";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
+  import { cn } from "$lib/domain/utils";
   import { t } from "$lib/state/i18n.svelte";
   import {
     closeEditPost,
@@ -72,22 +74,34 @@
         <div class="flex items-center justify-between gap-2 text-xs text-ink-muted">
           <label class="flex items-center gap-2">
             <span>{t("compose.language")}</span>
-            <select
-              value={lang}
+            <Select.Root
+              type="single"
+              value={lang || "auto"}
+              onValueChange={(value) => (lang = value === "auto" ? "" : value)}
               disabled={postEditUi.saving}
-              onchange={(event) => (lang = event.currentTarget.value)}
-              aria-label={t("compose.language")}
-              class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
             >
-              {#each langOptions as option (option.id)}
-                <option value={option.id}>{t(option.labelKey)}</option>
-              {/each}
-            </select>
+              <Select.Trigger size="sm" aria-label={t("compose.language")}>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  {#each langOptions as option (option.id)}
+                    <Select.Item
+                      value={option.id || "auto"}
+                      label={t(option.labelKey)}
+                    >
+                      {t(option.labelKey)}
+                    </Select.Item>
+                  {/each}
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
           </label>
           <span
-            class="font-mono tabular-nums"
-            class:text-danger={length > maxLength}
-            class:text-ink-faint={length <= maxLength}
+            class={cn(
+              "font-mono tabular-nums",
+              length > maxLength ? "text-danger" : "text-ink-faint",
+            )}
           >
             {length} / {maxLength}
           </span>
@@ -120,7 +134,7 @@
           class="h-8 gap-1.5 rounded-lg px-4 text-sm font-medium"
         >
           {#if postEditUi.saving}
-            <LoaderCircle class="animate-spin" />
+            <Spinner class="animate-spin" />
           {/if}
           {t("common.save")}
         </Button>

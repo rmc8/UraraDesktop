@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
@@ -86,7 +86,7 @@
           class="h-8 gap-1.5 rounded-lg px-4 text-sm font-medium"
         >
           {#if submitting}
-            <LoaderCircle class="animate-spin" />
+            <Spinner class="animate-spin" />
           {/if}
           {t("messages.joinGroup")}
         </Button>

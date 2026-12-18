@@ -19,8 +19,7 @@ pub(crate) struct DevCredentials {
 pub(crate) fn load_dev_accounts() -> Vec<DevCredentials> {
     let file = find_env_file()
         .and_then(|path| std::fs::read_to_string(path).ok())
-        .map(|contents| parse_env_file(&contents))
-        .unwrap_or_default();
+        .map_or_default(|contents| parse_env_file(&contents));
     let values = merge_process_env(file);
     collect_accounts(&values)
 }
@@ -203,6 +202,6 @@ IGNORED LINE
 
     #[test]
     fn returns_empty_when_nothing_is_configured() {
-        assert!(collect_accounts(&HashMap::new()).is_empty());
+        assert_eq!(collect_accounts(&HashMap::new()), Vec::new());
     }
 }

@@ -243,7 +243,7 @@ pub async fn update_profile_links(
     let existing: Vec<(String, String)> = record
         .get("links")
         .and_then(|value| value.as_array())
-        .map(|items| {
+        .map_or_default(|items| {
             items
                 .iter()
                 .filter_map(|item| {
@@ -252,8 +252,7 @@ pub async fn update_profile_links(
                     Some((uri, cid))
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
 
     let link_collection =
         Nsid::new(LINK_COLLECTION.into()).map_err(|error| AppError::Profile(error.to_string()))?;
@@ -338,41 +337,38 @@ pub async fn set_pinned_post(
     let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
     let did_str = did.as_ref().to_string();
     let (collection, rkey, mut record) = load_profile_record(agent, &did).await?;
-    let pinned = match uri.map(str::trim).filter(|value| !value.is_empty()) {
-        Some(uri) => {
-            let post_rkey = parse_pinned_post_rkey(uri, &did_str).map_err(AppError::Profile)?;
-            let post_collection = Nsid::new(POST_COLLECTION.into())
-                .map_err(|error| AppError::Profile(error.to_string()))?;
-            let post_key =
-                RecordKey::new(post_rkey).map_err(|error| AppError::Profile(error.into()))?;
-            let post = agent
-                .get_record(
-                    get_record::ParametersData {
-                        cid: None,
-                        collection: post_collection,
-                        repo: did.clone().into(),
-                        rkey: post_key,
-                    }
-                    .into(),
-                )
-                .await
-                .map_err(AppError::Profile)?;
-            let cid = post
-                .cid
-                .as_ref()
-                .ok_or_else(|| AppError::Profile("pinned post is missing a content id".into()))?;
-            let cid_value =
-                serde_json::to_value(cid).map_err(|error| AppError::Profile(error.to_string()))?;
-            record.insert(
-                "pinnedPost".into(),
-                serde_json::json!({"uri": uri, "cid": cid_value}),
-            );
-            Some(uri.to_string())
-        }
-        None => {
-            record.remove("pinnedPost");
-            None
-        }
+    let pinned = if let Some(uri) = uri.map(str::trim).filter(|value| !value.is_empty()) {
+        let post_rkey = parse_pinned_post_rkey(uri, &did_str).map_err(AppError::Profile)?;
+        let post_collection = Nsid::new(POST_COLLECTION.into())
+            .map_err(|error| AppError::Profile(error.to_string()))?;
+        let post_record_key =
+            RecordKey::new(post_rkey).map_err(|error| AppError::Profile(error.into()))?;
+        let post = agent
+            .get_record(
+                get_record::ParametersData {
+                    cid: None,
+                    collection: post_collection,
+                    repo: did.clone().into(),
+                    rkey: post_record_key,
+                }
+                .into(),
+            )
+            .await
+            .map_err(AppError::Profile)?;
+        let cid = post
+            .cid
+            .as_ref()
+            .ok_or_else(|| AppError::Profile("pinned post is missing a content id".into()))?;
+        let cid_value =
+            serde_json::to_value(cid).map_err(|error| AppError::Profile(error.to_string()))?;
+        record.insert(
+            "pinnedPost".into(),
+            serde_json::json!({"uri": uri, "cid": cid_value}),
+        );
+        Some(uri.to_string())
+    } else {
+        record.remove("pinnedPost");
+        None
     };
     put_profile_record(agent, did, collection, rkey, record).await?;
     Ok(pinned)

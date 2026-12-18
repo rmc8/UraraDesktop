@@ -315,7 +315,7 @@ fn map_convo(convo: ConvoView) -> ConvoSummary {
         _ => (
             Some("direct".to_string()),
             None,
-            Some(members.len() as i64),
+            Some(i64::try_from(members.len()).unwrap_or(i64::MAX)),
             None,
             None,
         ),

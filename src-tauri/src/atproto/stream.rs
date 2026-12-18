@@ -122,7 +122,7 @@ async fn run(app: AppHandle, agent: ViewerAgent) {
     let mut follow_count = 0usize;
     loop {
         emit_status(&app, "connecting", follow_count, None);
-        match stream_once(&app, &agent, &mut follow_count).await {
+        match Box::pin(stream_once(&app, &agent, &mut follow_count)).await {
             Ok(()) => {
                 backoff = RECONNECT_INITIAL;
             }

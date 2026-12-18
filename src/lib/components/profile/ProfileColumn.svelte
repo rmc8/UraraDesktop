@@ -3,7 +3,7 @@
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import BellPlus from "@lucide/svelte/icons/bell-plus";
   import BellRing from "@lucide/svelte/icons/bell-ring";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Mail from "@lucide/svelte/icons/mail";
   import Tag from "@lucide/svelte/icons/tag";
   import UserCheck from "@lucide/svelte/icons/user-check";
@@ -197,7 +197,7 @@
   />
 
   <div
-    use:scrollMemory={scrollKey}
+    {@attach scrollMemory(scrollKey)}
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
   >
     {#if preview ||
@@ -282,7 +282,7 @@
                   )}
                 >
                   {#if profileSlot.pendingFollow}
-                    <LoaderCircle data-icon="inline-start" class="animate-spin" />
+                    <Spinner data-icon="inline-start" class="animate-spin" />
                   {:else if isFollowing}
                     <UserCheck data-icon="inline-start" />
                   {:else}
@@ -300,7 +300,7 @@
                   class="h-8 gap-1.5 rounded-lg border-line bg-transparent px-3 text-xs font-medium text-ink hover:bg-panel-2"
                 >
                   {#if startingConvo}
-                    <LoaderCircle data-icon="inline-start" class="animate-spin" />
+                    <Spinner data-icon="inline-start" class="animate-spin" />
                   {:else}
                     <Mail data-icon="inline-start" />
                   {/if}
@@ -490,7 +490,7 @@
           <div
             class="flex items-center justify-center gap-2 px-4 py-8 text-xs text-ink-faint"
           >
-            <LoaderCircle class="size-4 animate-spin" />
+            <Spinner class="size-4 animate-spin" />
             {t("timeline.loading")}
           </div>
         {:else if profileSlot.tabStatus === "error"}
@@ -522,7 +522,7 @@
         <div
           class="flex items-center justify-center gap-2 px-4 py-8 text-xs text-ink-faint"
         >
-          <LoaderCircle class="size-4 animate-spin" />
+          <Spinner class="size-4 animate-spin" />
           {t("timeline.loading")}
         </div>
       {:else if profileSlot.tabStatus === "error"}
@@ -559,7 +559,7 @@
             <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
             {#if profileSlot.loadingMore}
               <span class="flex items-center gap-2 text-xs text-ink-faint">
-                <LoaderCircle class="animate-spin" />
+                <Spinner class="animate-spin" />
                 {t("timeline.loadingMore")}
               </span>
             {:else if profileSlot.loadMoreError}

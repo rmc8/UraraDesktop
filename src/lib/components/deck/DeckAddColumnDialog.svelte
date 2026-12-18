@@ -10,7 +10,7 @@
   import Film from "@lucide/svelte/icons/film";
   import Layers from "@lucide/svelte/icons/layers";
   import ListIcon from "@lucide/svelte/icons/list";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Mail from "@lucide/svelte/icons/mail";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
   import Plus from "@lucide/svelte/icons/plus";
@@ -20,6 +20,8 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
+  import { Input } from "$lib/components/ui/input";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { auth } from "$lib/state/auth.svelte";
   import { type DeckBuiltInKind, type DeckTargetFeedKind } from "$lib/domain/deckModel";
 import { deckUi } from "$lib/state/deckUi.svelte";
@@ -417,33 +419,30 @@ import { addColumn, deck, hasColumnKind, hasFeedColumn, hasTargetColumn, openPro
           class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
           aria-hidden="true"
         />
-        <input
+        <Input
           type="search"
           bind:value={query}
           placeholder={t("deck.searchPlaceholder")}
           aria-label={t("deck.searchPlaceholder")}
-          class="h-9 w-full min-w-0 rounded-lg border border-line bg-canvas pl-8 pr-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          class="h-9 w-full min-w-0 border-line bg-canvas pl-8 pr-3 text-sm"
         />
       </div>
 
-      <div class="flex flex-wrap gap-1.5" role="group">
+      <ToggleGroup.Root
+        type="single"
+        value={category}
+        onValueChange={(value) => (category = value as CatalogCategory)}
+        variant="outline"
+        size="sm"
+        class="flex-wrap"
+        aria-label={t("deck.pickTitle")}
+      >
         {#each categories as item (item.id)}
-          {@const active = category === item.id}
-          <button
-            type="button"
-            aria-pressed={active}
-            onclick={() => (category = item.id)}
-            class={[
-              "h-7 shrink-0 rounded-lg border px-2.5 text-xs transition-colors",
-              active
-                ? "border-line bg-panel-2 font-medium text-ink"
-                : "border-transparent text-ink-muted hover:bg-panel-2 hover:text-ink",
-            ]}
-          >
+          <ToggleGroup.Item value={item.id}>
             {t(item.labelKey)}
-          </button>
+          </ToggleGroup.Item>
         {/each}
-      </div>
+      </ToggleGroup.Root>
 
       <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
         {#if showDecks && (!searching || visibleBasic.length > 0)}
@@ -490,10 +489,10 @@ import { addColumn, deck, hasColumnKind, hasFeedColumn, hasTargetColumn, openPro
                   {actorModeLabel(actorMode)}
                 </label>
                 <div class="flex min-w-0 gap-1.5">
-                  <input
+                  <Input
                     id="deck-actor-input"
                     type="text"
-                    bind:this={actorField}
+                    bind:ref={actorField}
                     bind:value={actorInput}
                     placeholder={t("deck.actorPlaceholder")}
                     onkeydown={(event) => {
@@ -504,7 +503,7 @@ import { addColumn, deck, hasColumnKind, hasFeedColumn, hasTargetColumn, openPro
                         actorMode = null;
                       }
                     }}
-                    class="h-9 min-w-0 flex-1 rounded-lg border border-line bg-canvas px-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+                    class="h-9 min-w-0 flex-1 border-line bg-canvas px-3 text-sm"
                   />
                   <Button
                     variant="outline"
@@ -535,7 +534,7 @@ import { addColumn, deck, hasColumnKind, hasFeedColumn, hasTargetColumn, openPro
               <span
                 class="flex items-center gap-2 px-1 py-2 text-sm text-ink-faint"
               >
-                <LoaderCircle class="animate-spin" />
+                <Spinner class="animate-spin" />
                 {t("deck.loadingFeeds")}
               </span>
             {:else if savedFeeds.error}
@@ -587,7 +586,7 @@ import { addColumn, deck, hasColumnKind, hasFeedColumn, hasTargetColumn, openPro
               <span
                 class="flex items-center gap-2 px-1 py-2 text-sm text-ink-faint"
               >
-                <LoaderCircle class="animate-spin" />
+                <Spinner class="animate-spin" />
                 {t("deck.loadingLists")}
               </span>
             {:else if savedLists.error}

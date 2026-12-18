@@ -1,9 +1,12 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Copy from "@lucide/svelte/icons/copy";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
+  import * as RadioGroup from "$lib/components/ui/radio-group";
+  import { Checkbox } from "$lib/components/ui/checkbox";
+  import { Label } from "$lib/components/ui/label";
   import { Input } from "$lib/components/ui/input";
   import { copyToClipboard } from "$lib/domain/clipboard";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
@@ -289,7 +292,7 @@
 
           {#if loading}
             <p class="flex items-center gap-2 py-2 text-xs text-ink-faint">
-              <LoaderCircle class="size-4 animate-spin" />
+              <Spinner class="size-4 animate-spin" />
               {t("messages.groupLoadingMembers")}
             </p>
           {:else}
@@ -389,32 +392,36 @@
           {/if}
           {#if !joinLink || joinLink.enabledStatus === "enabled"}
             <div class="flex flex-col gap-1.5 text-xs text-ink-muted">
-              <label class="flex items-center gap-2">
-                <input
-                  type="radio"
-                  bind:group={joinRule}
-                  value="anyone"
-                  class="accent-[var(--u-brand)]"
-                />
-                <span>{t("messages.joinRuleAnyone")}</span>
-              </label>
-              <label class="flex items-center gap-2">
-                <input
-                  type="radio"
-                  bind:group={joinRule}
-                  value="followedByOwner"
-                  class="accent-[var(--u-brand)]"
-                />
-                <span>{t("messages.joinRuleFollowed")}</span>
-              </label>
-              <label class="flex items-center gap-2">
-                <input
-                  type="checkbox"
+              <RadioGroup.Root
+                bind:value={joinRule}
+                aria-label={t("messages.joinRuleAnyone")}
+                class="gap-1.5"
+              >
+                <div class="flex items-center gap-2">
+                  <RadioGroup.Item value="anyone" id="join-rule-anyone" />
+                  <Label for="join-rule-anyone" class="font-normal text-xs">
+                    {t("messages.joinRuleAnyone")}
+                  </Label>
+                </div>
+                <div class="flex items-center gap-2">
+                  <RadioGroup.Item
+                    value="followedByOwner"
+                    id="join-rule-followed"
+                  />
+                  <Label for="join-rule-followed" class="font-normal text-xs">
+                    {t("messages.joinRuleFollowed")}
+                  </Label>
+                </div>
+              </RadioGroup.Root>
+              <div class="flex items-center gap-2">
+                <Checkbox
+                  id="group-require-approval"
                   bind:checked={requireApproval}
-                  class="size-3.5 accent-[var(--u-brand)]"
                 />
-                <span>{t("messages.requireApproval")}</span>
-              </label>
+                <Label for="group-require-approval" class="font-normal text-xs">
+                  {t("messages.requireApproval")}
+                </Label>
+              </div>
             </div>
           {/if}
           <div class="flex flex-wrap gap-2">
@@ -470,7 +477,7 @@
             </h2>
             {#if requestsLoading}
               <p class="flex items-center gap-2 py-2 text-xs text-ink-faint">
-                <LoaderCircle class="size-4 animate-spin" />
+                <Spinner class="size-4 animate-spin" />
                 {t("timeline.loading")}
               </p>
             {:else if joinRequests.length === 0}

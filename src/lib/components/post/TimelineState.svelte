@@ -1,6 +1,7 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import * as Empty from "$lib/components/ui/empty";
   import { Button } from "$lib/components/ui/button";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { t } from "$lib/state/i18n.svelte";
 
   let {
@@ -14,21 +15,22 @@
   } = $props();
 </script>
 
-<div
-  class="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center"
->
-  {#if loading}
-    <LoaderCircle class="animate-spin text-ink-muted" />
-  {/if}
-  <p class="max-w-sm text-sm leading-relaxed text-ink-muted">{message}</p>
+<Empty.Root class="flex-1 px-6 py-16">
+  <Empty.Header>
+    {#if loading}
+      <Empty.Media>
+        <Spinner aria-label={t("timeline.loading")} class="text-ink-muted" />
+      </Empty.Media>
+    {/if}
+    <Empty.Description class="max-w-sm text-ink-muted">
+      {message}
+    </Empty.Description>
+  </Empty.Header>
   {#if onRetry}
-    <Button
-      variant="outline"
-      size="sm"
-      class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
-      onclick={onRetry}
-    >
-      {t("timeline.retry")}
-    </Button>
+    <Empty.Content>
+      <Button variant="outline" size="sm" onclick={onRetry}>
+        {t("timeline.retry")}
+      </Button>
+    </Empty.Content>
   {/if}
-</div>
+</Empty.Root>
