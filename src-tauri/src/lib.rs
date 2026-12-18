@@ -1094,11 +1094,31 @@ async fn edit_post(
     uri: String,
     text: String,
     langs: Option<Vec<String>>,
+    alts: Option<Vec<String>>,
+    self_labels: Option<Vec<String>>,
     state: State<'_, AppState>,
 ) -> Result<actions::CreatedPost, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    actions::edit_post(&agent, &uri, &text, langs.as_deref()).await
+    actions::edit_post(
+        &agent,
+        &uri,
+        &text,
+        langs.as_deref(),
+        alts.as_deref(),
+        self_labels.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn get_post_edit_target(
+    uri: String,
+    state: State<'_, AppState>,
+) -> Result<actions::PostEditTarget, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::fetch_post_edit_target(&agent, &uri).await
 }
 
 #[tauri::command]
@@ -1746,6 +1766,7 @@ pub fn run() {
             translate_text,
             fetch_link_card,
             edit_post,
+            get_post_edit_target,
             get_post_versions,
             get_post_gates,
             update_post_gates,

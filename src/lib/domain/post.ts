@@ -59,10 +59,12 @@ export type PostFacet =
 
 export interface QuotedPost {
   uri: string;
+  cid?: string | null;
   author: PostAuthor;
   text: string;
   facets?: PostFacet[] | null;
   createdAt?: string | null;
+  editedAt?: string | null;
   media?: ExternalEmbed | ImagesEmbed | VideoEmbed | null;
 }
 
@@ -119,6 +121,7 @@ export interface TimelinePost {
   cid?: string;
   author: PostAuthor;
   createdAt: string;
+  indexedAt?: string | null;
   editedAt?: string | null;
   text: string;
   langs?: string[] | null;
@@ -143,6 +146,8 @@ export interface TimelinePost {
   repostedByName?: string | null;
   likeUri?: string | null;
   repostUri?: string | null;
+  /** CID of the quoted record stored in this post's record embed. */
+  quotedCid?: string | null;
   /** Locally inserted post waiting to be replaced by the server copy. */
   optimistic?: boolean;
 }

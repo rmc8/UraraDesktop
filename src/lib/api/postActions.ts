@@ -38,8 +38,29 @@ export function editPost(
   uri: string,
   text: string,
   langs: string[],
+  alts?: string[],
+  selfLabels?: string[],
 ): Promise<EditedPost> {
-  return invoke<EditedPost>("edit_post", { uri, text, langs });
+  return invoke<EditedPost>("edit_post", {
+    uri,
+    text,
+    langs,
+    alts: alts ?? null,
+    selfLabels: selfLabels ?? null,
+  });
+}
+
+export interface PostEditTarget {
+  cid: string;
+  text: string;
+  langs: string[];
+  imageAlts: string[];
+  labels: string[];
+  canLabel: boolean;
+}
+
+export function getPostEditTarget(uri: string): Promise<PostEditTarget> {
+  return invoke<PostEditTarget>("get_post_edit_target", { uri });
 }
 
 export function getPostVersions(uri: string): Promise<WireTimelinePost[]> {

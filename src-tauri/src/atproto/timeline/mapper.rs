@@ -98,10 +98,37 @@ fn extract_via(record: &atrium_api::types::Unknown) -> Option<String> {
     (!via.is_empty()).then(|| via.to_owned())
 }
 
+/// Extract the strongRef CID stored in the post record's quote embed.
+fn extract_quoted_cid(record: &atrium_api::types::Unknown) -> Option<String> {
+    let value = serde_json::to_value(record).ok()?;
+    let embed = value.get("embed")?;
+    let embed_type = embed.get("$type").and_then(serde_json::Value::as_str);
+    let record_ref = match embed_type {
+        Some("app.bsky.embed.record") => embed.get("record")?,
+        Some("app.bsky.embed.recordWithMedia") => embed
+            .get("record")
+            .and_then(|record| record.get("record"))
+            .or_else(|| embed.get("record"))?,
+        _ => return None,
+    };
+    let cid = record_ref
+        .get("cid")
+        .and_then(serde_json::Value::as_str)
+        .or_else(|| {
+            record_ref
+                .get("record")
+                .and_then(|record| record.get("cid"))
+                .and_then(serde_json::Value::as_str)
+        })?
+        .trim();
+    (!cid.is_empty()).then(|| cid.to_owned())
+}
+
 pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
     let Object { data: post, .. } = post_view;
 
     let via = extract_via(&post.record);
+    let quoted_cid = extract_quoted_cid(&post.record);
     let record = match post::RecordData::try_from_unknown(post.record) {
         Ok(record) => record,
         Err(error) => {
@@ -111,6 +138,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
     };
 
     let created_at = record.created_at.as_str().to_string();
+    let indexed_at = post.indexed_at.as_str().to_string();
     let is_reply = record.reply.is_some();
     let facets = map_facets(&record.text, record.facets);
     let langs = record
@@ -176,6 +204,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
             verified,
         },
         created_at,
+        indexed_at,
         edited_at: post.edited_at.map(|value| value.as_str().to_string()),
         text,
         langs,
@@ -197,6 +226,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         reply_parent_following: false,
         like_uri,
         repost_uri,
+        quoted_cid,
     })
 }
 
@@ -513,10 +543,12 @@ fn map_record_view(
             (
                 Some(QuotedPost {
                     uri: record.uri,
+                    cid: record.cid.as_ref().to_string(),
                     author: map_record_author(record.author),
                     text: post_record.text,
                     facets,
                     created_at: Some(post_record.created_at.as_str().to_string()),
+                    edited_at: record.edited_at.map(|value| value.as_str().to_string()),
                     media: media.map(Box::new),
                 }),
                 None,

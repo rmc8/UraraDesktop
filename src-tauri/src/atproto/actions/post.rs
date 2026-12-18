@@ -1474,17 +1474,254 @@ pub async fn update_post_gates(
     })
 }
 
-/// Edit one of the active account's posts (text, facets, and language tags).
+/// Fresh record data needed to edit one of the active account's posts.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostEditTarget {
+    pub cid: String,
+    pub text: String,
+    pub langs: Vec<String>,
+    pub image_alts: Vec<String>,
+    pub labels: Vec<String>,
+    pub can_label: bool,
+}
+
+fn record_media(record: &serde_json::Value) -> Option<&serde_json::Value> {
+    let embed = record.get("embed")?;
+    if embed.get("$type").and_then(serde_json::Value::as_str)
+        == Some("app.bsky.embed.recordWithMedia#main")
+    {
+        embed.get("media")
+    } else {
+        Some(embed)
+    }
+}
+
+fn media_alt_items(media: &serde_json::Value) -> Option<(&'static str, Vec<&serde_json::Value>)> {
+    match media
+        .get("$type")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+    {
+        "app.bsky.embed.images#main" => Some((
+            "images",
+            media
+                .get("images")
+                .and_then(serde_json::Value::as_array)?
+                .iter()
+                .collect(),
+        )),
+        "app.bsky.embed.gallery#main" => Some((
+            "items",
+            media
+                .get("items")
+                .and_then(serde_json::Value::as_array)?
+                .iter()
+                .filter(|item| item.get("alt").is_some())
+                .collect(),
+        )),
+        _ => None,
+    }
+}
+
+fn extract_image_alts(record: &serde_json::Value) -> Vec<String> {
+    let Some(media) = record_media(record) else {
+        return Vec::new();
+    };
+    let Some((_, items)) = media_alt_items(media) else {
+        return Vec::new();
+    };
+    items
+        .into_iter()
+        .map(|item| {
+            item.get("alt")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .to_string()
+        })
+        .collect()
+}
+
+fn extract_self_label_values(record: &serde_json::Value) -> Vec<String> {
+    let Some(labels) = record.get("labels") else {
+        return Vec::new();
+    };
+    if labels.get("$type").and_then(serde_json::Value::as_str)
+        != Some("com.atproto.label.defs#selfLabels")
+    {
+        return Vec::new();
+    }
+    labels
+        .get("values")
+        .and_then(serde_json::Value::as_array)
+        .map_or_default(|values| {
+            values
+                .iter()
+                .filter_map(|value| {
+                    value
+                        .get("val")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_string)
+                })
+                .collect()
+        })
+}
+
+fn record_can_label(record: &serde_json::Value) -> bool {
+    if let Some(labels) = record.get("labels")
+        && labels.get("$type").and_then(serde_json::Value::as_str)
+            != Some("com.atproto.label.defs#selfLabels")
+    {
+        return false;
+    }
+    let Some(media) = record_media(record) else {
+        return false;
+    };
+    matches!(
+        media
+            .get("$type")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default(),
+        "app.bsky.embed.images#main"
+            | "app.bsky.embed.gallery#main"
+            | "app.bsky.embed.video#main"
+            | "app.bsky.embed.external#main"
+    )
+}
+
+fn apply_embed_alts(record: &mut serde_json::Value, alts: &[String]) -> Result<(), String> {
+    if alts.is_empty() {
+        return Ok(());
+    }
+    let record_with_media = record
+        .get("embed")
+        .and_then(|embed| embed.get("$type"))
+        .and_then(serde_json::Value::as_str)
+        == Some("app.bsky.embed.recordWithMedia#main");
+    let media = if record_with_media {
+        record
+            .get_mut("embed")
+            .and_then(|embed| embed.get_mut("media"))
+    } else {
+        record.get_mut("embed")
+    };
+    let Some(media) = media else {
+        return Ok(());
+    };
+    let media_type = media
+        .get("$type")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let (field, skip_missing_alt) = match media_type.as_str() {
+        "app.bsky.embed.images#main" => ("images", false),
+        "app.bsky.embed.gallery#main" => ("items", true),
+        _ => return Ok(()),
+    };
+    let Some(items) = media
+        .get_mut(field)
+        .and_then(serde_json::Value::as_array_mut)
+    else {
+        return Ok(());
+    };
+    let mut alt_index = 0usize;
+    for item in items.iter_mut() {
+        let Some(object) = item.as_object_mut() else {
+            continue;
+        };
+        if skip_missing_alt && !object.contains_key("alt") {
+            continue;
+        }
+        let Some(alt) = alts.get(alt_index) else {
+            break;
+        };
+        alt_index += 1;
+        let trimmed = alt.trim();
+        if trimmed.chars().count() > MAX_IMAGE_ALT_CHARS {
+            return Err("image alt text is too long".into());
+        }
+        if trimmed.is_empty() {
+            object.remove("alt");
+        } else {
+            object.insert("alt".into(), serde_json::json!(trimmed));
+        }
+    }
+    Ok(())
+}
+
+/// Fetch the current record state needed to open the edit dialog.
+///
+/// # Errors
+///
+/// Returns [`AppError::Compose`] when the post URI is invalid or not owned by the
+/// active account, or the record lookup fails.
+pub async fn fetch_post_edit_target(
+    agent: &ViewerAgent,
+    post_uri: &str,
+) -> Result<PostEditTarget, AppError> {
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let uri = post_uri.trim();
+    let (collection, rkey) =
+        super::own_record_target(uri, POST_COLLECTION, &did).map_err(AppError::Compose)?;
+    let current = agent
+        .get_record(
+            get_record::ParametersData {
+                cid: None,
+                collection,
+                repo: did.into(),
+                rkey,
+            }
+            .into(),
+        )
+        .await
+        .map_err(AppError::Compose)?;
+    let cid = current
+        .cid
+        .ok_or_else(|| AppError::Compose("post record has no cid".into()))?;
+    let record = serde_json::to_value(&current.value)
+        .map_err(|error| AppError::Compose(error.to_string()))?;
+    let text = record
+        .get("text")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let langs = record
+        .get("langs")
+        .and_then(serde_json::Value::as_array)
+        .map_or_default(|values| {
+            values
+                .iter()
+                .filter_map(|value| value.as_str().map(str::to_string))
+                .collect()
+        });
+    Ok(PostEditTarget {
+        cid: cid.as_ref().to_string(),
+        text,
+        langs,
+        image_alts: extract_image_alts(&record),
+        labels: extract_self_label_values(&record),
+        can_label: record_can_label(&record),
+    })
+}
+
+/// Edit one of the active account's posts (text, facets, language tags, image
+/// ALT text, and self-labels). Existing self-labels are preserved.
 ///
 /// # Errors
 ///
 /// Returns [`AppError::Compose`] when validation, the record lookup, or the
 /// write fails.
+#[expect(
+    clippy::too_many_lines,
+    reason = "Post edits rebuild facets, embeds, langs, and labels in one transaction"
+)]
 pub async fn edit_post(
     agent: &ViewerAgent,
     post_uri: &str,
     text: &str,
     langs: Option<&[String]>,
+    alts: Option<&[String]>,
+    self_labels: Option<&[String]>,
 ) -> Result<CreatedPost, AppError> {
     let text = text.trim();
     if text.is_empty() {
@@ -1494,6 +1731,7 @@ pub async fn edit_post(
         return Err(AppError::Compose("post text is too long".into()));
     }
     let langs = validate_langs(langs).map_err(AppError::Compose)?;
+    let incoming_labels = validate_self_labels(self_labels).map_err(AppError::Compose)?;
     let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
     let uri = post_uri.trim();
     let (collection, rkey) =
@@ -1512,6 +1750,16 @@ pub async fn edit_post(
         .map_err(AppError::Compose)?;
     let mut record = serde_json::to_value(&current.value)
         .map_err(|error| AppError::Compose(error.to_string()))?;
+    let existing_labels = extract_self_label_values(&record);
+    let mut merged_labels = existing_labels;
+    for label in incoming_labels {
+        if !merged_labels.iter().any(|existing| existing == &label) {
+            merged_labels.push(label);
+        }
+    }
+    if let Some(alts) = alts {
+        apply_embed_alts(&mut record, alts).map_err(AppError::Compose)?;
+    }
     let facets = build_facets(agent, text).await;
     let Some(object) = record.as_object_mut() else {
         return Err(AppError::Compose("post record is invalid".into()));
@@ -1526,6 +1774,19 @@ pub async fn edit_post(
         object.remove("langs");
     } else {
         object.insert("langs".into(), serde_json::json!(langs));
+    }
+    if !merged_labels.is_empty() {
+        let values = merged_labels
+            .iter()
+            .map(|label| serde_json::json!({"val": label}))
+            .collect::<Vec<_>>();
+        object.insert(
+            "labels".into(),
+            serde_json::json!({
+                "$type": "com.atproto.label.defs#selfLabels",
+                "values": values,
+            }),
+        );
     }
     let record = record
         .try_into_unknown()
@@ -1543,9 +1804,26 @@ pub async fn edit_post(
         .put_record(input.into())
         .await
         .map_err(AppError::Compose)?;
+    let new_cid = output.cid.as_ref().to_string();
+    let delays_ms: [u64; 8] = [500, 1000, 1000, 1500, 2000, 2000, 3000, 4000];
+    let mut confirmed = false;
+    for delay in delays_ms {
+        tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+        if let Ok(posts) = crate::atproto::timeline::fetch_posts(agent, vec![uri.to_string()]).await
+            && posts
+                .iter()
+                .any(|post| post.id == uri && post.cid == new_cid)
+        {
+            confirmed = true;
+            break;
+        }
+    }
+    if !confirmed {
+        return Err(AppError::Compose("edit not confirmed".into()));
+    }
     Ok(CreatedPost {
         uri: uri.to_string(),
-        cid: output.cid.as_ref().to_string(),
+        cid: new_cid,
         poll_url: None,
     })
 }

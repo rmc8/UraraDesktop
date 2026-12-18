@@ -430,8 +430,8 @@
                 {t("post.gates")}
               </DropdownMenu.Item>
               <DropdownMenu.Item
-                disabled={!post.cid}
-                onSelect={() => openEditPost(post)}
+                disabled={!post.cid || !editable}
+                onSelect={() => void openEditPost(post)}
               >
                 <Pencil data-icon="inline-start" />
                 {t("post.edit")}
@@ -486,7 +486,7 @@
 
       {#if post.embed}
         <div class="mt-3">
-          <PostEmbed embed={post.embed} />
+          <PostEmbed embed={post.embed} quotedCid={post.quotedCid} />
         </div>
       {/if}
 

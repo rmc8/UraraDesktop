@@ -1,9 +1,15 @@
 <script lang="ts">
   import EmbedMedia from "./EmbedMedia.svelte";
   import QuoteEmbed from "./QuoteEmbed.svelte";
-  import type { PostEmbed } from "$lib/domain/post";
+  import type { PostEmbed as PostEmbedModel } from "$lib/domain/post";
 
-  let { embed }: { embed: PostEmbed } = $props();
+  let {
+    embed,
+    quotedCid = null,
+  }: {
+    embed: PostEmbedModel;
+    quotedCid?: string | null;
+  } = $props();
 </script>
 
 {#if embed.kind === "external" || embed.kind === "images" || embed.kind === "video"}
@@ -13,6 +19,7 @@
     record={embed.record}
     collection={embed.collection}
     unavailable={embed.unavailable}
+    {quotedCid}
   />
 {:else}
   <div class="flex flex-col gap-2">
@@ -21,6 +28,7 @@
       record={embed.record}
       collection={embed.collection}
       unavailable={embed.unavailable}
+      {quotedCid}
     />
   </div>
 {/if}

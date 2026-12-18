@@ -54,7 +54,7 @@ describe("post edit", () => {
       return Promise.resolve({ posts: [], cursor: null });
     });
 
-    const ok = await savePostEdit(post, " Edited ", ["ja"]);
+    const ok = await savePostEdit(post, " Edited ", ["ja"], [], []);
 
     expect(ok).toBe(true);
     expect(composeState.target?.text).toBe("Edited");
