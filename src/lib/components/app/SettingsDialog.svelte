@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import ModerationSettingsPanel from "./ModerationSettingsPanel.svelte";
+  import ThemeSettingsPanel from "./ThemeSettingsPanel.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
@@ -26,6 +29,7 @@
     setDesktopNotificationsEnabled,
   } from "$lib/state/desktopNotifications.svelte";
   import { t } from "$lib/state/i18n.svelte";
+  import { loadModerationLists } from "$lib/state/moderation.svelte";
   import {
     addMutedWord,
     createAppPassword,
@@ -49,9 +53,11 @@
     { id: "notifications", labelKey: "settings.tabs.notifications" },
     { id: "chat", labelKey: "settings.tabs.chat" },
     { id: "post", labelKey: "settings.tabs.post" },
-    { id: "muted", labelKey: "settings.tabs.muted" },
+    { id: "appearance", labelKey: "settings.tabs.appearance" },
     { id: "display", labelKey: "settings.tabs.display" },
     { id: "content", labelKey: "settings.tabs.content" },
+    { id: "moderation", labelKey: "settings.tabs.moderation" },
+    { id: "muted", labelKey: "settings.tabs.muted" },
     { id: "account", labelKey: "settings.tabs.account" },
   ];
 
@@ -96,6 +102,39 @@
       void loadSettings();
     }
   });
+
+  $effect(() => {
+    if (settingsUi.open && settingsUi.tab === "moderation" && auth.status === "ready") {
+      untrack(() => void loadModerationLists());
+    }
+  });
+
+  function handleTabKeydown(event: KeyboardEvent) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "Home" && event.key !== "End") {
+      return;
+    }
+    const currentIndex = tabs.findIndex((tab) => tab.id === settingsUi.tab);
+    let nextIndex = currentIndex < 0 ? 0 : currentIndex;
+    if (event.key === "ArrowRight") {
+      nextIndex = (nextIndex + 1) % tabs.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (nextIndex - 1 + tabs.length) % tabs.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else {
+      nextIndex = tabs.length - 1;
+    }
+    const next = tabs[nextIndex];
+    if (!next) return;
+    event.preventDefault();
+    settingsUi.tab = next.id;
+    const tablist = event.currentTarget as HTMLElement | null;
+    requestAnimationFrame(() => {
+      tablist
+        ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+        [nextIndex]?.focus();
+    });
+  }
 
   async function submitMuted(event: SubmitEvent) {
     event.preventDefault();
@@ -157,12 +196,15 @@
       class="flex shrink-0 flex-wrap gap-1 border-b border-line pb-2"
       role="tablist"
       aria-label={t("settings.title")}
+      tabindex="-1"
+      onkeydown={handleTabKeydown}
     >
       {#each tabs as tab (tab.id)}
         <button
           type="button"
           role="tab"
           aria-selected={settingsUi.tab === tab.id}
+          tabindex={settingsUi.tab === tab.id ? 0 : -1}
           onclick={() => (settingsUi.tab = tab.id)}
           class={cn(
             "h-8 rounded-lg px-3 text-xs transition-colors",
@@ -178,11 +220,17 @@
 
     <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
       {#if auth.status === "ready" &&
+        settingsUi.tab !== "appearance" &&
+        settingsUi.tab !== "moderation" &&
         (!settingsState.loaded || settingsState.loading)}
         <div class="flex items-center gap-2 py-8 text-xs text-ink-faint">
           <LoaderCircle class="size-4 animate-spin" />
           {t("settings.loading")}
         </div>
+      {:else if settingsUi.tab === "appearance"}
+        <ThemeSettingsPanel />
+      {:else if settingsUi.tab === "moderation"}
+        <ModerationSettingsPanel />
       {:else if settingsUi.tab === "notifications"}
         {#if settingsState.errors.notifications}
           <p class="text-xs leading-relaxed text-danger">

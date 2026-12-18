@@ -6,7 +6,8 @@ export type MenuEvent =
   | "menu://compose"
   | "menu://refresh"
   | "menu://shortcuts"
-  | "menu://appearance";
+  | "menu://appearance"
+  | "menu://settings";
 
 export function listenMenuEvent(
   event: MenuEvent,

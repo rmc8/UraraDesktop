@@ -147,7 +147,7 @@ fn setup_menu(app: &mut App) -> tauri::Result<()> {
         true,
         Some("CmdOrCtrl+/"),
     )?;
-    let appearance = MenuItem::with_id(app, "appearance", "Appearance", true, Some("CmdOrCtrl+,"))?;
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
     let show = MenuItem::with_id(app, "show-window", "Show Urara", true, None::<&str>)?;
 
     let app_menu = Submenu::with_items(
@@ -160,7 +160,7 @@ fn setup_menu(app: &mut App) -> tauri::Result<()> {
             &new_post,
             &refresh,
             &shortcuts,
-            &appearance,
+            &settings,
             &PredefinedMenuItem::separator(app)?,
             &show,
             &PredefinedMenuItem::separator(app)?,
@@ -206,8 +206,8 @@ fn setup_menu(app: &mut App) -> tauri::Result<()> {
         "shortcuts" => {
             let _ = app.emit("menu://shortcuts", ());
         }
-        "appearance" => {
-            let _ = app.emit("menu://appearance", ());
+        "settings" => {
+            let _ = app.emit("menu://settings", ());
         }
         "show-window" => show_main_window(app),
         _ => {}

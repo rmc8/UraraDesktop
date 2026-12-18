@@ -81,15 +81,16 @@ src/                          SvelteKit frontend
                               notificationGroups, deckPresentation, scrollMemory, clipboard,
                               errors, time, utils, demo, dialogSize)
   lib/components/app/         Sidebar, RightRail, LayoutToggle, ShortcutsDialog, LoginPanel,
-                              ThemeSettingsDialog, ModerationSettingsDialog
+                              SettingsDialog, ThemeSettingsPanel, ModerationSettingsPanel
   lib/components/compose/     Composer, ComposerDialog, DraftsDialog
   lib/components/deck/        DeckView, DeckColumn variants, add/manage/settings dialogs
   lib/components/embeds/      PostEmbed, EmbedMedia/Video/Poll/Loop, QuoteEmbed
+  lib/components/feed/        SingleFeedView for arbitrary feeds in the single-column layout
   lib/components/notifications/ Notification views, column, row, filter bar
   lib/components/profile/     ProfileView/Column, ProfileTabs, ProfileEditDialog, FollowListDialog
   lib/components/messages/    MessagesView, MessagesColumn, ChatMessageItem, NewGroupDialog,
                               GroupSettingsDialog
-  lib/components/search/      SearchView, SearchColumn
+  lib/components/search/      SearchView, SearchColumn, SearchIdlePanel
   lib/components/thread/      ThreadDetailView, ThreadColumn
   lib/components/post/        PostCard, PostAvatar, RichText, TimelineLoadMore, TimelineState
   lib/components/brand/       UraraLogo, StandardSiteLogo
@@ -131,6 +132,11 @@ src-tauri/                    Tauri + Rust backend
 - [x] Multiple drafts per account with a drafts dialog
 - [x] Saved feed pin/reorder and list management with members
 - [x] Notification filters for mentions, likes, reposts, and follows
+- [x] Apply muted words, content labels, and hidden posts to feeds
+- [x] Post interaction settings (reply restrictions, post language, and defaults)
+- [x] Explore feeds, recent/saved searches, and single-layout feed views
+- [x] Chat mute/leave actions, chat notification preferences, request notification routing, and tray unread breakdown
+- [x] Unified settings dialog with appearance and moderation tabs plus the Cmd+, shortcut
 - [x] Repost menu with quote posting
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)

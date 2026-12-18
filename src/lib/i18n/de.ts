@@ -519,4 +519,7 @@ export const de = {
   "tray.notifications": "Benachrichtigungen {count}",
   "tray.messages": "Nachrichten {count}",
   "tray.requests": "Anfragen {count}",
+  "settings.tabs.appearance": "Darstellung",
+  "settings.tabs.moderation": "Stummgeschaltet & blockiert",
+  "shortcuts.settings": "Einstellungen öffnen",
 } as const;

@@ -4,6 +4,7 @@ import { deck } from "$lib/state/deck.svelte";
 import { deckUi } from "$lib/state/deckUi.svelte";
 import { layout } from "$lib/state/layout.svelte";
 import { postFocus, setPostFocus } from "$lib/state/postFocus.svelte";
+import { openSettings } from "$lib/state/settings.svelte";
 import {
   focusDeckColumn,
   openPrimaryView,
@@ -18,6 +19,7 @@ export interface ShortcutItem {
 
 export const shortcutItems: ShortcutItem[] = [
   { keys: ["⌘", "K"], labelKey: "shortcuts.search" },
+  { keys: ["⌘", ","], labelKey: "shortcuts.settings" },
   { keys: ["C"], labelKey: "shortcuts.compose" },
   { keys: ["G", "H"], labelKey: "shortcuts.home" },
   { keys: ["G", "N"], labelKey: "shortcuts.notifications" },
@@ -161,6 +163,12 @@ function handleKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     clearPendingG();
     void openSearchAndFocus();
+    return;
+  }
+  if (mod && !event.altKey && !event.shiftKey && event.key === ",") {
+    event.preventDefault();
+    clearPendingG();
+    openSettings();
     return;
   }
   if (mod || event.altKey) {

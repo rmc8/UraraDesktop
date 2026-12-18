@@ -1,8 +1,8 @@
 import { listenMenuEvent, type UnlistenFn } from "$lib/api/menuEvents";
 import { isTauriRuntime } from "$lib/state/auth.svelte";
 import { openComposer } from "$lib/state/compose.svelte";
+import { openSettings } from "$lib/state/settings.svelte";
 import { openShortcutsDialog } from "$lib/state/shortcuts.svelte";
-import { openThemeSettings } from "$lib/state/theme.svelte";
 import { refreshAllTimelines } from "$lib/state/timeline.svelte";
 
 /** Register native menu event listeners; returns a teardown function. */
@@ -16,7 +16,8 @@ export function initMenuEvents(): () => void {
         listenMenuEvent("menu://compose", () => openComposer()),
         listenMenuEvent("menu://refresh", () => refreshAllTimelines()),
         listenMenuEvent("menu://shortcuts", () => openShortcutsDialog()),
-        listenMenuEvent("menu://appearance", () => openThemeSettings()),
+        listenMenuEvent("menu://appearance", () => openSettings("appearance")),
+        listenMenuEvent("menu://settings", () => openSettings()),
       ]);
       if (disposed) {
         for (const unlisten of listeners) unlisten();

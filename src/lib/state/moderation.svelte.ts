@@ -19,13 +19,11 @@ export type {
 } from "$lib/domain/moderationModel";
 
 export const moderationUi = $state<{
-  open: boolean;
   loading: boolean;
   mutes: ModerationActor[];
   blocks: BlockedActor[];
   error: AppError | null;
 }>({
-  open: false,
   loading: false,
   mutes: [],
   blocks: [],
@@ -40,11 +38,6 @@ function ensureReady(): void {
   if (!isTauriRuntime() || auth.status !== "ready") {
     throw moderationError("not authenticated");
   }
-}
-
-export function openModerationSettings(): void {
-  moderationUi.open = true;
-  void loadModerationLists();
 }
 
 export async function loadModerationLists(): Promise<void> {

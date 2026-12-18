@@ -519,4 +519,7 @@ export const ko = {
   "tray.notifications": "알림 {count}",
   "tray.messages": "메시지 {count}",
   "tray.requests": "요청 {count}",
+  "settings.tabs.appearance": "화면",
+  "settings.tabs.moderation": "뮤트 및 차단",
+  "shortcuts.settings": "설정 열기",
 } as const;

@@ -519,4 +519,7 @@ export const ja = {
   "tray.notifications": "通知 {count}",
   "tray.messages": "メッセージ {count}",
   "tray.requests": "リクエスト {count}",
+  "settings.tabs.appearance": "外観",
+  "settings.tabs.moderation": "ミュート・ブロック",
+  "shortcuts.settings": "設定を開く",
 } as const;

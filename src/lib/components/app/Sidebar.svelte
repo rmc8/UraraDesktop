@@ -14,9 +14,7 @@
   import DeckColumnIcon from "../deck/DeckColumnIcon.svelte";
   import LayoutToggle from "./LayoutToggle.svelte";
   import LoginPanel from "./LoginPanel.svelte";
-  import ModerationSettingsDialog from "./ModerationSettingsDialog.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
-  import ThemeSettingsDialog from "./ThemeSettingsDialog.svelte";
   import UraraLogo from "../brand/UraraLogo.svelte";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
@@ -38,7 +36,6 @@ import { deck } from "$lib/state/deck.svelte";
   } from "$lib/state/deckDrag.svelte";
   import { deckColumnTitle } from "$lib/domain/deckPresentation";
   import { layout } from "$lib/state/layout.svelte";
-  import { openModerationSettings } from "$lib/state/moderation.svelte";
   import { openSettings } from "$lib/state/settings.svelte";
   import {
     focusDeckColumn,
@@ -48,7 +45,7 @@ import { deck } from "$lib/state/deck.svelte";
   import { notificationUnread } from "$lib/state/notifications.svelte";
   import { sidebar, toggleSidebar } from "$lib/state/sidebar.svelte";
   import { singleView } from "$lib/state/singleView.svelte";
-  import { theme, themeUi } from "$lib/state/theme.svelte";
+  import { theme } from "$lib/state/theme.svelte";
   import {
     i18n,
     localeNames,
@@ -391,7 +388,7 @@ import { deck } from "$lib/state/deck.svelte";
       variant="ghost"
       aria-label={t("sidebar.moderation")}
       title={collapsed ? t("sidebar.moderation") : undefined}
-      onclick={() => openModerationSettings()}
+      onclick={() => openSettings("moderation")}
       class={cn(
         "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
         collapsed ? "w-full justify-center px-0" : "w-full justify-start gap-2.5 px-3",
@@ -407,9 +404,7 @@ import { deck } from "$lib/state/deck.svelte";
       variant="ghost"
       aria-label={t("sidebar.appearance")}
       title={collapsed ? t("sidebar.appearance") : undefined}
-      onclick={() => {
-        themeUi.open = true;
-      }}
+      onclick={() => openSettings("appearance")}
       class={cn(
         "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
         collapsed ? "w-full justify-center px-0" : "w-full justify-between px-3",
@@ -452,9 +447,5 @@ import { deck } from "$lib/state/deck.svelte";
     {/if}
   </div>
 </aside>
-
-<ThemeSettingsDialog bind:open={themeUi.open} />
-
-<ModerationSettingsDialog />
 
 <SettingsDialog />

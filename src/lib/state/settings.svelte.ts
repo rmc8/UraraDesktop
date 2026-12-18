@@ -22,9 +22,11 @@ export type SettingsTab =
   | "notifications"
   | "chat"
   | "post"
+  | "appearance"
   | "muted"
   | "display"
   | "content"
+  | "moderation"
   | "account";
 
 export const settingsUi = $state<{ open: boolean; tab: SettingsTab }>({
