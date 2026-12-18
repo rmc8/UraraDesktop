@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import Bell from "@lucide/svelte/icons/bell";
   import CommandIcon from "@lucide/svelte/icons/command";
+  import Compass from "@lucide/svelte/icons/compass";
   import History from "@lucide/svelte/icons/history";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
@@ -25,6 +26,7 @@
   import { t } from "$lib/state/i18n.svelte";
   import { layout, setLayout } from "$lib/state/layout.svelte";
   import {
+    navigate,
     openMessagesView,
     openPrimaryView,
     openSearchView,
@@ -127,6 +129,14 @@
         run: () => {
           openSearchView();
         },
+      },
+      {
+        id: "nav-explore",
+        label: t("search.explore"),
+        group: navigationGroup,
+        icon: Compass,
+        keywords: "explore feeds discover",
+        run: () => navigate({ kind: "explore" }),
       },
       {
         id: "action-compose",
@@ -235,9 +245,24 @@
   });
 
   const filteredCommands = $derived.by(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return commands;
-    return commands.filter((command) =>
+    const raw = query.trim();
+    const list = [...commands];
+    if (
+      raw.startsWith("at://") &&
+      raw.includes("/app.bsky.graph.starterpack/")
+    ) {
+      list.unshift({
+        id: "open-starter-pack",
+        label: `${t("palette.openStarterPack")}: ${raw}`,
+        group: t("palette.groups.actions"),
+        icon: Compass,
+        keywords: raw,
+        run: () => navigate({ kind: "starterPack", uri: raw }),
+      });
+    }
+    const needle = raw.toLowerCase();
+    if (!needle) return list;
+    return list.filter((command) =>
       `${command.label} ${command.group} ${command.keywords ?? ""}`
         .toLowerCase()
         .includes(needle),

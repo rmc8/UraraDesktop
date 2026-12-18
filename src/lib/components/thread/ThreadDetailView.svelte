@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import Bell from "@lucide/svelte/icons/bell";
+  import BellOff from "@lucide/svelte/icons/bell-off";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Reply from "@lucide/svelte/icons/reply";
@@ -15,9 +17,20 @@
     loadThread,
     threadState,
   } from "$lib/state/thread.svelte";
+  import {
+    isThreadMuted,
+    threadMuteState,
+    toggleThreadMute,
+  } from "$lib/state/threadMute.svelte";
+  import { errorText } from "$lib/state/errorText";
   import type { ThreadReply } from "$lib/domain/threadModel";
 
   let { uri }: { uri: string } = $props();
+
+  const rootUri = $derived(
+    threadState.parents[0]?.id ?? threadState.focus?.id ?? uri,
+  );
+  const muted = $derived(isThreadMuted(rootUri));
 
   $effect(() => {
     const current = uri;
@@ -58,6 +71,23 @@
           <ArrowLeft />
         </Button>
         <h1 class="text-sm font-semibold">{t("thread.title")}</h1>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={muted ? t("thread.unmute") : t("thread.mute")}
+          title={muted ? t("thread.unmute") : t("thread.mute")}
+          disabled={!threadState.focus ||
+            threadMuteState.pending === rootUri ||
+            auth.status !== "ready"}
+          onclick={() => void toggleThreadMute(rootUri)}
+          class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        >
+          {#if muted}
+            <Bell />
+          {:else}
+            <BellOff />
+          {/if}
+        </Button>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -109,6 +139,26 @@
             onRetry={() => void loadThread(uri, true)}
           />
         {:else if threadState.focus}
+          {#if muted}
+            <div
+              class="flex items-center justify-between gap-3 border-b border-line bg-panel-2/60 px-6 py-2 text-xs text-ink-muted"
+            >
+              <span>{t("thread.muted")}</span>
+              <button
+                type="button"
+                disabled={threadMuteState.pending === rootUri}
+                onclick={() => void toggleThreadMute(rootUri)}
+                class="rounded-md px-1.5 py-0.5 text-xs text-ink-muted transition-colors hover:text-ink"
+              >
+                {t("thread.unmute")}
+              </button>
+            </div>
+          {/if}
+          {#if threadMuteState.error}
+            <p class="border-b border-line px-6 py-2 text-xs text-danger">
+              {errorText("thread.muteError", threadMuteState.error)}
+            </p>
+          {/if}
           {#if threadState.parents.length > 0}
             <div class="border-b border-line">
               {#each threadState.parents as parent (parent.id)}

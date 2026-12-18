@@ -4,7 +4,15 @@ import { registerColumnState } from "$lib/state/columnRegistry";
 import { setColumnTitle } from "$lib/state/deck.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import { mapWirePost } from "$lib/domain/feedWire";
-import type { SearchState, SearchStatus, SearchTab } from "$lib/domain/searchModel";
+import type {
+  SearchState,
+  SearchStatus,
+  SearchTab,
+} from "$lib/domain/searchModel";
+import {
+  emptySearchFilters,
+  searchFiltersPayload,
+} from "$lib/domain/searchModel";
 import {
   addRecentQuery,
   addSavedQuery,
@@ -27,6 +35,7 @@ function emptySearchState(): SearchState {
     submitted: "",
     tab: "posts",
     status: "idle",
+    filters: emptySearchFilters(),
     posts: [],
     postsCursor: null,
     actors: [],
@@ -194,6 +203,7 @@ function resetSearchState(state: SearchState): void {
   state.submitted = "";
   state.status = "idle";
   state.tab = "posts";
+  state.filters = emptySearchFilters();
 }
 
 async function runSearchInto(
@@ -222,7 +232,7 @@ async function runSearchInto(
 
   try {
     const [postsPage, actorsPage] = await Promise.all([
-      searchPosts(q, null),
+      searchPosts(q, null, searchFiltersPayload(state.filters)),
       searchActors(q, null),
     ]);
     if (
@@ -268,7 +278,11 @@ async function loadMoreInto(
 
   try {
     if (tab === "posts") {
-      const page = await searchPosts(q, cursor);
+      const page = await searchPosts(
+        q,
+        cursor,
+        searchFiltersPayload(state.filters),
+      );
       if (
         id !== currentRequestId(state) ||
         auth.status !== "ready" ||

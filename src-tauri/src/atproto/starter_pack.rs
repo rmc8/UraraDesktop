@@ -1,0 +1,376 @@
+use atrium_api::app::bsky::graph::defs::{StarterPackView, StarterPackViewBasic};
+use atrium_api::app::bsky::graph::get_actor_starter_packs;
+use atrium_api::app::bsky::graph::get_list;
+use atrium_api::app::bsky::graph::get_starter_pack;
+use atrium_api::app::bsky::graph::starterpack::RecordData as StarterPackRecord;
+use atrium_api::types::{Object, TryFromUnknown};
+use serde::Serialize;
+
+use crate::atproto::actions::follow_actor;
+use crate::atproto::social::{ActorFeedSummary, ActorSummary, map_actor_summary, parse_actor};
+use crate::atproto::timeline::is_http_url;
+use crate::atproto::viewer::ViewerAgent;
+use crate::error::AppError;
+
+/// Compact starter pack card for profile tabs and pickers.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StarterPackSummary {
+    pub uri: String,
+    pub cid: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub creator_handle: String,
+    pub creator_did: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list_uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list_item_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub joined_all_time_count: Option<usize>,
+}
+
+/// Starter pack detail with its member page and sample feeds.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StarterPackDetail {
+    pub uri: String,
+    pub cid: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub creator_handle: String,
+    pub creator_did: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list_uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list_item_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub joined_all_time_count: Option<usize>,
+    pub members: Vec<ActorSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub members_cursor: Option<String>,
+    pub feeds: Vec<ActorFeedSummary>,
+}
+
+/// Result of following everyone in a starter pack.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FollowStarterPackResult {
+    pub followed: usize,
+    pub already_following: usize,
+    pub failed: usize,
+    pub total: usize,
+}
+
+fn clean_text(value: Option<String>) -> Option<String> {
+    value
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+}
+
+fn cid_string(cid: &atrium_api::types::string::Cid) -> String {
+    serde_json::to_value(cid)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+fn parse_record(view: &StarterPackView) -> Result<StarterPackRecord, AppError> {
+    StarterPackRecord::try_from_unknown(view.data.record.clone())
+        .map_err(|error| AppError::Timeline(error.to_string()))
+}
+
+fn creator_fields(
+    creator: &atrium_api::app::bsky::actor::defs::ProfileViewBasic,
+) -> (String, String, Option<String>, Option<String>) {
+    let Object { data, .. } = creator;
+    (
+        data.handle.as_str().to_string(),
+        data.did.as_ref().to_string(),
+        clean_text(data.display_name.clone()),
+        data.avatar.clone().filter(|url| is_http_url(url)),
+    )
+}
+
+fn summary_from_basic(view: StarterPackViewBasic) -> Option<StarterPackSummary> {
+    let Object { data, .. } = view;
+    let record = StarterPackRecord::try_from_unknown(data.record).ok()?;
+    let (creator_handle, creator_did, creator_name, creator_avatar) = creator_fields(&data.creator);
+    Some(StarterPackSummary {
+        uri: data.uri,
+        cid: cid_string(&data.cid),
+        name: record.name.trim().to_string(),
+        description: clean_text(record.description),
+        creator_handle,
+        creator_did,
+        creator_name,
+        creator_avatar,
+        list_uri: Some(record.list),
+        list_item_count: data.list_item_count,
+        joined_all_time_count: data.joined_all_time_count,
+    })
+}
+
+/// Fetch the active account's starter packs.
+///
+/// # Errors
+///
+/// Returns [`AppError::Profile`] when the actor is invalid, or
+/// [`AppError::Timeline`] when the request fails.
+pub async fn fetch_actor_starter_packs(
+    agent: &ViewerAgent,
+    actor: &str,
+) -> Result<Vec<StarterPackSummary>, AppError> {
+    let actor = parse_actor(actor).map_err(AppError::Profile)?;
+    let output = agent
+        .get_actor_starter_packs(
+            get_actor_starter_packs::ParametersData {
+                actor,
+                cursor: None,
+                limit: None,
+            }
+            .into(),
+        )
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(output
+        .starter_packs
+        .into_iter()
+        .filter_map(summary_from_basic)
+        .collect())
+}
+
+/// Fetch a starter pack with its member page and feeds.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the request fails.
+pub async fn fetch_starter_pack(
+    agent: &ViewerAgent,
+    uri: &str,
+) -> Result<StarterPackDetail, AppError> {
+    let uri = uri.trim().to_string();
+    if !uri.starts_with("at://") {
+        return Err(AppError::Timeline("invalid starter pack URI".into()));
+    }
+    let output = agent
+        .get_starter_pack(
+            get_starter_pack::ParametersData {
+                starter_pack: uri.clone(),
+            }
+            .into(),
+        )
+        .await
+        .map_err(AppError::Timeline)?;
+    let pack = output.starter_pack;
+    let record = parse_record(&pack)?;
+    let Object { data, .. } = pack;
+    let (creator_handle, creator_did, creator_name, creator_avatar) = creator_fields(&data.creator);
+    let list_uri = if record.list.trim().is_empty() {
+        None
+    } else {
+        Some(record.list.clone())
+    };
+
+    let mut members = Vec::new();
+    let mut members_cursor = None;
+    if let Some(list) = list_uri.clone() {
+        match agent
+            .get_list(
+                get_list::ParametersData {
+                    list,
+                    cursor: None,
+                    limit: None,
+                }
+                .into(),
+            )
+            .await
+        {
+            Ok(list_page) => {
+                members = list_page
+                    .items
+                    .into_iter()
+                    .map(|item| {
+                        let Object { data, .. } = item;
+                        map_actor_summary(data.subject)
+                    })
+                    .collect();
+                members_cursor = list_page.cursor;
+            }
+            Err(_) => {
+                // Fall back to the sample embedded in the starter pack view.
+                if let Some(sample) = data.list_items_sample {
+                    members = sample
+                        .into_iter()
+                        .map(|item| {
+                            let Object { data, .. } = item;
+                            map_actor_summary(data.subject)
+                        })
+                        .collect();
+                }
+            }
+        }
+    }
+
+    let mut feeds = Vec::new();
+    if let Some(feed_uris) = record.feeds {
+        let uris: Vec<String> = feed_uris.into_iter().map(|item| item.data.uri).collect();
+        if !uris.is_empty() {
+            match agent
+                .get_feed_generators(
+                    atrium_api::app::bsky::feed::get_feed_generators::ParametersData {
+                        feeds: uris,
+                    }
+                    .into(),
+                )
+                .await
+            {
+                Ok(generators) => {
+                    feeds = generators
+                        .feeds
+                        .into_iter()
+                        .map(|feed| {
+                            let Object { data, .. } = feed;
+                            ActorFeedSummary {
+                                uri: data.uri,
+                                title: data.display_name.trim().to_string(),
+                                description: clean_text(data.description),
+                                avatar: data.avatar.filter(|url| is_http_url(url)),
+                                creator_handle: Some(data.creator.data.handle.as_str().to_string()),
+                                like_count: data.like_count,
+                            }
+                        })
+                        .collect();
+                }
+                Err(_) => {
+                    // Feed generators are supplementary; keep the pack usable.
+                }
+            }
+        }
+    }
+
+    let list_item_count = data
+        .list
+        .as_ref()
+        .map(|list| {
+            let Object { data: list, .. } = list;
+            list.list_item_count
+        })
+        .unwrap_or(None);
+
+    Ok(StarterPackDetail {
+        uri: data.uri,
+        cid: cid_string(&data.cid),
+        name: record.name.trim().to_string(),
+        description: clean_text(record.description),
+        creator_handle,
+        creator_did,
+        creator_name,
+        creator_avatar,
+        list_uri,
+        list_item_count,
+        joined_all_time_count: data.joined_all_time_count,
+        members,
+        members_cursor,
+        feeds,
+    })
+}
+
+async fn collect_pack_members(
+    agent: &ViewerAgent,
+    list_uri: &str,
+) -> Result<Vec<(String, bool)>, AppError> {
+    let mut result = Vec::new();
+    let mut cursor: Option<String> = None;
+    let mut pages = 0usize;
+    loop {
+        let page = agent
+            .get_list(
+                get_list::ParametersData {
+                    list: list_uri.to_string(),
+                    cursor: cursor.clone(),
+                    limit: None,
+                }
+                .into(),
+            )
+            .await
+            .map_err(AppError::Timeline)?;
+        for item in page.items {
+            let Object { data, .. } = item;
+            let Object { data: subject, .. } = data.subject;
+            let following = subject
+                .viewer
+                .as_ref()
+                .and_then(|viewer| viewer.data.following.as_ref())
+                .is_some();
+            result.push((subject.did.as_ref().to_string(), following));
+        }
+        pages += 1;
+        match page.cursor {
+            Some(next) if !next.is_empty() && pages < 10 => cursor = Some(next),
+            _ => break,
+        }
+    }
+    Ok(result)
+}
+
+/// Follow every actor in a starter pack who is not already followed.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the starter pack or its list cannot be
+/// loaded.
+pub async fn follow_starter_pack(
+    agent: &ViewerAgent,
+    uri: &str,
+) -> Result<FollowStarterPackResult, AppError> {
+    let uri = uri.trim().to_string();
+    if !uri.starts_with("at://") {
+        return Err(AppError::Timeline("invalid starter pack URI".into()));
+    }
+    let output = agent
+        .get_starter_pack(get_starter_pack::ParametersData { starter_pack: uri }.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    let record = parse_record(&output.starter_pack)?;
+    if record.list.trim().is_empty() {
+        return Ok(FollowStarterPackResult {
+            followed: 0,
+            already_following: 0,
+            failed: 0,
+            total: 0,
+        });
+    }
+    let my_did = agent.did().await.map(|did| did.as_ref().to_string());
+    let members = collect_pack_members(agent, &record.list).await?;
+    let total = members.len();
+    let mut followed = 0usize;
+    let mut already_following = 0usize;
+    let mut failed = 0usize;
+    for (did, following) in members {
+        if following || Some(did.as_str()) == my_did.as_deref() {
+            already_following += 1;
+            continue;
+        }
+        match follow_actor(agent, &did).await {
+            Ok(_) => followed += 1,
+            Err(_) => failed += 1,
+        }
+    }
+    Ok(FollowStarterPackResult {
+        followed,
+        already_following,
+        failed,
+        total,
+    })
+}

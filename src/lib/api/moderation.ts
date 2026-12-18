@@ -27,3 +27,16 @@ export function blockActor(did: string): Promise<string> {
 export function unblockActor(blockUri: string): Promise<void> {
   return invoke("unblock_actor", { blockUri });
 }
+
+export interface ReportInput {
+  subjectType: "post" | "actor";
+  uri?: string;
+  cid?: string;
+  did?: string;
+  reasonType: string;
+  reason?: string;
+}
+
+export function createReport(input: ReportInput): Promise<number> {
+  return invoke<number>("create_report", { input });
+}

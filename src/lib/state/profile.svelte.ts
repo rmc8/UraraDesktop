@@ -5,14 +5,21 @@ import {
   listStandardSiteArticles,
   unfollowActor,
 } from "$lib/api/profile";
+import {
+  getActorFeeds,
+  getActorStarterPacks,
+  listActorLists,
+} from "$lib/api/discovery";
 import { getTimelinePage } from "$lib/api/timeline";
 import { toAppError } from "$lib/domain/errors";
 import type { WireTimelinePage } from "$lib/domain/feedWire";
 import {
   emptyProfileState,
+  isProfileExtrasTab,
   profileTabFeed,
   resetProfileState,
   uniquePosts,
+  type ProfilePostTab,
   type ProfileState,
   type ProfileTab,
 } from "$lib/domain/profileModel";
@@ -62,6 +69,9 @@ async function fetchProfileInto(
   state.profile = null;
   state.standardSite = [];
   state.posts = [];
+  state.feeds = [];
+  state.lists = [];
+  state.starterPacks = [];
   state.tab = "posts";
   state.tabStatus = "loading";
   state.tabError = null;
@@ -117,13 +127,78 @@ async function fetchProfileInto(
 
 function invokeProfilePage(
   actor: string,
-  tab: ProfileTab,
+  tab: ProfilePostTab,
   cursor: string | null,
 ): Promise<WireTimelinePage> {
   if (tab === "posts") {
     return getAuthorFeed(actor, cursor);
   }
   return getTimelinePage(profileTabFeed(actor, tab), cursor);
+}
+
+async function loadProfileExtrasInto(
+  state: ProfileState,
+  tab: "feeds" | "lists" | "starterPacks",
+  actor: string,
+  selection: number,
+): Promise<void> {
+  state.tab = tab;
+  state.tabStatus = "loading";
+  state.tabError = null;
+  state.posts = [];
+  state.feeds = [];
+  state.lists = [];
+  state.starterPacks = [];
+  state.cursor = null;
+  state.loadingMore = false;
+  state.loadMoreError = null;
+  try {
+    if (tab === "feeds") {
+      const feeds = await getActorFeeds(actor);
+      if (
+        auth.status !== "ready" ||
+        auth.selection !== selection ||
+        state.actor !== actor ||
+        state.tab !== tab
+      ) {
+        return;
+      }
+      state.feeds = feeds;
+    } else if (tab === "lists") {
+      const lists = await listActorLists(actor);
+      if (
+        auth.status !== "ready" ||
+        auth.selection !== selection ||
+        state.actor !== actor ||
+        state.tab !== tab
+      ) {
+        return;
+      }
+      state.lists = lists;
+    } else {
+      const starterPacks = await getActorStarterPacks(actor);
+      if (
+        auth.status !== "ready" ||
+        auth.selection !== selection ||
+        state.actor !== actor ||
+        state.tab !== tab
+      ) {
+        return;
+      }
+      state.starterPacks = starterPacks;
+    }
+    state.tabStatus = "ready";
+  } catch (error) {
+    if (
+      auth.status === "ready" &&
+      auth.selection === selection &&
+      state.actor === actor &&
+      state.tab === tab
+    ) {
+      state.tabError = toAppError(error, "profile");
+      state.tabStatus = "error";
+    }
+  }
 }
 
 async function loadProfileTabInto(
@@ -138,10 +213,17 @@ async function loadProfileTabInto(
   if (state.tab === tab && state.tabStatus === "loading") return;
 
   const selection = auth.selection;
+  if (isProfileExtrasTab(tab)) {
+    await loadProfileExtrasInto(state, tab, actor, selection);
+    return;
+  }
   state.tab = tab;
   state.tabStatus = "loading";
   state.tabError = null;
   state.posts = [];
+  state.feeds = [];
+  state.lists = [];
+  state.starterPacks = [];
   state.cursor = null;
   state.loadingMore = false;
   state.loadMoreError = null;
@@ -187,6 +269,7 @@ async function fetchMoreProfileInto(state: ProfileState): Promise<void> {
 
   const selection = auth.selection;
   const tab = state.tab;
+  if (isProfileExtrasTab(tab)) return;
   state.loadingMore = true;
   state.loadMoreError = null;
 

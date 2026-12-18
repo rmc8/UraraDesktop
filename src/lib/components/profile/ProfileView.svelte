@@ -4,6 +4,7 @@
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
   import Ban from "@lucide/svelte/icons/ban";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import Flag from "@lucide/svelte/icons/flag";
   import Heart from "@lucide/svelte/icons/heart";
   import Image from "@lucide/svelte/icons/image";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
@@ -20,7 +21,9 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import ProfileEditDialog from "./ProfileEditDialog.svelte";
+  import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
+  import ReportDialog from "../moderation/ReportDialog.svelte";
   import PostCard from "../post/PostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
   import TimelineState from "../post/TimelineState.svelte";
@@ -64,6 +67,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   let startingConvo = $state(false);
   let messageError = $state("");
   let editOpen = $state(false);
+  let reportOpen = $state(false);
   let moderationPending = $state(false);
   let moderationError = $state("");
 
@@ -489,6 +493,12 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                                 ? t("profile.unblock")
                                 : t("profile.block")}
                             </DropdownMenu.Item>
+                            <DropdownMenu.Item
+                              onSelect={() => (reportOpen = true)}
+                            >
+                              <Flag data-icon="inline-start" />
+                              {t("profile.report")}
+                            </DropdownMenu.Item>
                           {/if}
                         </DropdownMenu.Content>
                       </DropdownMenu.Root>
@@ -650,7 +660,41 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
             </section>
           {/if}
 
-          {#if profileState.tabStatus === "loading"}
+          {#if profileState.tab === "feeds" ||
+            profileState.tab === "lists" ||
+            profileState.tab === "starterPacks"}
+            {#if profileState.tabStatus === "loading"}
+              <div
+                class="flex items-center justify-center gap-2 px-6 py-8 text-xs text-ink-faint"
+              >
+                <LoaderCircle class="size-4 animate-spin" />
+                {t("timeline.loading")}
+              </div>
+            {:else if profileState.tabStatus === "error"}
+              <div class="flex flex-col items-center gap-2 px-6 py-8">
+                <p class="text-xs leading-relaxed text-ink-faint">
+                  {t("profile.error", {
+                    detail: profileState.tabError?.detail ?? "",
+                  })}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
+                  onclick={() => void retryProfileTab()}
+                >
+                  {t("timeline.retry")}
+                </Button>
+              </div>
+            {:else}
+              <ProfileExtrasList
+                tab={profileState.tab}
+                feeds={profileState.feeds}
+                lists={profileState.lists}
+                starterPacks={profileState.starterPacks}
+              />
+            {/if}
+          {:else if profileState.tabStatus === "loading"}
             <div
               class="flex items-center justify-center gap-2 px-6 py-8 text-xs text-ink-faint"
             >
@@ -726,5 +770,15 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
     bind:open={editOpen}
     profile={profileState.profile}
     onSaved={() => void loadProfile(actor, true)}
+  />
+  <ReportDialog
+    bind:open={reportOpen}
+    subject={profileState.profile
+      ? {
+          type: "actor",
+          did: profileState.profile.did,
+          handle: profileState.profile.handle,
+        }
+      : null}
   />
 </main>

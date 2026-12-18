@@ -9,6 +9,7 @@ import {
 } from "$lib/state/deck.svelte";
 import { deckUi, focusColumn } from "$lib/state/deckUi.svelte";
 import { layout, setLayout, type LayoutMode } from "$lib/state/layout.svelte";
+import { singleView } from "$lib/state/singleView.svelte";
 
 export type AppView =
   | { kind: "home" }
@@ -17,7 +18,9 @@ export type AppView =
   | { kind: "search" }
   | { kind: "profile"; actor: string }
   | { kind: "thread"; uri: string }
-  | { kind: "feed"; feed: TimelineFeed; title: string };
+  | { kind: "feed"; feed: TimelineFeed; title: string }
+  | { kind: "starterPack"; uri: string }
+  | { kind: "explore" };
 
 export type PrimaryNavId = "home" | "search" | "notifications" | "messages";
 
@@ -34,6 +37,9 @@ function sameView(a: AppView, b: AppView): boolean {
   if (a.kind === "thread" && b.kind === "thread") return a.uri === b.uri;
   if (a.kind === "feed" && b.kind === "feed") {
     return JSON.stringify(a.feed) === JSON.stringify(b.feed);
+  }
+  if (a.kind === "starterPack" && b.kind === "starterPack") {
+    return a.uri === b.uri;
   }
   return true;
 }
@@ -144,6 +150,9 @@ export function switchLayout(mode: LayoutMode): void {
   if (previous.kind === "feed") {
     selectView({ kind: "home" });
   }
+  if (previous.kind === "starterPack" || previous.kind === "explore") {
+    selectView({ kind: "home" });
+  }
 }
 
 export function openSearchView(): string | null {
@@ -182,10 +191,45 @@ export function openThreadView(uri: string): void {
 
 /** Open an arbitrary timeline feed as a page, or as a deck column in deck layout. */
 export function openFeedView(feed: TimelineFeed, title: string): void {
-  if (layout.mode === "deck" && feed.kind === "feed") {
-    ensureTargetColumn("feed", feed.uri, title);
+  if (layout.mode === "deck") {
     if (nav.view.kind !== "home") selectView({ kind: "home" });
-    return;
+    switch (feed.kind) {
+      case "feed":
+        ensureTargetColumn("feed", feed.uri, title);
+        return;
+      case "list":
+        ensureTargetColumn("list", feed.uri, title);
+        return;
+      case "author":
+        ensureTargetColumn("author", feed.actor, title);
+        return;
+      case "bookmarks":
+        ensureColumn("bookmarks");
+        return;
+      case "likes":
+      case "media":
+      case "replies":
+      case "reposts":
+        if (feed.actor) {
+          const columnKind =
+            feed.kind === "likes"
+              ? "author-likes"
+              : feed.kind === "media"
+                ? "author-media"
+                : feed.kind === "replies"
+                  ? "author-replies"
+                  : "author-reposts";
+          ensureTargetColumn(columnKind, feed.actor, title);
+          return;
+        }
+        ensureColumn(feed.kind);
+        return;
+      case "following":
+      case "discover":
+        singleView.feed = feed.kind;
+        selectView({ kind: "home" });
+        return;
+    }
   }
   navigate({ kind: "feed", feed, title });
 }

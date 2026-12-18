@@ -1,12 +1,20 @@
 use atrium_api::app::bsky::actor::defs::{ProfileView, ProfileViewDetailed};
 use atrium_api::app::bsky::actor::{get_profile, search_actors};
 use atrium_api::app::bsky::feed::defs::{ThreadViewPostParentRefs, ThreadViewPostRepliesItem};
-use atrium_api::app::bsky::feed::{get_author_feed, get_post_thread, post, search_posts};
-use atrium_api::app::bsky::graph::{get_followers, get_follows};
+use atrium_api::app::bsky::feed::{
+    get_actor_feeds, get_author_feed, get_likes, get_post_thread, get_quotes, get_reposted_by,
+    post, search_posts,
+};
+use atrium_api::app::bsky::graph::{
+    get_followers, get_follows, get_lists, mute_thread, unmute_thread,
+};
 use atrium_api::app::bsky::notification::list_notifications;
-use atrium_api::types::string::{AtIdentifier, Datetime};
+use atrium_api::com::atproto::admin::defs::RepoRefData;
+use atrium_api::com::atproto::moderation::create_report;
+use atrium_api::com::atproto::repo::strong_ref::MainData as StrongRefData;
+use atrium_api::types::string::{AtIdentifier, Cid, Datetime, Did};
 use atrium_api::types::{LimitedU16, Object, TryFromUnknown, Union};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::atproto::timeline::{
     PostAuthor, TimelinePage, TimelinePost, is_http_url, map_post_view, page_from_feed,
@@ -70,6 +78,54 @@ pub struct ProfileSummary {
     pub followers: i64,
     pub follows: i64,
     pub posts: i64,
+}
+
+/// A feed generator created or saved by an actor.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActorFeedSummary {
+    pub uri: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_handle: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub like_count: Option<usize>,
+}
+
+/// A curation list owned by an actor.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActorListSummary {
+    pub uri: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    pub purpose: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list_item_count: Option<usize>,
+}
+
+/// Report target supplied by the moderation dialog.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportInput {
+    /// `post` or `actor`.
+    pub subject_type: String,
+    #[serde(default)]
+    pub uri: Option<String>,
+    #[serde(default)]
+    pub cid: Option<String>,
+    #[serde(default)]
+    pub did: Option<String>,
+    pub reason_type: String,
+    #[serde(default)]
+    pub reason: Option<String>,
 }
 
 /// A compact actor row for search results.
@@ -320,15 +376,91 @@ pub async fn fetch_author_feed(
     Ok(page_from_feed(output.feed, output.cursor))
 }
 
-/// Search posts by query string.
+/// Optional filters for post search.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchPostsFilters {
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub until: Option<String>,
+    #[serde(default)]
+    pub lang: Option<String>,
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub mentions: Option<String>,
+    #[serde(default)]
+    pub domain: Option<String>,
+    #[serde(default)]
+    pub sort: Option<String>,
+}
+
+fn clean_filter(value: &Option<String>) -> Option<String> {
+    value
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+}
+
+fn validate_date_filter(value: Option<&str>, name: &str) -> Result<Option<String>, String> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let valid = value.len() <= 32
+        && !value.is_empty()
+        && value.chars().all(|c| {
+            c.is_ascii_digit()
+                || c == '-'
+                || c == 'T'
+                || c == ':'
+                || c == 'Z'
+                || c == '.'
+                || c == '+'
+        });
+    if valid {
+        Ok(Some(value.to_string()))
+    } else {
+        Err(format!("invalid {name} filter"))
+    }
+}
+
+fn validate_lang_filter(
+    value: Option<&str>,
+) -> Result<Option<atrium_api::types::string::Language>, String> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    value
+        .parse::<atrium_api::types::string::Language>()
+        .map(Some)
+        .map_err(|_| "invalid language filter".to_string())
+}
+
+fn parse_optional_identifier(
+    value: Option<&str>,
+    name: &str,
+) -> Result<Option<AtIdentifier>, String> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    value
+        .parse::<AtIdentifier>()
+        .map(Some)
+        .map_err(|_| format!("invalid {name} filter"))
+}
+
+/// Search posts by query string and optional filters.
 ///
 /// # Errors
 ///
-/// Returns [`AppError::Search`] when the request fails.
+/// Returns [`AppError::Search`] when a filter is invalid or the request fails.
 pub async fn search_posts(
     agent: &ViewerAgent,
     query: &str,
     cursor: Option<String>,
+    filters: SearchPostsFilters,
 ) -> Result<TimelinePage, AppError> {
     let query = query.trim();
     if query.is_empty() {
@@ -337,18 +469,37 @@ pub async fn search_posts(
             cursor: None,
         });
     }
+    let since = clean_filter(&filters.since);
+    let until = clean_filter(&filters.until);
+    let lang = clean_filter(&filters.lang);
+    let author = clean_filter(&filters.author);
+    let mentions = clean_filter(&filters.mentions);
+    let domain = clean_filter(&filters.domain);
+    let sort = clean_filter(&filters.sort);
+    if let Some(value) = sort.as_deref()
+        && value != "top"
+        && value != "latest"
+    {
+        return Err(AppError::Search("invalid sort filter".into()));
+    }
+    if let Some(value) = domain.as_deref()
+        && (value.len() > 253 || value.chars().any(|c| c.is_whitespace() || c.is_control()))
+    {
+        return Err(AppError::Search("invalid domain filter".into()));
+    }
     let params = search_posts::ParametersData {
-        author: None,
+        author: parse_optional_identifier(author.as_deref(), "author").map_err(AppError::Search)?,
         cursor,
-        domain: None,
-        lang: None,
+        domain,
+        lang: validate_lang_filter(lang.as_deref()).map_err(AppError::Search)?,
         limit: None,
-        mentions: None,
+        mentions: parse_optional_identifier(mentions.as_deref(), "mentions")
+            .map_err(AppError::Search)?,
         q: query.to_string(),
-        since: None,
-        sort: None,
+        since: validate_date_filter(since.as_deref(), "since").map_err(AppError::Search)?,
+        sort,
         tag: None,
-        until: None,
+        until: validate_date_filter(until.as_deref(), "until").map_err(AppError::Search)?,
         url: None,
     };
     let output = agent
@@ -516,6 +667,299 @@ pub async fn fetch_thread(agent: &ViewerAgent, uri: &str) -> Result<ThreadView, 
         .await
         .map_err(AppError::Thread)?;
     map_thread(output.thread)
+}
+
+fn validate_post_uri(uri: &str) -> Result<(), String> {
+    validate_at_uri(uri)?;
+    let collection = uri
+        .strip_prefix("at://")
+        .and_then(|rest| rest.split('/').nth(1))
+        .unwrap_or_default();
+    if collection == "app.bsky.feed.post" {
+        Ok(())
+    } else {
+        Err("invalid post URI".into())
+    }
+}
+
+/// Mute or unmute notifications for a thread rooted at the given post.
+///
+/// # Errors
+///
+/// Returns [`AppError::Moderation`] when the URI is invalid or the request fails.
+pub async fn set_thread_muted(
+    agent: &ViewerAgent,
+    root: &str,
+    muted: bool,
+) -> Result<(), AppError> {
+    let root = root.trim().to_string();
+    validate_post_uri(&root).map_err(AppError::Moderation)?;
+    if muted {
+        agent
+            .mute_thread(mute_thread::InputData { root }.into())
+            .await
+    } else {
+        agent
+            .unmute_thread(unmute_thread::InputData { root }.into())
+            .await
+    }
+    .map_err(AppError::Moderation)
+}
+
+const REPORT_REASON_TYPES: [&str; 6] =
+    ["spam", "violation", "sexual", "rude", "misleading", "other"];
+
+/// File a moderation report against a post or an account.
+///
+/// # Errors
+///
+/// Returns [`AppError::Moderation`] when the input is invalid or the request fails.
+pub async fn create_content_report(
+    agent: &ViewerAgent,
+    input: &ReportInput,
+) -> Result<i64, AppError> {
+    let reason_type = input.reason_type.trim();
+    if !REPORT_REASON_TYPES.contains(&reason_type) {
+        return Err(AppError::Moderation("invalid report reason".into()));
+    }
+    let subject = match input.subject_type.trim() {
+        "post" => {
+            let uri = input
+                .uri
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| AppError::Moderation("report post URI is required".into()))?;
+            validate_post_uri(uri).map_err(AppError::Moderation)?;
+            let cid_text = input
+                .cid
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| AppError::Moderation("report post CID is required".into()))?;
+            let cid: Cid = cid_text
+                .parse()
+                .map_err(|_| AppError::Moderation("invalid report post CID".into()))?;
+            let reference = StrongRefData {
+                cid,
+                uri: uri.to_string(),
+            };
+            Union::Refs(
+                create_report::InputSubjectRefs::ComAtprotoRepoStrongRefMain(Box::new(
+                    reference.into(),
+                )),
+            )
+        }
+        "actor" => {
+            let did_text = input
+                .did
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| AppError::Moderation("report account DID is required".into()))?;
+            let did: Did = did_text
+                .parse()
+                .map_err(|_| AppError::Moderation("invalid report account DID".into()))?;
+            Union::Refs(create_report::InputSubjectRefs::ComAtprotoAdminDefsRepoRef(
+                Box::new(RepoRefData { did }.into()),
+            ))
+        }
+        _ => return Err(AppError::Moderation("invalid report subject".into())),
+    };
+    let reason = input
+        .reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| value.chars().take(1000).collect::<String>());
+    let data = create_report::InputData {
+        mod_tool: None,
+        reason,
+        reason_type: reason_type.to_string(),
+        subject,
+    };
+    let output = agent
+        .create_report(data.into())
+        .await
+        .map_err(AppError::Moderation)?;
+    Ok(output.id)
+}
+
+/// Fetch actors who liked a post.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the request fails.
+pub async fn fetch_post_likes(
+    agent: &ViewerAgent,
+    uri: &str,
+    cursor: Option<String>,
+) -> Result<ActorListPage, AppError> {
+    validate_post_uri(uri).map_err(AppError::Timeline)?;
+    let params = get_likes::ParametersData {
+        cid: None,
+        cursor,
+        limit: None,
+        uri: uri.to_string(),
+    };
+    let output = agent
+        .get_likes(params.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    let actors = output
+        .likes
+        .into_iter()
+        .map(|like| {
+            let Object { data, .. } = like;
+            map_actor_summary(data.actor)
+        })
+        .collect();
+    Ok(ActorListPage {
+        actors,
+        cursor: output.cursor,
+    })
+}
+
+/// Fetch actors who reposted a post.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the request fails.
+pub async fn fetch_post_reposts(
+    agent: &ViewerAgent,
+    uri: &str,
+    cursor: Option<String>,
+) -> Result<ActorListPage, AppError> {
+    validate_post_uri(uri).map_err(AppError::Timeline)?;
+    let params = get_reposted_by::ParametersData {
+        cid: None,
+        cursor,
+        limit: None,
+        uri: uri.to_string(),
+    };
+    let output = agent
+        .get_reposted_by(params.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(ActorListPage {
+        actors: output
+            .reposted_by
+            .into_iter()
+            .map(map_actor_summary)
+            .collect(),
+        cursor: output.cursor,
+    })
+}
+
+/// Fetch posts that quote a post.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the request fails.
+pub async fn fetch_post_quotes(
+    agent: &ViewerAgent,
+    uri: &str,
+    cursor: Option<String>,
+) -> Result<TimelinePage, AppError> {
+    validate_post_uri(uri).map_err(AppError::Timeline)?;
+    let params = get_quotes::ParametersData {
+        cid: None,
+        cursor,
+        limit: None,
+        sort: None,
+        uri: uri.to_string(),
+    };
+    let output = agent
+        .get_quotes(params.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(TimelinePage {
+        posts: output.posts.into_iter().filter_map(map_post_view).collect(),
+        cursor: output.cursor,
+    })
+}
+
+/// Fetch feed generators created by an actor.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the request fails.
+pub async fn fetch_actor_feeds(
+    agent: &ViewerAgent,
+    actor: &str,
+) -> Result<Vec<ActorFeedSummary>, AppError> {
+    let actor = parse_actor(actor).map_err(AppError::Profile)?;
+    let output = agent
+        .get_actor_feeds(
+            get_actor_feeds::ParametersData {
+                actor,
+                cursor: None,
+                limit: None,
+            }
+            .into(),
+        )
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(output
+        .feeds
+        .into_iter()
+        .map(|feed| {
+            let Object { data, .. } = feed;
+            ActorFeedSummary {
+                uri: data.uri,
+                title: data.display_name.trim().to_string(),
+                description: data
+                    .description
+                    .map(|value| value.trim().to_string())
+                    .filter(|value| !value.is_empty()),
+                avatar: data.avatar.filter(|url| is_http_url(url)),
+                creator_handle: Some(data.creator.data.handle.as_str().to_string()),
+                like_count: data.like_count,
+            }
+        })
+        .collect())
+}
+
+/// Fetch lists owned by an actor.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the request fails.
+pub async fn fetch_actor_lists(
+    agent: &ViewerAgent,
+    actor: &str,
+) -> Result<Vec<ActorListSummary>, AppError> {
+    let actor = parse_actor(actor).map_err(AppError::Profile)?;
+    let output = agent
+        .get_lists(
+            get_lists::ParametersData {
+                actor,
+                cursor: None,
+                limit: None,
+                purposes: None,
+            }
+            .into(),
+        )
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(output
+        .lists
+        .into_iter()
+        .map(|list| {
+            let Object { data, .. } = list;
+            ActorListSummary {
+                uri: data.uri,
+                name: data.name,
+                description: data
+                    .description
+                    .map(|value| value.trim().to_string())
+                    .filter(|value| !value.is_empty()),
+                avatar: data.avatar.filter(|url| is_http_url(url)),
+                purpose: data.purpose,
+                list_item_count: data.list_item_count,
+            }
+        })
+        .collect())
 }
 
 #[cfg(test)]

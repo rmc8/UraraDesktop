@@ -5,7 +5,10 @@ mod error;
 
 use std::sync::Arc;
 
-use atproto::{actions, chat, moderation, poll, settings, social, standard_site, stream, timeline};
+use atproto::{
+    actions, chat, moderation, poll, settings, social, standard_site, starter_pack, stream,
+    timeline,
+};
 
 use atproto::chat::{
     ChatMemberPage, ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage,
@@ -322,11 +325,12 @@ async fn get_author_feed(
 async fn search_posts(
     query: String,
     cursor: Option<String>,
+    filters: Option<social::SearchPostsFilters>,
     state: State<'_, AppState>,
 ) -> Result<TimelinePage, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    social::search_posts(&agent, &query, cursor).await
+    social::search_posts(&agent, &query, cursor, filters.unwrap_or_default()).await
 }
 
 #[tauri::command]
@@ -552,6 +556,110 @@ async fn get_post_thread(uri: String, state: State<'_, AppState>) -> Result<Thre
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     social::fetch_thread(&agent, &uri).await
+}
+
+#[tauri::command]
+async fn set_thread_muted(
+    root: String,
+    muted: bool,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::set_thread_muted(&agent, &root, muted).await
+}
+
+#[tauri::command]
+async fn create_report(
+    input: social::ReportInput,
+    state: State<'_, AppState>,
+) -> Result<i64, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::create_content_report(&agent, &input).await
+}
+
+#[tauri::command]
+async fn get_post_likes(
+    uri: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<social::ActorListPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_post_likes(&agent, &uri, cursor).await
+}
+
+#[tauri::command]
+async fn get_post_reposts(
+    uri: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<social::ActorListPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_post_reposts(&agent, &uri, cursor).await
+}
+
+#[tauri::command]
+async fn get_post_quotes(
+    uri: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<timeline::TimelinePage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_post_quotes(&agent, &uri, cursor).await
+}
+
+#[tauri::command]
+async fn get_actor_feeds(
+    actor: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<social::ActorFeedSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_actor_feeds(&agent, &actor).await
+}
+
+#[tauri::command]
+async fn get_actor_lists(
+    actor: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<social::ActorListSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_actor_lists(&agent, &actor).await
+}
+
+#[tauri::command]
+async fn get_actor_starter_packs(
+    actor: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<starter_pack::StarterPackSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    starter_pack::fetch_actor_starter_packs(&agent, &actor).await
+}
+
+#[tauri::command]
+async fn get_starter_pack(
+    uri: String,
+    state: State<'_, AppState>,
+) -> Result<starter_pack::StarterPackDetail, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    starter_pack::fetch_starter_pack(&agent, &uri).await
+}
+
+#[tauri::command]
+async fn follow_starter_pack(
+    uri: String,
+    state: State<'_, AppState>,
+) -> Result<starter_pack::FollowStarterPackResult, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    starter_pack::follow_starter_pack(&agent, &uri).await
 }
 
 #[tauri::command]
@@ -1052,6 +1160,16 @@ pub fn run() {
             leave_convo,
             set_convo_muted,
             get_post_thread,
+            set_thread_muted,
+            create_report,
+            get_post_likes,
+            get_post_reposts,
+            get_post_quotes,
+            get_actor_feeds,
+            get_actor_lists,
+            get_actor_starter_packs,
+            get_starter_pack,
+            follow_starter_pack,
             like_post,
             unlike_post,
             repost_post,

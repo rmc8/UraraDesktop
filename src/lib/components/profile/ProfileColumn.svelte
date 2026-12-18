@@ -8,6 +8,7 @@
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import { openUrl } from "$lib/api/opener";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
+  import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
   import PostCard from "../post/PostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
@@ -350,7 +351,42 @@
         onSelect={(tab) => void setProfileColumnTab(column.id, tab)}
       />
 
-      {#if profileSlot.tabStatus === "loading"}
+      {#if profileSlot.tab === "feeds" ||
+        profileSlot.tab === "lists" ||
+        profileSlot.tab === "starterPacks"}
+        {#if profileSlot.tabStatus === "loading"}
+          <div
+            class="flex items-center justify-center gap-2 px-4 py-8 text-xs text-ink-faint"
+          >
+            <LoaderCircle class="size-4 animate-spin" />
+            {t("timeline.loading")}
+          </div>
+        {:else if profileSlot.tabStatus === "error"}
+          <div class="flex flex-col items-center gap-2 px-4 py-8">
+            <p class="text-xs leading-relaxed text-ink-faint">
+              {t("profile.error", {
+                detail: profileSlot.tabError?.detail ?? "",
+              })}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
+              onclick={() => void retryProfileColumnTab(column.id)}
+            >
+              {t("timeline.retry")}
+            </Button>
+          </div>
+        {:else}
+          <ProfileExtrasList
+            compact
+            tab={profileSlot.tab}
+            feeds={profileSlot.feeds}
+            lists={profileSlot.lists}
+            starterPacks={profileSlot.starterPacks}
+          />
+        {/if}
+      {:else if profileSlot.tabStatus === "loading"}
         <div
           class="flex items-center justify-center gap-2 px-4 py-8 text-xs text-ink-faint"
         >

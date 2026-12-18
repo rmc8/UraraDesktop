@@ -17,7 +17,7 @@
     searchHistory,
   } from "$lib/state/search.svelte";
   import { exploreState, loadExploreFeeds } from "$lib/state/explore.svelte";
-  import { openFeedView } from "$lib/state/navigation.svelte";
+  import { openFeedView, navigate } from "$lib/state/navigation.svelte";
 
   let {
     compact = false,
@@ -136,9 +136,18 @@
 
   {#if showExplore}
     <section class="flex flex-col gap-2">
-      <h2 class="px-2 text-xs font-medium text-ink-muted">
-        {t("search.explore")}
-      </h2>
+      <div class="flex items-center justify-between px-2">
+        <h2 class="text-xs font-medium text-ink-muted">
+          {t("search.explore")}
+        </h2>
+        <button
+          type="button"
+          onclick={() => navigate({ kind: "explore" })}
+          class="rounded-md px-1.5 py-0.5 text-xs text-ink-faint transition-colors hover:text-ink"
+        >
+          {t("search.allFeeds")}
+        </button>
+      </div>
       {#if exploreState.status === "loading" && exploreState.feeds.length === 0}
         <p class="flex items-center gap-2 px-2 text-xs text-ink-faint">
           <LoaderCircle class="size-3.5 animate-spin" />

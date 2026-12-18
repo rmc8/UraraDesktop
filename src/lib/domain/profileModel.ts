@@ -1,9 +1,12 @@
 import type { AppError } from "$lib/domain/errors";
+import type { ActorFeedSummary, ActorListSummary, StarterPackSummary } from "$lib/domain/discoveryModel";
 import { mapWirePost, type WirePost } from "$lib/domain/feedWire";
 import type { TimelinePost } from "$lib/domain/post";
 import type { TimelineFeed } from "$lib/domain/timelineFeed";
 
-export type ProfileTab = "posts" | "media" | "replies" | "reposts" | "likes";
+export type ProfilePostTab = "posts" | "media" | "replies" | "reposts" | "likes";
+export type ProfileExtrasTab = "feeds" | "lists" | "starterPacks";
+export type ProfileTab = ProfilePostTab | ProfileExtrasTab;
 
 export const profileTabs: ProfileTab[] = [
   "posts",
@@ -11,7 +14,14 @@ export const profileTabs: ProfileTab[] = [
   "replies",
   "reposts",
   "likes",
+  "feeds",
+  "lists",
+  "starterPacks",
 ];
+
+export function isProfileExtrasTab(tab: ProfileTab): tab is ProfileExtrasTab {
+  return tab === "feeds" || tab === "lists" || tab === "starterPacks";
+}
 
 export interface ProfileSummary {
   did: string;
@@ -50,6 +60,9 @@ export interface ProfileState {
   profile: ProfileSummary | null;
   standardSite: StandardSiteArticle[];
   posts: TimelinePost[];
+  feeds: ActorFeedSummary[];
+  lists: ActorListSummary[];
+  starterPacks: StarterPackSummary[];
   tab: ProfileTab;
   tabStatus: "idle" | "loading" | "ready" | "error";
   tabError: AppError | null;
@@ -68,6 +81,9 @@ export function emptyProfileState(): ProfileState {
     profile: null,
     standardSite: [],
     posts: [],
+    feeds: [],
+    lists: [],
+    starterPacks: [],
     tab: "posts",
     tabStatus: "idle",
     tabError: null,
@@ -86,6 +102,9 @@ export function resetProfileState(state: ProfileState): void {
   state.profile = null;
   state.standardSite = [];
   state.posts = [];
+  state.feeds = [];
+  state.lists = [];
+  state.starterPacks = [];
   state.tab = "posts";
   state.tabStatus = "idle";
   state.tabError = null;
@@ -111,7 +130,7 @@ export function uniquePosts(posts: WirePost[]): TimelinePost[] {
 
 export function profileTabFeed(
   actor: string,
-  tab: Exclude<ProfileTab, "posts">,
+  tab: Exclude<ProfilePostTab, "posts">,
 ): TimelineFeed {
   return { kind: tab, actor };
 }

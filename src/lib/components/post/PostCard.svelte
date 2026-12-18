@@ -7,6 +7,7 @@
   import Copy from "@lucide/svelte/icons/copy";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import ExternalLink from "@lucide/svelte/icons/external-link";
+  import Flag from "@lucide/svelte/icons/flag";
   import Heart from "@lucide/svelte/icons/heart";
   import Link from "@lucide/svelte/icons/link";
   import MessageSquare from "@lucide/svelte/icons/message-square";
@@ -21,6 +22,7 @@
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import PostAvatar from "./PostAvatar.svelte";
   import PostEmbed from "../embeds/PostEmbed.svelte";
+  import ReportDialog from "../moderation/ReportDialog.svelte";
   import RichText from "./RichText.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
@@ -54,6 +56,7 @@
   import { formatRelativeTime } from "$lib/domain/time";
   import { cn } from "$lib/domain/utils";
   import { postFocus } from "$lib/state/postFocus.svelte";
+  import { openPostReactions } from "$lib/state/postReactions.svelte";
 
   let {
     post,
@@ -62,6 +65,7 @@
   }: { post: TimelinePost; compact?: boolean; pinned?: boolean } = $props();
 
   let copied = $state(false);
+  let reportOpen = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   onDestroy(() => clearTimeout(copyTimer));
@@ -105,6 +109,9 @@
           profileState.profile?.did === post.author.did &&
           profileState.profile?.pinnedPost === post.id,
       ),
+  );
+  const reportSubject = $derived(
+    post.cid ? { type: "post" as const, uri: post.id, cid: post.cid } : null,
   );
   const action = $derived(actionFor(post));
   const hidden = $derived(
@@ -261,6 +268,24 @@
             <DropdownMenu.Item disabled={!post.text} onSelect={() => void copyText()}>
               <Copy data-icon="inline-start" />
               {t("post.copyText")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item onSelect={() => openPostReactions(post, "likes")}>
+              <Heart data-icon="inline-start" />
+              {t("post.viewLikes")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => openPostReactions(post, "reposts")}>
+              <Repeat2 data-icon="inline-start" />
+              {t("post.viewReposts")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => openPostReactions(post, "quotes")}>
+              <Quote data-icon="inline-start" />
+              {t("post.viewQuotes")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item disabled={!post.cid} onSelect={() => (reportOpen = true)}>
+              <Flag data-icon="inline-start" />
+              {t("post.report")}
             </DropdownMenu.Item>
             <DropdownMenu.Separator />
             <DropdownMenu.Item onSelect={() => void hidePost(post)}>
@@ -427,4 +452,5 @@
   </div>
   {/if}
 </article>
+<ReportDialog bind:open={reportOpen} subject={reportSubject} />
 {/if}

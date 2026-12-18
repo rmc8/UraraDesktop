@@ -1,5 +1,6 @@
 <script lang="ts">
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import ListFilter from "@lucide/svelte/icons/list-filter";
   import SearchIcon from "@lucide/svelte/icons/search";
   import PostCard from "../post/PostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
@@ -15,7 +16,18 @@
     runSearch,
     searchState,
   } from "$lib/state/search.svelte";
-  import type { SearchTab } from "$lib/domain/searchModel";
+  import { emptySearchFilters, type SearchPostSort, type SearchTab } from "$lib/domain/searchModel";
+  import { LANGUAGE_OPTIONS } from "$lib/domain/composeModel";
+
+  const sortOptions: { id: SearchPostSort; labelKey: string }[] = [
+    { id: "", labelKey: "search.sortDefault" },
+    { id: "latest", labelKey: "search.sortLatest" },
+    { id: "top", labelKey: "search.sortTop" },
+  ];
+
+  let filtersOpen = $state(false);
+  const selectClass =
+    "h-8 w-full cursor-pointer rounded-lg border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:border-line-strong";
 
   const activeCursor = $derived(
     searchState.tab === "posts"
@@ -153,7 +165,103 @@
           >
             {t("nav.search")}
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label={t("search.filtersToggle")}
+            title={t("search.filtersToggle")}
+            aria-expanded={filtersOpen}
+            onclick={() => (filtersOpen = !filtersOpen)}
+            class="h-10 w-10 shrink-0 rounded-lg border-line bg-transparent text-ink-muted hover:bg-panel-2 hover:text-ink"
+          >
+            <ListFilter />
+          </Button>
         </form>
+        {#if filtersOpen}
+          <div class="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-xs text-ink-muted">{t("search.since")}</span>
+              <Input
+                type="date"
+                value={searchState.filters.since}
+                oninput={(event) =>
+                  (searchState.filters.since = event.currentTarget.value)}
+                class="h-8 rounded-lg border-line bg-panel-2 px-2 text-xs"
+              />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-xs text-ink-muted">{t("search.until")}</span>
+              <Input
+                type="date"
+                value={searchState.filters.until}
+                oninput={(event) =>
+                  (searchState.filters.until = event.currentTarget.value)}
+                class="h-8 rounded-lg border-line bg-panel-2 px-2 text-xs"
+              />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-xs text-ink-muted">{t("search.language")}</span>
+              <select
+                value={searchState.filters.lang}
+                onchange={(event) =>
+                  (searchState.filters.lang = event.currentTarget.value)}
+                aria-label={t("search.language")}
+                class={selectClass}
+              >
+                {#each LANGUAGE_OPTIONS as option (option.id)}
+                  <option value={option.id}>{t(option.labelKey)}</option>
+                {/each}
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-xs text-ink-muted">{t("search.author")}</span>
+              <Input
+                type="text"
+                value={searchState.filters.author}
+                oninput={(event) =>
+                  (searchState.filters.author = event.currentTarget.value)}
+                placeholder={t("search.authorPlaceholder")}
+                class="h-8 rounded-lg border-line bg-panel-2 px-2 text-xs"
+              />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-xs text-ink-muted">{t("search.mentions")}</span>
+              <Input
+                type="text"
+                value={searchState.filters.mentions}
+                oninput={(event) =>
+                  (searchState.filters.mentions = event.currentTarget.value)}
+                placeholder={t("search.mentionsPlaceholder")}
+                class="h-8 rounded-lg border-line bg-panel-2 px-2 text-xs"
+              />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-xs text-ink-muted">{t("search.sort")}</span>
+              <select
+                value={searchState.filters.sort}
+                onchange={(event) =>
+                  (searchState.filters.sort = event.currentTarget
+                    .value as SearchPostSort)}
+                aria-label={t("search.sort")}
+                class={selectClass}
+              >
+                {#each sortOptions as option (option.id)}
+                  <option value={option.id}>{t(option.labelKey)}</option>
+                {/each}
+              </select>
+            </label>
+            <div class="flex items-end md:col-span-3 md:justify-end">
+              <button
+                type="button"
+                onclick={() => (searchState.filters = emptySearchFilters())}
+                class="rounded-md px-2 py-1 text-xs text-ink-faint transition-colors hover:text-ink"
+              >
+                {t("search.clearFilters")}
+              </button>
+            </div>
+          </div>
+        {/if}
         {#if isTauriRuntime() && auth.status === "ready"}
           <Tabs.Root
             value={searchState.tab}

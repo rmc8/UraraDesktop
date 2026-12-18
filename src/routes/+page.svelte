@@ -12,10 +12,13 @@
   import MessagesView from "$lib/components/messages/MessagesView.svelte";
   import NotificationsView from "$lib/components/notifications/NotificationsView.svelte";
   import PostCard from "$lib/components/post/PostCard.svelte";
+  import PostReactionsDialog from "$lib/components/post/PostReactionsDialog.svelte";
   import SingleFeedView from "$lib/components/feed/SingleFeedView.svelte";
   import ProfileView from "$lib/components/profile/ProfileView.svelte";
+  import StarterPackView from "$lib/components/profile/StarterPackView.svelte";
   import RightRail from "$lib/components/app/RightRail.svelte";
   import SearchView from "$lib/components/search/SearchView.svelte";
+  import ExploreView from "$lib/components/search/ExploreView.svelte";
   import ShortcutsDialog from "$lib/components/app/ShortcutsDialog.svelte";
   import Sidebar from "$lib/components/app/Sidebar.svelte";
   import ThreadDetailView from "$lib/components/thread/ThreadDetailView.svelte";
@@ -115,12 +118,16 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     <MessagesView />
   {:else if nav.view.kind === "search"}
     <SearchView />
+  {:else if nav.view.kind === "explore"}
+    <ExploreView />
   {:else if nav.view.kind === "profile"}
     <ProfileView actor={nav.view.actor} />
   {:else if nav.view.kind === "thread"}
     <ThreadDetailView uri={nav.view.uri} />
   {:else if nav.view.kind === "feed"}
     <SingleFeedView feed={nav.view.feed} title={nav.view.title} />
+  {:else if nav.view.kind === "starterPack"}
+    <StarterPackView uri={nav.view.uri} />
   {:else if layout.mode === "deck"}
     <main class="flex min-w-0 flex-1">
       {#if preview || auth.status === "ready"}
@@ -226,3 +233,5 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 <ShortcutsDialog />
 
 <CommandPalette />
+
+<PostReactionsDialog />
