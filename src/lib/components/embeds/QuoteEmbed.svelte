@@ -24,11 +24,22 @@
     record = null,
     collection = null,
     unavailable = null,
+    quotedCid = null,
   }: {
     record?: QuotedPost | null;
     collection?: QuotedCollection | null;
     unavailable?: QuoteUnavailable | null;
+    quotedCid?: string | null;
   } = $props();
+
+  const editedAfterQuote = $derived(
+    Boolean(
+      record?.editedAt &&
+        quotedCid &&
+        record.cid &&
+        record.cid !== quotedCid,
+    ),
+  );
 
   const reason = $derived(
     unavailable ?? (record || collection ? null : "unsupported"),
@@ -125,6 +136,11 @@
             {formatRelativeTime(record.createdAt)}
           </span>
         {/if}
+        {#if record.editedAt}
+          <span class="shrink-0 text-[11px] text-ink-faint">
+            {t("post.edited")}
+          </span>
+        {/if}
       </button>
       {#if record.text}
         <div class="mt-2">
@@ -134,6 +150,9 @@
             class="line-clamp-6"
           />
         </div>
+      {/if}
+      {#if editedAfterQuote}
+        <p class="mt-2 text-xs text-ink-faint">{t("post.editedAfterQuote")}</p>
       {/if}
     </div>
     {#if record.media}
