@@ -2,6 +2,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import SearchIcon from "@lucide/svelte/icons/search";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
+  import { isRendered } from "$lib/domain/visibility";
   import PostCard from "../post/PostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import SearchIdlePanel from "./SearchIdlePanel.svelte";
@@ -87,7 +88,10 @@
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          isRendered(target)
+        ) {
           void loadMoreColumnSearch(column.id, tab);
         }
       },

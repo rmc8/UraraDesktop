@@ -8,6 +8,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
+  import { isRendered } from "$lib/domain/visibility";
   import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
@@ -84,7 +85,10 @@
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          isRendered(target)
+        ) {
           void loadMoreNotifications();
         }
       },

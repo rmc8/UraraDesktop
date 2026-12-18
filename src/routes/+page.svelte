@@ -88,6 +88,21 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 
   initTimelineLifecycle(preview);
 
+  // Keep a visited home layout mounted so switching between single and deck
+  // only toggles visibility instead of remounting every post card.
+  let singleVisited = $state(layout.mode === "single");
+  let deckVisited = $state(layout.mode === "deck");
+
+  $effect(() => {
+    if (nav.view.kind !== "home") {
+      singleVisited = false;
+      deckVisited = false;
+      return;
+    }
+    if (layout.mode === "deck") deckVisited = true;
+    else singleVisited = true;
+  });
+
   $effect(() => {
     if (preview) return;
     const status = auth.status;
@@ -162,18 +177,14 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     <SingleFeedView feed={nav.view.feed} title={nav.view.title} />
   {:else if nav.view.kind === "starterPack"}
     <StarterPackView uri={nav.view.uri} />
-  {:else if layout.mode === "deck"}
-    <main class="flex min-w-0 flex-1">
-      {#if preview || auth.status === "ready"}
-        <DeckView {preview} />
-      {:else if isAuthInProgress()}
-        <TimelineState loading message={t("timeline.loading")} />
-      {:else}
-        <TimelineState message={t("timeline.signedOut")} />
-      {/if}
-    </main>
   {:else}
-    <main class="flex min-w-0 flex-1">
+    <div class="relative flex min-w-0 flex-1">
+      {#if singleVisited || layout.mode === "single"}
+        <main
+          class={layout.mode === "single"
+            ? "visible absolute inset-0 flex min-w-0"
+            : "pointer-events-none invisible absolute inset-0 flex min-w-0"}
+        >
       <section class="flex min-w-0 flex-1 flex-col border-line lg:border-r">
         <div
           class="flex shrink-0 items-center border-b border-line bg-canvas"
@@ -260,7 +271,25 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
       {#if !localPrefs.zenMode}
         <RightRail />
       {/if}
-    </main>
+        </main>
+      {/if}
+
+      {#if deckVisited || layout.mode === "deck"}
+        <main
+          class={layout.mode === "deck"
+            ? "visible absolute inset-0 flex min-w-0"
+            : "pointer-events-none invisible absolute inset-0 flex min-w-0"}
+        >
+          {#if preview || auth.status === "ready"}
+            <DeckView {preview} />
+          {:else if isAuthInProgress()}
+            <TimelineState loading message={t("timeline.loading")} />
+          {:else}
+            <TimelineState message={t("timeline.signedOut")} />
+          {/if}
+        </main>
+      {/if}
+    </div>
   {/if}
 </div>
 

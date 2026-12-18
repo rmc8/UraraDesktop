@@ -12,6 +12,8 @@
   import { t } from "$lib/state/i18n.svelte";
   import { localPrefs } from "$lib/state/localPrefs.svelte";
   import { cn } from "$lib/domain/utils";
+  import { isRendered } from "$lib/domain/visibility";
+  import { layout } from "$lib/state/layout.svelte";
 
   let { embed, compact = false }: { embed: VideoEmbed; compact?: boolean } =
     $props();
@@ -33,7 +35,12 @@
     if (!target || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (
+          !entries.some((entry) => entry.isIntersecting) ||
+          !isRendered(target)
+        ) {
+          return;
+        }
         autoStarted = true;
         observer.disconnect();
         void startPlayback();
@@ -42,6 +49,15 @@
     );
     observer.observe(target);
     return () => observer.disconnect();
+  });
+
+  // Pause playback when the containing home layout is hidden.
+  $effect(() => {
+    void layout.mode;
+    const target = containerEl;
+    if (!target || isRendered(target)) return;
+    videoEl?.pause();
+    playing = false;
   });
 
   const aspectRatio = $derived(

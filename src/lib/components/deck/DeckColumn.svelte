@@ -19,6 +19,7 @@
   import { savedFeeds } from "$lib/state/savedFeeds.svelte";
   import { savedLists } from "$lib/state/savedLists.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
+  import { isRendered } from "$lib/domain/visibility";
   import {
     applyPendingColumn,
     loadColumnTimeline,
@@ -138,7 +139,7 @@
     const target = scroller;
     if (preview || seconds <= 0 || !target) return;
     const timer = window.setInterval(() => {
-      if (!scroller) return;
+      if (!scroller || !isRendered(scroller)) return;
       const atBottom =
         scroller.scrollTop + scroller.clientHeight >=
         scroller.scrollHeight - 4;

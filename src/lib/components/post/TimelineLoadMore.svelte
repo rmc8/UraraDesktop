@@ -2,6 +2,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import { t } from "$lib/state/i18n.svelte";
+  import { isRendered } from "$lib/domain/visibility";
   import { type FeedKind, type TimelineFeed } from "$lib/domain/timelineFeed";
 import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineFor, timelineForColumn, timelineForSingle } from "$lib/state/timeline.svelte";
 
@@ -55,7 +56,10 @@ import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineF
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          isRendered(target)
+        ) {
           loadMore();
         }
       },

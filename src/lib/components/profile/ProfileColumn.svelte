@@ -10,6 +10,7 @@
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import { openUrl } from "$lib/api/opener";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
+  import { isRendered } from "$lib/domain/visibility";
   import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
   import SubscribeProfileDialog from "./SubscribeProfileDialog.svelte";
@@ -134,7 +135,10 @@
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          isRendered(target)
+        ) {
           void loadMoreProfileColumn(columnId);
         }
       },
