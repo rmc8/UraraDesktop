@@ -5,6 +5,8 @@ mod error;
 
 use std::sync::Arc;
 
+use atproto::explorer::{ExplorerStreamControl, RecordPage, RecordView};
+
 use atproto::{
     actions, chat, moderation, poll, settings, social, standard_site, starter_pack, stream,
     timeline,
@@ -32,6 +34,7 @@ use tokio::sync::{Mutex, OnceCell};
 struct AppState {
     auth: OnceCell<Arc<AuthService>>,
     stream: Mutex<Option<StreamControl>>,
+    explorer_stream: Mutex<Option<ExplorerStreamControl>>,
 }
 
 async fn auth_service(
@@ -1071,6 +1074,42 @@ async fn update_content_label_pref(
 }
 
 #[tauri::command]
+async fn explore_record(uri: String, state: State<'_, AppState>) -> Result<RecordView, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    atproto::explorer::fetch_record(&agent, &uri).await
+}
+
+#[tauri::command]
+async fn explore_collection(
+    repo: String,
+    collection: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<RecordPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    atproto::explorer::fetch_collection_records(&agent, &repo, &collection, cursor).await
+}
+
+#[tauri::command]
+async fn start_explorer_stream(
+    collection: Option<String>,
+    did: Option<String>,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    atproto::explorer::start_explorer_stream(app, &state.explorer_stream, collection, did).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn stop_explorer_stream(state: State<'_, AppState>) -> Result<(), AppError> {
+    atproto::explorer::stop_explorer_stream(&state.explorer_stream).await;
+    Ok(())
+}
+
+#[tauri::command]
 async fn get_bsky_status() -> atproto::status::BskyStatusResponse {
     atproto::status::fetch_bsky_status().await
 }
@@ -1307,6 +1346,10 @@ pub fn run() {
             unsubscribe_labeler,
             search_starter_packs,
             get_bsky_status,
+            explore_record,
+            explore_collection,
+            start_explorer_stream,
+            stop_explorer_stream,
             update_tray_unread,
             show_desktop_notification,
             create_post,

@@ -21,6 +21,7 @@
   import RightRail from "$lib/components/app/RightRail.svelte";
   import SearchView from "$lib/components/search/SearchView.svelte";
   import ExploreView from "$lib/components/search/ExploreView.svelte";
+  import ExplorerView from "$lib/components/explorer/ExplorerView.svelte";
   import ShortcutsDialog from "$lib/components/app/ShortcutsDialog.svelte";
   import OnboardingDialog from "$lib/components/app/OnboardingDialog.svelte";
   import SupportDialog from "$lib/components/app/SupportDialog.svelte";
@@ -146,6 +147,8 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     <SearchView />
   {:else if nav.view.kind === "explore"}
     <ExploreView />
+  {:else if nav.view.kind === "explorer"}
+    <ExplorerView />
   {:else if nav.view.kind === "profile"}
     <ProfileView actor={nav.view.actor} />
   {:else if nav.view.kind === "thread"}

@@ -74,8 +74,10 @@ and a translation language setting in local preferences.
 - [x] Labeler subscription — subscribed labelers are listed in the moderation
   settings with subscribe (handle/DID) and unsubscribe controls; per-label
   visibility rules remain handled by the content label settings.
-- [ ] ATProto repo/lexicon explorer and live event stream — reference: tokimeki
-  `lib/components/explorer/*`.
+- [x] ATProto repo/lexicon explorer and live event stream — AT-URI record
+  lookup, repository collection listing, and a filtered Jetstream live commit
+  stream (clickable events open the record inspector) in the ATProto explorer
+  view.
 - [x] Theme builder — custom light/dark accent colors with automatic
   contrast-aware foreground and soft container colors.
 - [x] Live Bluesky service status — polls the public status summary and shows a

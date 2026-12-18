@@ -20,7 +20,8 @@ export type AppView =
   | { kind: "thread"; uri: string }
   | { kind: "feed"; feed: TimelineFeed; title: string }
   | { kind: "starterPack"; uri: string }
-  | { kind: "explore" };
+  | { kind: "explore" }
+  | { kind: "explorer" };
 
 export type PrimaryNavId = "home" | "search" | "notifications" | "messages";
 

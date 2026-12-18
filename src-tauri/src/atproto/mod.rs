@@ -1,5 +1,6 @@
 pub(crate) mod actions;
 pub(crate) mod chat;
+pub(crate) mod explorer;
 pub(crate) mod moderation;
 pub(crate) mod poll;
 pub(crate) mod settings;

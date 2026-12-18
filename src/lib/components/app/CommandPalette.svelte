@@ -145,6 +145,14 @@
         run: () => navigate({ kind: "explore" }),
       },
       {
+        id: "nav-explorer",
+        label: t("explorer.title"),
+        group: navigationGroup,
+        icon: Compass,
+        keywords: "explorer atproto lexicon record jetstream live events",
+        run: () => navigate({ kind: "explorer" }),
+      },
+      {
         id: "action-compose",
         label: t("shortcuts.compose"),
         group: actionsGroup,
