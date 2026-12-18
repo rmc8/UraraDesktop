@@ -108,6 +108,12 @@ export interface AppPasswordSummary {
   privileged: boolean;
 }
 
+export interface AccountEmailInfo {
+  email: string | null;
+  emailAuthFactor: boolean;
+  emailConfirmed: boolean;
+}
+
 export interface CreatedAppPassword {
   name: string;
   password: string;

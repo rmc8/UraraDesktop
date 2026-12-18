@@ -103,6 +103,7 @@ export interface TimelinePost {
   author: PostAuthor;
   createdAt: string;
   text: string;
+  langs?: string[] | null;
   via?: string | null;
   facets?: PostFacet[] | null;
   embed?: PostEmbed | null;

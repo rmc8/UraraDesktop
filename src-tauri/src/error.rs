@@ -65,6 +65,8 @@ pub enum AppError {
     ChatRecipientNotFound(String),
     #[error("Chat account is suspended: {0}")]
     ChatAccountSuspended(String),
+    #[error("Translation failed: {0}")]
+    Translate(String),
 }
 
 impl AppError {
@@ -99,6 +101,7 @@ impl AppError {
             Self::ChatBlockedSubject(_) => "chatBlockedSubject",
             Self::ChatRecipientNotFound(_) => "chatRecipientNotFound",
             Self::ChatAccountSuspended(_) => "chatAccountSuspended",
+            Self::Translate(_) => "translate",
         }
     }
 
@@ -128,7 +131,8 @@ impl AppError {
             | Self::ChatBlockedActor(detail)
             | Self::ChatBlockedSubject(detail)
             | Self::ChatRecipientNotFound(detail)
-            | Self::ChatAccountSuspended(detail) => Some(detail),
+            | Self::ChatAccountSuspended(detail)
+            | Self::Translate(detail) => Some(detail),
             Self::IncompleteCallback
             | Self::NotAuthenticated
             | Self::OAuthNotStarted

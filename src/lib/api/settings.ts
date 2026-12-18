@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AccountEmailInfo,
   AppNotificationPrefs,
   AppPasswordSummary,
   ChatNotificationPrefName,
@@ -133,6 +134,24 @@ export function listAppPasswords(): Promise<AppPasswordSummary[]> {
 
 export function createAppPassword(name: string): Promise<CreatedAppPassword> {
   return invoke<CreatedAppPassword>("create_app_password", { name });
+}
+
+export function getAccountEmailInfo(): Promise<AccountEmailInfo> {
+  return invoke<AccountEmailInfo>("get_account_email_info");
+}
+
+export function updateEmailAuthFactor(
+  email: string,
+  enabled: boolean,
+): Promise<AccountEmailInfo> {
+  return invoke<AccountEmailInfo>("update_email_auth_factor", {
+    email,
+    enabled,
+  });
+}
+
+export function exportRepoCar(): Promise<string> {
+  return invoke<string>("export_repo_car");
 }
 
 export function revokeAppPassword(

@@ -40,7 +40,7 @@ use atrium_api::com::atproto::repo::{
     create_record, delete_record, get_record, list_records, put_record,
 };
 use atrium_api::com::atproto::server::{
-    create_app_password, get_session, list_app_passwords, revoke_app_password,
+    create_app_password, get_session, list_app_passwords, revoke_app_password, update_email,
 };
 use atrium_api::types::BlobRef;
 use atrium_api::types::string::{Did, Handle};
@@ -184,6 +184,19 @@ impl ViewerAgent {
         result
             .map(|output| output.data)
             .map_err(|error| error.to_string())
+    }
+
+    /// Update the account email or its auth-factor setting.
+    ///
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn update_email(&self, input: update_email::Input) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.server.update_email(input).await,
+            Self::Password { agent, .. } => agent.api.com.atproto.server.update_email(input).await,
+        };
+        result.map(|_| ()).map_err(|error| error.to_string())
     }
 
     pub async fn did(&self) -> Option<Did> {

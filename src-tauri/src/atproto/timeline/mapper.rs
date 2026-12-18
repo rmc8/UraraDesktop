@@ -71,6 +71,18 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
     let created_at = record.created_at.as_str().to_string();
     let is_reply = record.reply.is_some();
     let facets = map_facets(&record.text, record.facets);
+    let langs = record
+        .langs
+        .clone()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|lang| {
+            serde_json::to_value(&lang)
+                .ok()?
+                .as_str()
+                .map(str::to_owned)
+        })
+        .collect::<Vec<_>>();
     let text = record.text;
 
     let (liked, reposted, bookmarked, like_uri, repost_uri) = match post.viewer {
@@ -116,6 +128,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         },
         created_at,
         text,
+        langs,
         via,
         facets,
         embed,

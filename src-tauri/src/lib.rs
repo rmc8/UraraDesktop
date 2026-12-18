@@ -820,6 +820,7 @@ async fn create_post(
     langs: Option<Vec<String>>,
     reply_restriction: Option<String>,
     allow_quotes: Option<bool>,
+    self_labels: Option<Vec<String>>,
     state: State<'_, AppState>,
 ) -> Result<actions::CreatedPost, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
@@ -835,8 +836,14 @@ async fn create_post(
         langs.as_deref(),
         reply_restriction.as_deref(),
         allow_quotes,
+        self_labels.as_deref(),
     )
     .await
+}
+
+#[tauri::command]
+async fn translate_text(text: String, target_lang: String) -> Result<String, AppError> {
+    atproto::translate::translate_text(&text, &target_lang).await
 }
 
 #[tauri::command]
@@ -1064,6 +1071,33 @@ async fn update_content_label_pref(
 }
 
 #[tauri::command]
+async fn get_account_email_info(
+    state: State<'_, AppState>,
+) -> Result<settings::AccountEmailInfo, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_account_email_info(&agent).await
+}
+
+#[tauri::command]
+async fn update_email_auth_factor(
+    email: String,
+    enabled: bool,
+    state: State<'_, AppState>,
+) -> Result<settings::AccountEmailInfo, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::set_email_auth_factor(&agent, &email, enabled).await
+}
+
+#[tauri::command]
+async fn export_repo_car(state: State<'_, AppState>) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::export_repo_car(&agent).await
+}
+
+#[tauri::command]
 async fn list_app_passwords(
     state: State<'_, AppState>,
 ) -> Result<Vec<settings::AppPasswordSummary>, AppError> {
@@ -1221,9 +1255,13 @@ pub fn run() {
             list_app_passwords,
             create_app_password,
             revoke_app_password,
+            get_account_email_info,
+            update_email_auth_factor,
+            export_repo_car,
             update_tray_unread,
             show_desktop_notification,
             create_post,
+            translate_text,
             delete_post,
             follow_actor,
             unfollow_actor,

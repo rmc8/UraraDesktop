@@ -133,6 +133,8 @@ pub struct TimelinePost {
     pub author: PostAuthor,
     pub created_at: String,
     pub text: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub langs: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub via: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

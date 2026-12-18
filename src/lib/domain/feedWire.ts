@@ -56,6 +56,7 @@ export interface WirePost {
   author: WireAuthor;
   createdAt: string;
   text: string;
+  langs?: string[] | null;
   via?: string | null;
   facets?: PostFacet[] | null;
   embed?: WireEmbed | null;
@@ -136,6 +137,7 @@ export function mapWirePost(post: WirePost): TimelinePost {
     author: mapWireAuthor(post.author),
     createdAt: post.createdAt,
     text: post.text,
+    langs: post.langs,
     via: post.via,
     facets: post.facets,
     embed: mapWireEmbed(post.embed),

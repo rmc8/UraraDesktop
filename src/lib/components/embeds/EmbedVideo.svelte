@@ -5,6 +5,7 @@
   import type Hls from "hls.js";
   import type { VideoEmbed } from "$lib/domain/post";
   import { t } from "$lib/state/i18n.svelte";
+  import { localPrefs } from "$lib/state/localPrefs.svelte";
   import { cn } from "$lib/domain/utils";
 
   let { embed, compact = false }: { embed: VideoEmbed; compact?: boolean } =
@@ -16,6 +17,25 @@
   let videoEl = $state<HTMLVideoElement | null>(null);
   let hls: Hls | null = null;
   let disposed = false;
+  let containerEl = $state<HTMLDivElement | null>(null);
+  let autoStarted = false;
+
+  $effect(() => {
+    if (!localPrefs.autoplayVideos || autoStarted) return;
+    const target = containerEl;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        autoStarted = true;
+        observer.disconnect();
+        void startPlayback();
+      },
+      { rootMargin: "100px 0px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  });
 
   const aspectRatio = $derived(
     embed.width && embed.height
@@ -66,6 +86,7 @@
 </script>
 
 <div
+  bind:this={containerEl}
   class={cn(
     "relative overflow-hidden rounded-xl border border-line bg-panel-2",
     compact ? "max-h-64" : "max-h-[600px]",

@@ -12,6 +12,7 @@ import type {
 import {
   emptySearchFilters,
   searchFiltersPayload,
+  searchQueryText,
 } from "$lib/domain/searchModel";
 import {
   addRecentQuery,
@@ -232,7 +233,11 @@ async function runSearchInto(
 
   try {
     const [postsPage, actorsPage] = await Promise.all([
-      searchPosts(q, null, searchFiltersPayload(state.filters)),
+      searchPosts(
+        searchQueryText(q, state.filters),
+        null,
+        searchFiltersPayload(state.filters),
+      ),
       searchActors(q, null),
     ]);
     if (
@@ -279,7 +284,7 @@ async function loadMoreInto(
   try {
     if (tab === "posts") {
       const page = await searchPosts(
-        q,
+        searchQueryText(q, state.filters),
         cursor,
         searchFiltersPayload(state.filters),
       );

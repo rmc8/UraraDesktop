@@ -27,6 +27,7 @@ describe("composeModel", () => {
         threadParent: { uri: "at://b", cid: "c2" },
         threadActive: true,
         poll: { options: ["Yes", "No"], duration: "1d" },
+        selfLabels: ["sexual", "unknown", 5],
       }),
     );
 
@@ -44,6 +45,7 @@ describe("composeModel", () => {
     expect(draft.threadParent).toEqual({ uri: "at://b", cid: "c2" });
     expect(draft.threadActive).toBe(true);
     expect(draft.poll).toEqual({ options: ["Yes", "No"], duration: "1d" });
+    expect(draft.selfLabels).toEqual(["sexual"]);
   });
 
   it("keeps legacy plain-text drafts readable", () => {

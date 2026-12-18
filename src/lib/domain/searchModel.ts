@@ -13,6 +13,7 @@ export interface SearchFilters {
   author: string;
   mentions: string;
   sort: SearchPostSort;
+  exactPhrase: boolean;
 }
 
 export function emptySearchFilters(): SearchFilters {
@@ -23,7 +24,19 @@ export function emptySearchFilters(): SearchFilters {
     author: "",
     mentions: "",
     sort: "",
+    exactPhrase: false,
   };
+}
+
+/** Query text sent to searchPosts, quoting the query for exact-phrase mode. */
+export function searchQueryText(
+  query: string,
+  filters: SearchFilters,
+): string {
+  const trimmed = query.trim();
+  if (!filters.exactPhrase || trimmed.length === 0) return trimmed;
+  if (trimmed.startsWith('"') && trimmed.endsWith('"')) return trimmed;
+  return `"${trimmed.replace(/"/g, "")}"`;
 }
 
 export type SearchPostsFiltersPayload = Partial<{

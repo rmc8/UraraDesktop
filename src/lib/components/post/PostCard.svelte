@@ -9,6 +9,7 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Flag from "@lucide/svelte/icons/flag";
   import Heart from "@lucide/svelte/icons/heart";
+  import Languages from "@lucide/svelte/icons/languages";
   import Link from "@lucide/svelte/icons/link";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Pin from "@lucide/svelte/icons/pin";
@@ -42,6 +43,11 @@
     isPostHidden,
   } from "$lib/domain/postFilter";
   import { settingsState } from "$lib/state/settings.svelte";
+  import { localPrefs } from "$lib/state/localPrefs.svelte";
+  import {
+    translatePost,
+    translationFor,
+  } from "$lib/state/translation.svelte";
   import {
     actionFor,
     blockPostAuthor,
@@ -119,9 +125,30 @@
       mutedWords: settingsState.mutedWords,
       contentSettings: settingsState.content,
       hiddenPosts: settingsState.hiddenPosts,
+      localMutedKeywords: localPrefs.localMutedKeywords,
       hidden: action.hidden,
     }),
   );
+  const translateTarget = $derived(localPrefs.translationLanguage);
+  const translation = $derived(translationFor(post.id, translateTarget));
+  const hideCounts = $derived(localPrefs.hideReactionCounts);
+  let showOriginal = $state(false);
+
+  $effect(() => {
+    if (!localPrefs.autoTranslate) return;
+    const text = post.text?.trim();
+    if (!text) return;
+    const target = translateTarget.toLowerCase().split("-")[0];
+    const langs = post.langs ?? [];
+    if (langs.length === 0) return;
+    if (
+      langs.some((lang) => lang.toLowerCase().split("-")[0] === target)
+    ) {
+      return;
+    }
+    if (translationFor(post.id, translateTarget)) return;
+    void translatePost(post.id, text, translateTarget);
+  });
   const warningLabel = $derived(
     contentWarningLabel(post, settingsState.content),
   );
@@ -269,6 +296,16 @@
               <Copy data-icon="inline-start" />
               {t("post.copyText")}
             </DropdownMenu.Item>
+            <DropdownMenu.Item
+              disabled={!post.text}
+              onSelect={() => {
+                showOriginal = false;
+                void translatePost(post.id, post.text, translateTarget);
+              }}
+            >
+              <Languages data-icon="inline-start" />
+              {t("post.translate")}
+            </DropdownMenu.Item>
             <DropdownMenu.Separator />
             <DropdownMenu.Item onSelect={() => openPostReactions(post, "likes")}>
               <Heart data-icon="inline-start" />
@@ -329,7 +366,39 @@
       </div>
 
       {#if post.text}
-        <RichText text={post.text} facets={post.facets} class="mt-2" />
+        {#if translation?.status === "ready" && translation.text && !showOriginal}
+          <p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
+            {translation.text}
+          </p>
+          <button
+            type="button"
+            onclick={() => (showOriginal = true)}
+            class="mt-1 text-xs text-ink-faint transition-colors hover:text-ink"
+          >
+            {t("post.showOriginal")}
+          </button>
+        {:else}
+          <RichText text={post.text} facets={post.facets} class="mt-2" />
+          {#if translation?.status === "ready"}
+            <button
+              type="button"
+              onclick={() => (showOriginal = false)}
+              class="mt-1 text-xs text-ink-faint transition-colors hover:text-ink"
+            >
+              {t("post.showTranslation")}
+            </button>
+          {/if}
+        {/if}
+        {#if translation?.status === "loading"}
+          <p class="mt-1 text-xs text-ink-faint">{t("post.translating")}</p>
+        {/if}
+        {#if translation?.status === "error"}
+          <p class="mt-1 text-xs leading-relaxed text-danger">
+            {t("post.translateError", {
+              detail: translation.error?.detail ?? "",
+            })}
+          </p>
+        {/if}
       {/if}
 
       {#if post.embed}
@@ -347,7 +416,7 @@
           class="h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums text-ink-faint hover:bg-panel-2 hover:text-ink"
         >
           <MessageSquare data-icon="inline-start" />
-          {post.stats.replies}
+          {#if !hideCounts}{post.stats.replies}{/if}
         </Button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
@@ -367,7 +436,7 @@
                 )}
               >
                 <Repeat2 data-icon="inline-start" />
-                {reposts}
+                {#if !hideCounts}{reposts}{/if}
               </Button>
             {/snippet}
           </DropdownMenu.Trigger>
@@ -405,7 +474,7 @@
             data-icon="inline-start"
             fill={liked ? "currentColor" : "none"}
           />
-          {likes}
+          {#if !hideCounts}{likes}{/if}
         </Button>
         <Button
           variant="ghost"

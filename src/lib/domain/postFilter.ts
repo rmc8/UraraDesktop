@@ -8,6 +8,8 @@ export interface PostFilterOptions {
   mutedWords?: readonly MutedWord[] | null;
   contentSettings?: ContentSettings | null;
   hiddenPosts?: readonly string[] | null;
+  /** Device-local keyword rules layered on top of server muted words. */
+  localMutedKeywords?: readonly string[] | null;
   /** Optimistic flag from the post action overlay. */
   hidden?: boolean;
 }
@@ -53,6 +55,20 @@ export function matchesMutedWord(
   return false;
 }
 
+/** Whether the post text matches any of the local keyword rules. */
+export function matchesLocalKeyword(
+  post: TimelinePost,
+  keywords: readonly string[] | null | undefined,
+): boolean {
+  if (!keywords || keywords.length === 0) return false;
+  const haystack = postSearchText(post);
+  for (const raw of keywords) {
+    const value = raw.trim().toLocaleLowerCase();
+    if (value && haystack.includes(value)) return true;
+  }
+  return false;
+}
+
 function labelVisibility(
   settings: ContentSettings | null | undefined,
   label: string,
@@ -83,6 +99,7 @@ export function isPostHidden(
   if (options.hidden) return true;
   if (options.hiddenPosts?.includes(post.id)) return true;
   if (matchesMutedWord(post, options.mutedWords)) return true;
+  if (matchesLocalKeyword(post, options.localMutedKeywords)) return true;
   if (
     post.labels?.some(
       (label) => labelVisibility(options.contentSettings, label) === "hide",

@@ -7,7 +7,9 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
   import { copyToClipboard } from "$lib/domain/clipboard";
-  import { REPLY_RESTRICTIONS } from "$lib/domain/composeModel";
+  import { exportRepoCar } from "$lib/api/settings";
+  import { toAppError } from "$lib/domain/errors";
+  import { LANGUAGE_OPTIONS, REPLY_RESTRICTIONS } from "$lib/domain/composeModel";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import {
     CONTENT_LABELS,
@@ -31,6 +33,12 @@
   import { t } from "$lib/state/i18n.svelte";
   import { loadModerationLists } from "$lib/state/moderation.svelte";
   import {
+    addLocalMutedKeyword,
+    localPrefs,
+    removeLocalMutedKeyword,
+    setLocalPref,
+  } from "$lib/state/localPrefs.svelte";
+  import {
     addMutedWord,
     createAppPassword,
     loadSettings,
@@ -39,6 +47,7 @@
     setAdultContentEnabled,
     setChatSettings,
     setContentLabelVisibility,
+    setEmailAuthFactor,
     setPostInteractionReplyRestriction,
     setThreadSort,
     settingsState,
@@ -93,9 +102,31 @@
   ];
 
   let mutedDraft = $state("");
+  let localKeywordDraft = $state("");
   let appPasswordName = $state("");
+
+  const localToggleRows: {
+    key:
+      | "requireAltText"
+      | "autoplayVideos"
+      | "reduceMotion"
+      | "hideReactionCounts"
+      | "autoTranslate";
+    labelKey: string;
+  }[] = [
+    { key: "requireAltText", labelKey: "settings.local.requireAltText" },
+    { key: "autoplayVideos", labelKey: "settings.local.autoplayVideos" },
+    { key: "reduceMotion", labelKey: "settings.local.reduceMotion" },
+    {
+      key: "hideReactionCounts",
+      labelKey: "settings.local.hideReactionCounts",
+    },
+    { key: "autoTranslate", labelKey: "settings.local.autoTranslate" },
+  ];
   let createdPassword = $state<CreatedAppPassword | null>(null);
   let copied = $state(false);
+  let exportingRepo = $state(false);
+  let exportError = $state<string | null>(null);
 
   $effect(() => {
     if (settingsUi.open && auth.status === "ready") {
@@ -143,6 +174,14 @@
     if (await addMutedWord(value)) mutedDraft = "";
   }
 
+  function submitLocalKeyword(event: SubmitEvent) {
+    event.preventDefault();
+    const value = localKeywordDraft.trim();
+    if (!value) return;
+    addLocalMutedKeyword(value);
+    localKeywordDraft = "";
+  }
+
   async function submitAppPassword(event: SubmitEvent) {
     event.preventDefault();
     const name = appPasswordName.trim();
@@ -152,6 +191,33 @@
       createdPassword = created;
       appPasswordName = "";
       copied = false;
+    }
+  }
+
+  async function downloadRepo() {
+    if (exportingRepo) return;
+    exportingRepo = true;
+    exportError = null;
+    try {
+      const base64 = await exportRepoCar();
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+      }
+      const blob = new Blob([bytes], { type: "application/x-car" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${auth.account?.handle ?? "repo"}.car`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      exportError = t("settings.account.exportError", {
+        detail: toAppError(error, "settings").detail ?? "",
+      });
+    } finally {
+      exportingRepo = false;
     }
   }
 
@@ -518,6 +584,55 @@
             </div>
           {/if}
         {/if}
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.local.keywordMutes")}
+          </h2>
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.local.keywordMutesDescription")}
+          </p>
+          <form onsubmit={submitLocalKeyword} class="flex items-center gap-2">
+            <Input
+              bind:value={localKeywordDraft}
+              placeholder={t("settings.local.keywordPlaceholder")}
+              aria-label={t("settings.local.keywordPlaceholder")}
+              class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!localKeywordDraft.trim()}
+              class="h-9 shrink-0 rounded-lg px-3 text-sm"
+            >
+              {t("settings.muted.add")}
+            </Button>
+          </form>
+          {#if localPrefs.localMutedKeywords.length === 0}
+            <p class="text-xs text-ink-faint">
+              {t("settings.local.keywordEmpty")}
+            </p>
+          {:else}
+            <div class="flex flex-col gap-1">
+              {#each localPrefs.localMutedKeywords as keyword (keyword)}
+                <div
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                >
+                  <span class="min-w-0 flex-1 truncate text-sm text-ink">
+                    {keyword}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => removeLocalMutedKeyword(keyword)}
+                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
+                  >
+                    {t("settings.muted.remove")}
+                  </Button>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </section>
       {:else if settingsUi.tab === "display"}
         {#if settingsState.errors.display}
           <p class="text-xs leading-relaxed text-danger">
@@ -612,6 +727,39 @@
             {/each}
           </section>
         {/if}
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.local.heading")}
+          </h2>
+          {#each localToggleRows as row (row.key)}
+            <div
+              class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+            >
+              <span class="text-sm text-ink">{t(row.labelKey)}</span>
+              {@render toggle(
+                localPrefs[row.key],
+                () => setLocalPref(row.key, !localPrefs[row.key]),
+                t(row.labelKey),
+              )}
+            </div>
+          {/each}
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
+            <span class="text-sm text-ink">
+              {t("settings.local.translationLanguage")}
+            </span>
+            <select
+              value={localPrefs.translationLanguage}
+              aria-label={t("settings.local.translationLanguage")}
+              onchange={(event) =>
+                setLocalPref("translationLanguage", event.currentTarget.value)}
+              class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+            >
+              {#each LANGUAGE_OPTIONS.filter((option) => option.id) as option (option.id)}
+                <option value={option.id}>{t(option.labelKey)}</option>
+              {/each}
+            </select>
+          </div>
+        </section>
       {:else if settingsUi.tab === "account"}
         {#if settingsState.errors.account}
           <p class="text-xs leading-relaxed text-danger">
@@ -639,6 +787,65 @@
               {auth.account?.did ?? ""}
             </span>
           </div>
+        </section>
+
+        {#if settingsState.accountEmail}
+          <section class="flex flex-col gap-2">
+            <h2 class="text-xs font-medium text-ink-muted">
+              {t("settings.account.email")}
+            </h2>
+            {#if settingsState.accountEmail.email}
+              <div
+                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+              >
+                <div class="min-w-0">
+                  <div class="text-sm text-ink">
+                    {t("settings.account.email2fa")}
+                  </div>
+                  <div class="truncate text-xs text-ink-faint">
+                    {settingsState.accountEmail.email}
+                  </div>
+                </div>
+                {@render toggle(
+                  settingsState.accountEmail.emailAuthFactor,
+                  () =>
+                    void setEmailAuthFactor(
+                      !settingsState.accountEmail?.emailAuthFactor,
+                    ),
+                  t("settings.account.email2fa"),
+                )}
+              </div>
+            {:else}
+              <p class="text-xs text-ink-faint">
+                {t("settings.account.emailMissing")}
+              </p>
+            {/if}
+          </section>
+        {/if}
+
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.account.data")}
+          </h2>
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.account.exportRepoDescription")}
+          </p>
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={exportingRepo}
+              onclick={() => void downloadRepo()}
+              class="h-8 rounded-lg border-line px-3 text-xs"
+            >
+              {exportingRepo
+                ? t("settings.account.exporting")
+                : t("settings.account.exportRepo")}
+            </Button>
+          </div>
+          {#if exportError}
+            <p class="text-xs leading-relaxed text-danger">{exportError}</p>
+          {/if}
         </section>
 
         <section class="flex flex-col gap-2">

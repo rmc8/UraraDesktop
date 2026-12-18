@@ -17,7 +17,7 @@ use atrium_api::chat::bsky::notification::defs::{
 };
 use atrium_api::chat::bsky::notification::put_preferences as chat_notification_put_preferences;
 use atrium_api::com::atproto::repo::{get_record, put_record};
-use atrium_api::com::atproto::server::create_app_password;
+use atrium_api::com::atproto::server::{create_app_password, update_email};
 use atrium_api::types::string::{AtIdentifier, Did, Nsid, RecordKey};
 use atrium_api::types::{Object, TryFromUnknown, TryIntoUnknown, Union};
 use serde::{Deserialize, Serialize};
@@ -991,6 +991,125 @@ pub async fn update_post_interaction_settings(
     fetch_post_interaction_settings(agent).await
 }
 
+/// Account email details from `getSession`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountEmailInfo {
+    pub email: Option<String>,
+    pub email_auth_factor: bool,
+    pub email_confirmed: bool,
+}
+
+const DEFAULT_PDS_ENDPOINT: &str = "https://bsky.social";
+const MAX_REPO_EXPORT_BYTES: usize = 100 * 1024 * 1024;
+
+fn pds_endpoint_from_did_doc(value: &serde_json::Value) -> Option<String> {
+    let services = value.get("service")?.as_array()?;
+    for service in services {
+        let service_type = service.get("type").and_then(serde_json::Value::as_str);
+        let service_id = service.get("id").and_then(serde_json::Value::as_str);
+        let is_pds = service_type.is_some_and(|kind| kind.contains("AtprotoPersonalDataServer"))
+            || service_id.is_some_and(|id| id.ends_with("#atproto_pds"));
+        if !is_pds {
+            continue;
+        }
+        let endpoint = service
+            .get("serviceEndpoint")
+            .and_then(serde_json::Value::as_str)?
+            .trim()
+            .trim_end_matches('/');
+        if endpoint.starts_with("https://") || endpoint.starts_with("http://") {
+            return Some(endpoint.to_string());
+        }
+    }
+    None
+}
+
+fn resolve_pds_endpoint(did_doc: Option<&serde_json::Value>) -> String {
+    did_doc
+        .and_then(pds_endpoint_from_did_doc)
+        .unwrap_or_else(|| DEFAULT_PDS_ENDPOINT.to_string())
+}
+
+/// Fetch the account email and email-auth-factor status.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the session request fails.
+pub async fn fetch_account_email_info(agent: &ViewerAgent) -> Result<AccountEmailInfo, AppError> {
+    let session = agent.get_session().await.map_err(AppError::Settings)?;
+    Ok(AccountEmailInfo {
+        email: session.email,
+        email_auth_factor: session.email_auth_factor.unwrap_or(false),
+        email_confirmed: session.email_confirmed.unwrap_or(false),
+    })
+}
+
+/// Toggle the email two-factor requirement without changing the address.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the email is invalid or the request fails.
+pub async fn set_email_auth_factor(
+    agent: &ViewerAgent,
+    email: &str,
+    enabled: bool,
+) -> Result<AccountEmailInfo, AppError> {
+    let email = email.trim();
+    if email.is_empty() || email.len() > 320 || !email.contains('@') {
+        return Err(AppError::Settings("invalid email".into()));
+    }
+    let input = update_email::InputData {
+        email: email.to_string(),
+        email_auth_factor: Some(enabled),
+        token: None,
+    };
+    agent
+        .update_email(input.into())
+        .await
+        .map_err(AppError::Settings)?;
+    fetch_account_email_info(agent).await
+}
+
+/// Download the active account's repository as a base64 CAR export.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the export request fails or is too large.
+pub async fn export_repo_car(agent: &ViewerAgent) -> Result<String, AppError> {
+    let session = agent.get_session().await.map_err(AppError::Settings)?;
+    let did = session.did.as_str().to_string();
+    let did_doc = session
+        .did_doc
+        .as_ref()
+        .and_then(|doc| serde_json::to_value(doc).ok());
+    let endpoint = resolve_pds_endpoint(did_doc.as_ref());
+    let response = reqwest::Client::new()
+        .get(format!("{endpoint}/xrpc/com.atproto.sync.getRepo"))
+        .query(&[("did", did.as_str())])
+        .send()
+        .await
+        .map_err(|error| AppError::Settings(error.to_string()))?;
+    if !response.status().is_success() {
+        return Err(AppError::Settings(format!(
+            "repo export failed: {}",
+            response.status()
+        )));
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|error| AppError::Settings(error.to_string()))?;
+    if bytes.is_empty() {
+        return Err(AppError::Settings("repo export is empty".into()));
+    }
+    if bytes.len() > MAX_REPO_EXPORT_BYTES {
+        return Err(AppError::Settings("repo export is too large".into()));
+    }
+    use base64::Engine as _;
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+}
+
 /// List app passwords for the active account.
 ///
 /// # Errors
@@ -1082,6 +1201,24 @@ mod tests {
         assert!(validate_muted_word("  ").is_err());
         assert!(validate_muted_word(&"a".repeat(101)).is_err());
         assert_eq!(validate_muted_word(" spoil ").unwrap(), "spoil");
+    }
+
+    #[test]
+    fn resolves_pds_endpoint_from_did_doc() {
+        let doc = serde_json::json!({
+            "service": [
+                {"id": "#atproto_pds", "type": "AtprotoPersonalDataServer", "serviceEndpoint": "https://pds.example/"}
+            ]
+        });
+        assert_eq!(
+            pds_endpoint_from_did_doc(&doc).as_deref(),
+            Some("https://pds.example")
+        );
+        let invalid = serde_json::json!({
+            "service": [{"id": "#atproto_pds", "type": "AtprotoPersonalDataServer", "serviceEndpoint": "javascript:alert(1)"}]
+        });
+        assert_eq!(pds_endpoint_from_did_doc(&invalid), None);
+        assert_eq!(resolve_pds_endpoint(None), "https://bsky.social");
     }
 
     #[test]

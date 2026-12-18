@@ -25,6 +25,7 @@
     POLL_MAX_OPTIONS,
     QUOTE_RESTRICTIONS,
     REPLY_RESTRICTIONS,
+    SELF_LABEL_OPTIONS,
     type ComposeImage,
     type ComposeMode,
     type PollDuration,
@@ -34,6 +35,7 @@
     type StoredDraftImage,
   } from "$lib/domain/composeModel";
   import { settingsState } from "$lib/state/settings.svelte";
+  import { localPrefs } from "$lib/state/localPrefs.svelte";
   import {
     draftsState,
     loadDrafts,
@@ -90,6 +92,7 @@
   let pollDuration = $state<PollDuration>("1d");
   let replyRestriction = $state<ReplyRestriction>("everyone");
   let allowQuotes = $state(true);
+  let selfLabels = $state<string[]>([]);
   let postLang = $state("");
   let emojiOpen = $state(false);
   let gifOpen = $state(false);
@@ -127,6 +130,7 @@
       length <= maxLength &&
       !pollInvalid &&
       !pollConflict &&
+      !(localPrefs.requireAltText && altMissing) &&
       (mode === "quote" ||
         draft.trim().length > 0 ||
         images.length > 0 ||
@@ -206,6 +210,7 @@
       langs: postLang ? [postLang] : [],
       replyRestriction,
       allowQuotes,
+      selfLabels,
     };
   }
 
@@ -242,6 +247,7 @@
       settingsState.postInteraction?.replyRestriction ??
       "everyone";
     allowQuotes = stored.allowQuotes ?? true;
+    selfLabels = stored.selfLabels ?? [];
     postLang = stored.langs?.[0] ?? "";
     error = null;
     imageError = null;
@@ -421,6 +427,12 @@
     }
   }
 
+  function toggleSelfLabel(value: string) {
+    selfLabels = selfLabels.includes(value)
+      ? selfLabels.filter((item) => item !== value)
+      : [...selfLabels, value];
+  }
+
   function finishThread() {
     const did = draftAccount;
     if (did && draftId) removeDraft(did, draftId);
@@ -430,6 +442,7 @@
     replyRestriction =
       settingsState.postInteraction?.replyRestriction ?? "everyone";
     allowQuotes = true;
+    selfLabels = [];
     postLang = "";
     emojiOpen = false;
     gifOpen = false;
@@ -468,6 +481,7 @@
               langs: postLang ? [postLang] : undefined,
               replyRestriction,
               allowQuotes,
+              selfLabels,
             }
           : {}),
       });
@@ -476,6 +490,7 @@
       pollActive = false;
       pollOptions = ["", ""];
       pollDuration = "1d";
+      selfLabels = [];
       imageError = null;
       if (mode === "new") {
         threadRoot = threadRoot ?? created;
@@ -676,7 +691,12 @@
         </div>
       {/if}
       {#if altMissing}
-        <p class="mt-1 text-xs leading-relaxed text-ink-faint">
+        <p
+          class={cn(
+            "mt-1 text-xs leading-relaxed",
+            localPrefs.requireAltText ? "text-danger" : "text-ink-faint",
+          )}
+        >
           {t("compose.altMissing")}
         </p>
       {/if}
@@ -735,6 +755,27 @@
               {/each}
             </select>
           </label>
+        </div>
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">
+          <span class="mr-1 text-xs text-ink-muted">
+            {t("compose.selfLabels")}
+          </span>
+          {#each SELF_LABEL_OPTIONS as option (option.id)}
+            <button
+              type="button"
+              disabled={submitting}
+              aria-pressed={selfLabels.includes(option.id)}
+              onclick={() => toggleSelfLabel(option.id)}
+              class={cn(
+                "h-6 rounded-md border px-2 text-xs transition-colors disabled:opacity-60",
+                selfLabels.includes(option.id)
+                  ? "border-brand bg-brand-soft text-brand"
+                  : "border-line bg-panel text-ink-muted hover:text-ink",
+              )}
+            >
+              {t(option.labelKey)}
+            </button>
+          {/each}
         </div>
       {/if}
       <div class="mt-2 flex items-center gap-2">

@@ -17,30 +17,32 @@ still missing in UraraDesktop unless noted.
 - [x] Mute a thread — thread view/column toggle and muted notice implemented.
 - [x] Post likes / reposts / quotes lists — post menu opens a tabbed dialog
   with pagination.
-- [ ] Auto-translate / translate post — reference: tokimeki `lib/translate.ts`,
-  `lib/localTranslate.ts`, settings `AutoTranslateField.svelte`.
+- [x] Auto-translate / translate post — post menu translate with original/translation
+toggle, auto-translate for posts whose declared language differs from the target,
+and a translation language setting in local preferences.
 
 ## Medium priority
 
 - [ ] Advanced media viewer and player controls (gallery gestures, PiP, fullscreen,
   volume) — reference: tokimeki `lib/components/media/MediaLightbox.svelte`,
   `lib/components/video/*`. Target has a basic viewer and video embed.
-- [x] Advanced search filters (date range, language, from/mentions, sort) —
-  filter panel in the full search view. Exact-phrase/syntax helpers are still not
-  surfaced as dedicated controls.
-- [x] Extra profile tabs (feeds, lists, starter packs) — videos tab remains open.
+- [x] Advanced search filters (date range, language, from/mentions, sort, exact
+  phrase) — filter panel in the full search view.
+- [x] Extra profile tabs (feeds, lists, starter packs, videos) — videos tab fetches
+  author feed with the `posts_with_video_only` filter.
 - [x] Per-post reply gate and quote controls in the composer — reply restriction
   and quote gate selects; postgate record is created when quotes are disabled.
 - [x] Emoji and GIF pickers — local emoji grid and Klipy GIF search (requires
   `PUBLIC_KLIPY_API_KEY`).
 - [x] Profile links and image cropper — profile link display/editor and centered
   zoom cropping for avatar/banner. Live status remains open.
-- [ ] Content and media settings (require ALT text, autoplay, reduce motion, hide
-  reaction counts) — reference: Urara `settings/ContentAndMediaSettingsScreen.kt`.
-- [ ] Local keyword mute rules — reference: Urara `data/local/LocalMuteStore.kt`,
-  tokimeki `classes/keywordMuteState.svelte.ts`. Target uses server muted words only.
-- [ ] Privacy/account extras (repo export, email 2FA) — reference: Urara
-  `settings/PrivacyAndAccountScreen.kt`. Target has app passwords only.
+- [x] Content and media settings (require ALT text, autoplay, reduce motion, hide
+  reaction counts) — stored in local preferences and applied by the composer,
+  video embeds, post cards, and a global reduced-motion class.
+- [x] Local keyword mute rules — device-local keyword list layered on top of server
+  muted words, editable in the muted settings tab.
+- [x] Privacy/account extras (repo export, email 2FA) — CAR repository download
+  from the account tab and an email auth-factor toggle.
 - [x] Dedicated feeds discovery/search screen — `ExploreView` with local filter,
   reachable from search and the command palette.
 

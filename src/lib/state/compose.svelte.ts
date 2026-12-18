@@ -230,6 +230,10 @@ export async function publishPost(
       langs: options.langs && options.langs.length > 0 ? options.langs : undefined,
       replyRestriction: options.replyRestriction,
       allowQuotes: options.allowQuotes,
+      selfLabels:
+        options.selfLabels && options.selfLabels.length > 0
+          ? options.selfLabels
+          : undefined,
     });
     if (auth.status !== "ready" || auth.selection !== selection) {
       return created;
@@ -241,6 +245,7 @@ export async function publishPost(
       createdAt: new Date().toISOString(),
       text: trimmed,
       via: "Urara Desktop",
+      langs: options.langs,
       facets: null,
       embed: buildOptimisticEmbed(
         images,

@@ -17,6 +17,7 @@ export interface CreatePostInput {
   langs?: string[];
   replyRestriction?: ReplyRestriction;
   allowQuotes?: boolean;
+  selfLabels?: string[];
 }
 
 export function createPost(input: CreatePostInput): Promise<CreatedPost> {
@@ -35,6 +36,9 @@ export function createPost(input: CreatePostInput): Promise<CreatedPost> {
   }
   if (typeof input.allowQuotes === "boolean") {
     args.allowQuotes = input.allowQuotes;
+  }
+  if (input.selfLabels && input.selfLabels.length > 0) {
+    args.selfLabels = input.selfLabels;
   }
   if (input.poll) {
     args.poll = { options: input.poll.options, endsAt: input.poll.endsAt };

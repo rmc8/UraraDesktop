@@ -62,7 +62,33 @@ export interface PublishOptions {
   langs?: string[];
   replyRestriction?: ReplyRestriction;
   allowQuotes?: boolean;
+  selfLabels?: string[];
 }
+
+export const SELF_LABEL_VALUES = [
+  "porn",
+  "sexual",
+  "nudity",
+  "graphic-media",
+  "violence",
+  "hate",
+  "spam",
+] as const;
+
+export type SelfLabelValue = (typeof SELF_LABEL_VALUES)[number];
+
+export const SELF_LABEL_OPTIONS: {
+  id: SelfLabelValue;
+  labelKey: string;
+}[] = [
+  { id: "porn", labelKey: "compose.selfLabel.porn" },
+  { id: "sexual", labelKey: "compose.selfLabel.sexual" },
+  { id: "nudity", labelKey: "compose.selfLabel.nudity" },
+  { id: "graphic-media", labelKey: "compose.selfLabel.graphicMedia" },
+  { id: "violence", labelKey: "compose.selfLabel.violence" },
+  { id: "hate", labelKey: "compose.selfLabel.hate" },
+  { id: "spam", labelKey: "compose.selfLabel.spam" },
+];
 
 export const QUOTE_RESTRICTIONS: {
   id: boolean;
@@ -114,6 +140,7 @@ export interface StoredDraft {
   langs?: string[];
   replyRestriction?: ReplyRestriction;
   allowQuotes?: boolean;
+  selfLabels?: string[];
 }
 
 function storedImage(value: unknown): StoredDraftImage | null {
@@ -166,6 +193,13 @@ export function parseStoredDraft(raw: string | null): StoredDraft {
       : undefined;
     const allowQuotes =
       typeof data.allowQuotes === "boolean" ? data.allowQuotes : undefined;
+    const selfLabels = Array.isArray(data.selfLabels)
+      ? data.selfLabels.filter(
+          (item): item is string =>
+            typeof item === "string" &&
+            (SELF_LABEL_VALUES as readonly string[]).includes(item),
+        )
+      : undefined;
     return {
       text: typeof data.text === "string" ? data.text : "",
       images,
@@ -176,6 +210,7 @@ export function parseStoredDraft(raw: string | null): StoredDraft {
       langs,
       replyRestriction,
       allowQuotes,
+      selfLabels,
     };
   } catch {
     return { text: raw };

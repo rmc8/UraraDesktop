@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   contentWarningLabel,
   isPostHidden,
+  matchesLocalKeyword,
   matchesMutedWord,
 } from "$lib/domain/postFilter";
 import type { TimelinePost } from "$lib/domain/post";
@@ -109,6 +110,16 @@ describe("label visibility", () => {
         hiddenPosts: [post.id],
         mutedWords: [{ id: "1", value: "spoiler", targets: ["content"] }],
       }),
+    ).toBe(true);
+  });
+
+  it("hides posts matching local keyword rules", () => {
+    const post = makePost({ text: "Spoilers inside" });
+    expect(matchesLocalKeyword(post, [" spoilers "])).toBe(true);
+    expect(matchesLocalKeyword(post, [""])).toBe(false);
+    expect(matchesLocalKeyword(post, ["baseball"])).toBe(false);
+    expect(
+      isPostHidden(post, { localMutedKeywords: ["spoilers"] }),
     ).toBe(true);
   });
 });

@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_LOCAL_PREFS, parseLocalPrefs } from "$lib/domain/localPrefs";
+
+describe("parseLocalPrefs", () => {
+  it("returns defaults for missing or malformed storage", () => {
+    expect(parseLocalPrefs(null)).toEqual(DEFAULT_LOCAL_PREFS);
+    expect(parseLocalPrefs("{")).toEqual(DEFAULT_LOCAL_PREFS);
+    expect(parseLocalPrefs("[]")).toEqual(DEFAULT_LOCAL_PREFS);
+  });
+
+  it("keeps valid booleans and falls back per field", () => {
+    const parsed = parseLocalPrefs(
+      JSON.stringify({
+        requireAltText: true,
+        autoplayVideos: "yes",
+        hideReactionCounts: true,
+      }),
+    );
+    expect(parsed.requireAltText).toBe(true);
+    expect(parsed.autoplayVideos).toBe(false);
+    expect(parsed.hideReactionCounts).toBe(true);
+  });
+
+  it("cleans and deduplicates local keywords", () => {
+    const parsed = parseLocalPrefs(
+      JSON.stringify({
+        localMutedKeywords: [" spoiler ", "spoiler", "", 5, "baseball"],
+      }),
+    );
+    expect(parsed.localMutedKeywords).toEqual(["spoiler", "baseball"]);
+  });
+
+  it("validates the translation language tag", () => {
+    expect(
+      parseLocalPrefs(JSON.stringify({ translationLanguage: "ja" }))
+        .translationLanguage,
+    ).toBe("ja");
+    expect(
+      parseLocalPrefs(JSON.stringify({ translationLanguage: "zh-CN" }))
+        .translationLanguage,
+    ).toBe("zh-CN");
+    expect(
+      parseLocalPrefs(JSON.stringify({ translationLanguage: "bad tag!" }))
+        .translationLanguage,
+    ).toBe(DEFAULT_LOCAL_PREFS.translationLanguage);
+  });
+});

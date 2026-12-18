@@ -7,6 +7,15 @@ const POLL_COLLECTION: &str = "tech.tokimeki.poll.poll";
 const THREADGATE_COLLECTION: &str = "app.bsky.feed.threadgate";
 const POSTGATE_COLLECTION: &str = "app.bsky.feed.postgate";
 const REPLY_RESTRICTIONS: [&str; 4] = ["everyone", "following", "mentioned", "nobody"];
+const SELF_LABEL_VALUES: [&str; 7] = [
+    "porn",
+    "sexual",
+    "nudity",
+    "graphic-media",
+    "violence",
+    "hate",
+    "spam",
+];
 const POLL_OPTIONS_MIN: usize = 2;
 const POLL_OPTIONS_MAX: usize = 4;
 const POLL_OPTION_MAX_CHARS: usize = 80;
@@ -322,6 +331,23 @@ pub(super) fn build_post_record(
     build_post_record_with_poll(text, reply_root, reply_parent, quote, facets, images, None)
 }
 
+pub(super) fn validate_self_labels(labels: Option<&[String]>) -> Result<Vec<String>, String> {
+    let mut cleaned = Vec::new();
+    for raw in labels.unwrap_or(&[]) {
+        let label = raw.trim();
+        if label.is_empty() {
+            continue;
+        }
+        if !SELF_LABEL_VALUES.contains(&label) {
+            return Err("invalid self label".into());
+        }
+        if !cleaned.iter().any(|item| item == label) {
+            cleaned.push(label.to_string());
+        }
+    }
+    Ok(cleaned)
+}
+
 pub(super) fn validate_langs(langs: Option<&[String]>) -> Result<Vec<String>, String> {
     let mut cleaned = Vec::new();
     for raw in langs.unwrap_or(&[]) {
@@ -411,6 +437,7 @@ pub(super) fn build_post_record_with_poll(
         images,
         poll_embed,
         &[],
+        &[],
     )
 }
 
@@ -424,6 +451,7 @@ pub(super) fn build_post_record_with_options(
     images: &[UploadedImage],
     poll_embed: Option<serde_json::Value>,
     langs: &[String],
+    self_labels: &[String],
 ) -> Result<Unknown, String> {
     if images.len() > MAX_POST_IMAGES {
         return Err("too many images".into());
@@ -448,6 +476,16 @@ pub(super) fn build_post_record_with_options(
     }
     if !langs.is_empty() {
         record["langs"] = serde_json::json!(langs);
+    }
+    if !self_labels.is_empty() {
+        let values = self_labels
+            .iter()
+            .map(|label| serde_json::json!({ "val": label }))
+            .collect::<Vec<_>>();
+        record["labels"] = serde_json::json!({
+            "$type": "com.atproto.label.defs#selfLabels",
+            "values": values,
+        });
     }
     match (reply_root, reply_parent) {
         (Some(root), Some(parent)) => {
@@ -599,12 +637,14 @@ pub async fn create_post(
     langs: Option<&[String]>,
     reply_restriction: Option<&str>,
     allow_quotes: Option<bool>,
+    self_labels: Option<&[String]>,
 ) -> Result<CreatedPost, AppError> {
     let text = text.trim();
     if images.len() > MAX_POST_IMAGES {
         return Err(AppError::Compose("too many images".into()));
     }
     let langs = validate_langs(langs).map_err(AppError::Compose)?;
+    let self_labels = validate_self_labels(self_labels).map_err(AppError::Compose)?;
     let reply_restriction = reply_restriction.map(str::trim).unwrap_or("everyone");
     if !REPLY_RESTRICTIONS.contains(&reply_restriction) {
         return Err(AppError::Compose("invalid reply restriction".into()));
@@ -654,6 +694,7 @@ pub async fn create_post(
         &uploaded,
         poll_embed,
         &langs,
+        &self_labels,
     )
     .map_err(AppError::Compose)?;
     let collection =

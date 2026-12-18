@@ -4,13 +4,20 @@ import { mapWirePost, type WirePost } from "$lib/domain/feedWire";
 import type { TimelinePost } from "$lib/domain/post";
 import type { TimelineFeed } from "$lib/domain/timelineFeed";
 
-export type ProfilePostTab = "posts" | "media" | "replies" | "reposts" | "likes";
+export type ProfilePostTab =
+  | "posts"
+  | "media"
+  | "videos"
+  | "replies"
+  | "reposts"
+  | "likes";
 export type ProfileExtrasTab = "feeds" | "lists" | "starterPacks";
 export type ProfileTab = ProfilePostTab | ProfileExtrasTab;
 
 export const profileTabs: ProfileTab[] = [
   "posts",
   "media",
+  "videos",
   "replies",
   "reposts",
   "likes",
@@ -139,7 +146,7 @@ export function uniquePosts(posts: WirePost[]): TimelinePost[] {
 
 export function profileTabFeed(
   actor: string,
-  tab: Exclude<ProfilePostTab, "posts">,
+  tab: Exclude<ProfilePostTab, "posts" | "videos">,
 ): TimelineFeed {
   return { kind: tab, actor };
 }

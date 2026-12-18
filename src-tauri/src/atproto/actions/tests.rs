@@ -1,8 +1,8 @@
 use super::follow::build_follow_record;
 use super::post::{
     FacetCandidate, UploadedImage, build_poll_record, build_post_record,
-    build_post_record_with_poll, build_threadgate_record, decode_image, find_facets,
-    validate_langs,
+    build_post_record_with_options, build_post_record_with_poll, build_threadgate_record,
+    decode_image, find_facets, validate_langs, validate_self_labels,
 };
 use super::standard_site::build_standard_site_record;
 use super::*;
@@ -147,6 +147,32 @@ fn builds_post_records_for_replies_and_quotes() {
         cid: "not-a-cid".into(),
     };
     assert!(build_post_record("Hi", None, None, Some(&bad), vec![], &[]).is_err());
+}
+
+#[test]
+fn validates_and_embeds_self_labels() {
+    assert_eq!(
+        validate_self_labels(Some(&["sexual".into(), "sexual".into()])).unwrap(),
+        vec!["sexual".to_string()]
+    );
+    assert!(validate_self_labels(Some(&["unknown".into()])).is_err());
+    assert!(validate_self_labels(None).unwrap().is_empty());
+
+    let record = build_post_record_with_options(
+        "Labeled",
+        None,
+        None,
+        None,
+        vec![],
+        &[],
+        None,
+        &[],
+        &["nudity".to_string()],
+    )
+    .unwrap();
+    let json = serde_json::to_value(record).unwrap();
+    assert_eq!(json["labels"]["$type"], "com.atproto.label.defs#selfLabels");
+    assert_eq!(json["labels"]["values"][0]["val"], "nudity");
 }
 
 #[test]

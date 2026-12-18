@@ -133,6 +133,9 @@ function invokeProfilePage(
   if (tab === "posts") {
     return getAuthorFeed(actor, cursor);
   }
+  if (tab === "videos") {
+    return getAuthorFeed(actor, cursor, "posts_with_video_only");
+  }
   return getTimelinePage(profileTabFeed(actor, tab), cursor);
 }
 

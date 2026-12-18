@@ -35,6 +35,7 @@ import {
 } from "$lib/state/settings.svelte";
 import { clearThread } from "$lib/state/thread.svelte";
 import { switchThreadMuteAccount } from "$lib/state/threadMute.svelte";
+import { clearTranslations } from "$lib/state/translation.svelte";
 import {
   clearTimeline,
   hydrateCachedTimelines,
@@ -93,6 +94,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearExploreFeeds();
           clearThread();
           switchThreadMuteAccount(auth.account?.did ?? null);
+          clearTranslations();
           clearStarterPack();
           clearCompose();
           clearPostActions();

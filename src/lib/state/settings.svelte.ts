@@ -1,6 +1,7 @@
 import * as api from "$lib/api/settings";
 import { toAppError } from "$lib/domain/errors";
 import type {
+  AccountEmailInfo,
   AppNotificationPrefs,
   AppPasswordSummary,
   ChatNotificationPrefName,
@@ -51,6 +52,7 @@ export const settingsState = $state<{
   display: DisplaySettings | null;
   content: ContentSettings | null;
   hiddenPosts: string[] | null;
+  accountEmail: AccountEmailInfo | null;
   appPasswords: AppPasswordSummary[] | null;
   errors: Partial<Record<SettingsTab, string>>;
 }>({
@@ -65,6 +67,7 @@ export const settingsState = $state<{
   display: null,
   content: null,
   hiddenPosts: null,
+  accountEmail: null,
   appPasswords: null,
   errors: {},
 });
@@ -85,6 +88,7 @@ export function clearSettings(): void {
   settingsState.display = null;
   settingsState.content = null;
   settingsState.hiddenPosts = null;
+  settingsState.accountEmail = null;
   settingsState.appPasswords = null;
   settingsState.errors = {};
 }
@@ -104,6 +108,7 @@ export async function loadSettings(): Promise<void> {
     api.listAppPasswords(),
     api.getHiddenPosts(),
     api.getPostInteractionPrefs(),
+    api.getAccountEmailInfo(),
   ]);
   if (auth.status !== "ready" || auth.selection !== selection) return;
   const [
@@ -116,6 +121,7 @@ export async function loadSettings(): Promise<void> {
     passwords,
     hidden,
     post,
+    emailInfo,
   ] = results;
   if (notif.status === "fulfilled") settingsState.notificationPrefs = notif.value;
   else
@@ -157,6 +163,8 @@ export async function loadSettings(): Promise<void> {
   if (post.status === "fulfilled") settingsState.postInteraction = post.value;
   else
     settingsState.errors.post = formatError(post.reason, "settings.loadError");
+  if (emailInfo.status === "fulfilled")
+    settingsState.accountEmail = emailInfo.value;
   settingsState.loaded = true;
   settingsState.loading = false;
 }
@@ -301,6 +309,14 @@ export function setContentLabelVisibility(
 ): Promise<boolean> {
   return runAction(`content:${label}`, "content", async () => {
     settingsState.content = await api.updateContentLabelPref(label, visibility);
+  });
+}
+
+export function setEmailAuthFactor(enabled: boolean): Promise<boolean> {
+  return runAction("account:email2fa", "account", async () => {
+    const email = settingsState.accountEmail?.email;
+    if (!email) return;
+    settingsState.accountEmail = await api.updateEmailAuthFactor(email, enabled);
   });
 }
 

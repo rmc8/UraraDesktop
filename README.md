@@ -147,6 +147,9 @@ src-tauri/                    Tauri + Rust backend
 - [x] Advanced search filters, dedicated Explore view, and profile feeds/lists tabs
 - [x] Emoji and GIF pickers, per-post quote gates, profile links, and image cropping
 - [x] Draft GitHub Releases workflow for `v*` tags
+- [x] Post translation, self-labels, local keyword mutes, and content/media preferences
+- [x] Email 2FA toggle and CAR repository export in account settings
+- [x] Profile videos tab and exact-phrase search filter
 - [x] Repost menu with quote posting
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)

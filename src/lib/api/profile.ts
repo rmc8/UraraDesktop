@@ -12,7 +12,15 @@ export function getProfile(actor: string): Promise<ProfileSummary> {
 export function getAuthorFeed(
   actor: string,
   cursor: string | null,
+  filter?: string,
 ): Promise<WireTimelinePage> {
+  if (filter) {
+    return invoke<WireTimelinePage>("get_author_feed", {
+      actor,
+      cursor,
+      filter,
+    });
+  }
   return invoke<WireTimelinePage>("get_author_feed", { actor, cursor });
 }
 

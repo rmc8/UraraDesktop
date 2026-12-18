@@ -251,6 +251,19 @@
                 {/each}
               </select>
             </label>
+            <label
+              class="flex items-center gap-2 md:col-span-2 md:self-end md:pb-1 text-xs text-ink-muted"
+            >
+              <input
+                type="checkbox"
+                checked={searchState.filters.exactPhrase}
+                onchange={(event) =>
+                  (searchState.filters.exactPhrase =
+                    event.currentTarget.checked)}
+                class="size-3.5 accent-[var(--u-brand)]"
+              />
+              <span>{t("search.exactPhrase")}</span>
+            </label>
             <div class="flex items-end md:col-span-3 md:justify-end">
               <button
                 type="button"
