@@ -108,11 +108,19 @@ trust() {
   fi
   cat >&2 <<EOF
 Could not add the certificate to the user trust settings from this terminal.
-Run the admin-trust command once instead (it asks for your login password):
+This usually means the shell has no GUI authorization session (IDE terminal,
+SSH, CI, etc.). Try one of these instead:
 
-  scripts/macos-dev-signing.sh trust-admin
+1. Run this script from the macOS Terminal.app (not an IDE terminal or SSH):
+     scripts/macos-dev-signing.sh trust
+   Or run the admin-trust command once (asks for your login password):
+     scripts/macos-dev-signing.sh trust-admin
 
-Or open "$CERT" in Keychain Access and set Code Signing to Always Trust.
+2. Open "$CERT" in Keychain Access, expand Trust, and set Code Signing to
+   "Always Trust" for the "Urara Desktop Dev" certificate.
+
+3. If trust cannot be applied on this machine, fall back to ad-hoc signing and
+   accept a Keychain permission prompt after each rebuild.
 EOF
   exit 1
 }
