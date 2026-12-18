@@ -230,21 +230,6 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
           <QuickFilterBar />
         {/if}
 
-        {#if auth.status === "ready" && auth.account}
-          <div class="shrink-0 border-b border-line bg-canvas">
-            <div class="mx-auto w-full max-w-content px-6 py-2">
-              <Button
-                size="sm"
-                onclick={openComposer}
-                class="h-8 w-full gap-1.5 rounded-lg px-3 text-xs"
-              >
-                <Pen class="size-3.5" aria-hidden="true" />
-                {t("sidebar.compose")}
-              </Button>
-            </div>
-          </div>
-        {/if}
-
         <div
           bind:this={feedScroller}
           {@attach scrollMemory(timelineScrollKey)}
@@ -263,6 +248,19 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
             </div>
           {/if}
           <div class="mx-auto w-full max-w-content">
+            {#if auth.status === "ready" && auth.account}
+              <div class="border-b border-line px-6 py-2">
+                <Button
+                  size="sm"
+                  onclick={openComposer}
+                  class="h-8 w-full gap-1.5 rounded-lg px-3 text-xs"
+                >
+                  <Pen class="size-3.5" aria-hidden="true" />
+                  {t("sidebar.compose")}
+                </Button>
+              </div>
+            {/if}
+
             {#if feedState === "ready"}
               {#if visiblePosts.length === 0 && posts.length > 0}
                 <TimelineState message={t("timeline.filteredEmpty")} />
