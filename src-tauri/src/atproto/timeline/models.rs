@@ -136,6 +136,8 @@ pub struct TimelinePost {
     pub cid: String,
     pub author: PostAuthor,
     pub created_at: String,
+    /// When the AppView first indexed the post (unchanged by edits).
+    pub indexed_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edited_at: Option<String>,
     pub text: String,
@@ -162,6 +164,9 @@ pub struct TimelinePost {
     pub like_uri: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repost_uri: Option<String>,
+    /// CID of the quoted record stored in this post's record embed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quoted_cid: Option<String>,
 }
 
 /// Author fields shown on a timeline post.
@@ -266,12 +271,15 @@ pub enum PostFacetFeature {
 #[serde(rename_all = "camelCase")]
 pub struct QuotedPost {
     pub uri: String,
+    pub cid: String,
     pub author: PostAuthor,
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub facets: Option<Vec<PostFacet>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edited_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<Box<PostEmbed>>,
 }

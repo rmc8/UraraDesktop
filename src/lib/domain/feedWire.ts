@@ -23,10 +23,12 @@ export interface WireAuthor {
 
 export interface WireQuotedPost {
   uri: string;
+  cid?: string | null;
   author: WireAuthor;
   text: string;
   facets?: PostFacet[] | null;
   createdAt?: string | null;
+  editedAt?: string | null;
   media?: WireExternalEmbed | ImagesEmbed | VideoEmbed | null;
 }
 
@@ -59,6 +61,7 @@ export interface WirePost {
   cid?: string;
   author: WireAuthor;
   createdAt: string;
+  indexedAt?: string | null;
   editedAt?: string | null;
   text: string;
   langs?: string[] | null;
@@ -76,6 +79,7 @@ export interface WirePost {
   repostedBy?: string | null;
   likeUri?: string | null;
   repostUri?: string | null;
+  quotedCid?: string | null;
 }
 
 export interface WireTimelinePage {
@@ -99,10 +103,12 @@ export function mapWireAuthor(author: WireAuthor): PostAuthor {
 function mapWireQuotedPost(quoted: WireQuotedPost): QuotedPost {
   return {
     uri: quoted.uri,
+    cid: quoted.cid,
     author: mapWireAuthor(quoted.author),
     text: quoted.text,
     facets: quoted.facets,
     createdAt: quoted.createdAt,
+    editedAt: quoted.editedAt,
     media: quoted.media
       ? (mapWireMedia(quoted.media) as QuotedPost["media"])
       : quoted.media,
@@ -146,6 +152,7 @@ export function mapWirePost(post: WirePost): TimelinePost {
     cid: post.cid,
     author: mapWireAuthor(post.author),
     createdAt: post.createdAt,
+    indexedAt: post.indexedAt ?? null,
     editedAt: post.editedAt ?? null,
     text: post.text,
     langs: post.langs,
@@ -163,5 +170,6 @@ export function mapWirePost(post: WirePost): TimelinePost {
     repostedBy: post.repostedBy ?? null,
     likeUri: post.likeUri,
     repostUri: post.repostUri,
+    quotedCid: post.quotedCid ?? null,
   };
 }
