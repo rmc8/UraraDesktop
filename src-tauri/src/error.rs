@@ -67,6 +67,8 @@ pub enum AppError {
     ChatAccountSuspended(String),
     #[error("Translation failed: {0}")]
     Translate(String),
+    #[error("Desktop notification failed: {0}")]
+    Notification(String),
 }
 
 impl AppError {
@@ -102,6 +104,7 @@ impl AppError {
             Self::ChatRecipientNotFound(_) => "chatRecipientNotFound",
             Self::ChatAccountSuspended(_) => "chatAccountSuspended",
             Self::Translate(_) => "translate",
+            Self::Notification(_) => "notification",
         }
     }
 
@@ -132,7 +135,8 @@ impl AppError {
             | Self::ChatBlockedSubject(detail)
             | Self::ChatRecipientNotFound(detail)
             | Self::ChatAccountSuspended(detail)
-            | Self::Translate(detail) => Some(detail),
+            | Self::Translate(detail)
+            | Self::Notification(detail) => Some(detail),
             Self::IncompleteCallback
             | Self::NotAuthenticated
             | Self::OAuthNotStarted

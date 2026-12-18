@@ -23,25 +23,25 @@ use serde::Serialize;
 
 use crate::atproto::timeline::is_http_url;
 use crate::atproto::viewer::ViewerAgent;
+use crate::atproto::xrpc_error::XrpcError;
 use crate::error::AppError;
 
-/// Map a chat XRPC error message to a code-specific [`AppError`] when the
+/// Map a chat XRPC error to a code-specific [`AppError`] when the
 /// server error name is known, otherwise keep the generic chat error.
-fn chat_error(error: String) -> AppError {
-    if error.contains("NotFollowedBySender") {
-        AppError::ChatNotFollowedBySender(error)
-    } else if error.contains("MessagesDisabled") {
-        AppError::ChatMessagesDisabled(error)
-    } else if error.contains("BlockedActor") {
-        AppError::ChatBlockedActor(error)
-    } else if error.contains("BlockedSubject") {
-        AppError::ChatBlockedSubject(error)
-    } else if error.contains("RecipientNotFound") {
-        AppError::ChatRecipientNotFound(error)
-    } else if error.contains("AccountSuspended") {
-        AppError::ChatAccountSuspended(error)
-    } else {
-        AppError::Chat(error)
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "used directly as a map_err handler"
+)]
+fn chat_error(error: XrpcError) -> AppError {
+    let message = error.to_string();
+    match error.name() {
+        Some("NotFollowedBySender") => AppError::ChatNotFollowedBySender(message),
+        Some("MessagesDisabled") => AppError::ChatMessagesDisabled(message),
+        Some("BlockedActor") => AppError::ChatBlockedActor(message),
+        Some("BlockedSubject") => AppError::ChatBlockedSubject(message),
+        Some("RecipientNotFound") => AppError::ChatRecipientNotFound(message),
+        Some("AccountSuspended") => AppError::ChatAccountSuspended(message),
+        _ => AppError::Chat(message),
     }
 }
 
@@ -1109,10 +1109,16 @@ mod tests {
             ("AccountSuspended", "chatAccountSuspended"),
         ];
         for (name, code) in cases {
-            let error = chat_error(format!("xrpc response error: 400 {name}: detail"));
+            let error = chat_error(XrpcError::from_parts(
+                Some(name),
+                format!("xrpc response error: 400 {name}: detail"),
+            ));
             assert_eq!(error.code(), code);
         }
-        let generic = chat_error("xrpc response error: 500 InternalServerError".into());
+        let generic = chat_error(XrpcError::from_parts(
+            None,
+            "xrpc response error: 500 InternalServerError",
+        ));
         assert_eq!(generic.code(), "chat");
     }
 

@@ -1,3 +1,4 @@
+#[cfg(debug_assertions)]
 pub(crate) mod dev_login;
 pub(crate) mod session_store;
 
@@ -75,6 +76,7 @@ pub struct AuthService {
     client: OAuth,
     redirect_uri: String,
     state: Mutex<AuthState>,
+    refresh: Mutex<()>,
 }
 
 impl AuthService {
@@ -122,11 +124,11 @@ impl AuthService {
             client,
             redirect_uri,
             state: Mutex::new(AuthState::default()),
+            refresh: Mutex::new(()),
         };
         service.restore_saved_accounts().await;
-        if cfg!(debug_assertions) {
-            service.auto_login_dev_accounts().await;
-        }
+        #[cfg(debug_assertions)]
+        service.auto_login_dev_accounts().await;
         Ok(service)
     }
 
@@ -263,6 +265,7 @@ impl AuthService {
     /// refresh for both OAuth and app-password sessions, then re-fetches the
     /// profile.
     pub async fn refresh_session(&self) -> Result<AccountSummary, AppError> {
+        let _guard = self.refresh.lock().await;
         let (did, agent) = {
             let state = self.state.lock().await;
             let did = state.active.clone().ok_or(AppError::NotAuthenticated)?;
@@ -395,6 +398,7 @@ impl AuthService {
     /// `.env` so manual QA does not start with repeated password logins. The
     /// first account becomes active; failures are counted without logging
     /// handles or credentials.
+    #[cfg(debug_assertions)]
     async fn auto_login_dev_accounts(&self) {
         let accounts = crate::auth::dev_login::load_dev_accounts();
         if accounts.is_empty() {

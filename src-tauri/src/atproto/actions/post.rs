@@ -1002,24 +1002,6 @@ fn validate_poll_ends_at(ends_at: &str) -> Result<String, String> {
     Ok(ends_at.to_string())
 }
 
-fn generate_poll_rkey() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    const ALPHABET: &[u8; 32] = b"234567abcdefghijklmnopqrstuvwxyz";
-    let micros = u64::try_from(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or_default(|duration| duration.as_micros()),
-    )
-    .unwrap_or(u64::MAX);
-    let mut value = (micros << 10) & 0x7FFF_FFFF_FFFF_FC00;
-    let mut out = [0u8; 13];
-    for index in (0..13).rev() {
-        out[index] = ALPHABET[usize::try_from(value & 31).unwrap_or(0)];
-        value >>= 5;
-    }
-    String::from_utf8_lossy(&out).to_string()
-}
-
 fn build_poll_embed(url: &str, options: &[String]) -> serde_json::Value {
     let title = format!(
         "Poll: {}",
@@ -1137,7 +1119,7 @@ pub async fn create_post(
         }
         let options = validate_poll_options(&poll.options).map_err(AppError::Compose)?;
         let ends_at = validate_poll_ends_at(&poll.ends_at).map_err(AppError::Compose)?;
-        let rkey = generate_poll_rkey();
+        let rkey = crate::atproto::id::tid_like_key(0);
         let url = format!(
             "https://poll.tokimeki.tech/p/{}/{}?options={}",
             did.as_str(),

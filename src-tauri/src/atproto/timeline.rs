@@ -425,24 +425,6 @@ pub async fn fetch_explore_feeds(agent: &ViewerAgent) -> Result<Vec<ExploreFeedS
     Ok(feeds)
 }
 
-fn generate_saved_feed_id(offset: u64) -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    const ALPHABET: &[u8; 32] = b"234567abcdefghijklmnopqrstuvwxyz";
-    let micros = u64::try_from(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or_default(|duration| duration.as_micros()),
-    )
-    .unwrap_or(u64::MAX);
-    let mut value = ((micros.wrapping_add(offset)) << 10) & 0x7FFF_FFFF_FFFF_FC00;
-    let mut out = [0u8; 13];
-    for index in (0..13).rev() {
-        out[index] = ALPHABET[usize::try_from(value & 31).unwrap_or(0)];
-        value >>= 5;
-    }
-    String::from_utf8_lossy(&out).to_string()
-}
-
 /// Persist the order and pinned state of saved feeds via `putPreferences`.
 ///
 /// # Errors
@@ -466,7 +448,7 @@ pub async fn update_saved_feeds(
             continue;
         }
         let id = if item.id.trim().is_empty() || item.id.starts_with("legacy-") {
-            generate_saved_feed_id(u64::try_from(index).unwrap_or(u64::MAX))
+            crate::atproto::id::tid_like_key(u64::try_from(index).unwrap_or(u64::MAX))
         } else {
             item.id.trim().to_string()
         };

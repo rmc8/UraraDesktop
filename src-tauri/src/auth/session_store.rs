@@ -57,6 +57,9 @@ pub struct AccountDirectory {
 /// binary), and so OAuth lookups do not hit the keychain on every API call.
 static CACHE: LazyLock<Mutex<StoredAccounts>> =
     LazyLock::new(|| Mutex::new(StoredAccounts::default()));
+/// Serializes keychain writes so a newer snapshot cannot be overwritten by an
+/// earlier snapshot that finishes its blocking write later.
+static PERSIST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Persists OAuth sessions and `DPoP` keys per DID in the OS keychain.
 #[derive(Clone, Copy, Debug, Default)]
@@ -199,10 +202,13 @@ impl Store<Did, Session> for KeychainSessionStore {
 impl SessionStore for KeychainSessionStore {}
 
 fn cache() -> MutexGuard<'static, StoredAccounts> {
+    // The critical sections only clone or replace plain map values, so a
+    // poisoned lock cannot leave the cache in an inconsistent state.
     CACHE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 async fn persist() -> Result<(), SessionStoreError> {
+    let _guard = PERSIST_LOCK.lock().await;
     let snapshot = cache().clone();
     let json = serde_json::to_string(&snapshot)?;
     match run_blocking(move || write_store(&json)).await {

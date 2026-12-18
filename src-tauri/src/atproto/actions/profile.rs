@@ -74,7 +74,7 @@ async fn load_profile_record(
 ) -> Result<(Nsid, RecordKey, Map<String, Value>), AppError> {
     let (collection, rkey) = profile_collection_and_key()?;
     let existing = match agent
-        .get_record(
+        .get_record_optional(
             get_record::ParametersData {
                 cid: None,
                 collection: collection.clone(),
@@ -84,15 +84,11 @@ async fn load_profile_record(
             .into(),
         )
         .await
+        .map_err(AppError::Profile)?
     {
-        Ok(output) => serde_json::to_value(&output.value)
+        Some(output) => serde_json::to_value(&output.value)
             .map_err(|error| AppError::Profile(error.to_string()))?,
-        Err(error)
-            if error.contains("RecordNotFound") || error.contains("Could not locate record") =>
-        {
-            Value::Object(Map::new())
-        }
-        Err(error) => return Err(AppError::Profile(error)),
+        None => Value::Object(Map::new()),
     };
     let mut record = existing.as_object().cloned().unwrap_or_default();
     record.insert("$type".into(), serde_json::json!(PROFILE_COLLECTION));

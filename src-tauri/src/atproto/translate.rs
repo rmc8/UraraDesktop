@@ -34,7 +34,12 @@ pub async fn translate_text(text: &str, target_lang: &str) -> Result<String, App
         return Err(AppError::Translate("text is too long".into()));
     }
     let target = validate_target_lang(target_lang).map_err(AppError::Translate)?;
-    let response = reqwest::Client::new()
+    let client = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|error| AppError::Translate(error.to_string()))?;
+    let response = client
         .get(ENDPOINT)
         .query(&[
             ("client", "gtx"),

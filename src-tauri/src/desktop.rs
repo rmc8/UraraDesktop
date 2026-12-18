@@ -11,6 +11,8 @@ use tauri::{
 };
 use tauri_plugin_notification::NotificationExt;
 
+use crate::error::AppError;
+
 const MIN_WIDTH: u32 = 760;
 const MIN_HEIGHT: u32 = 560;
 
@@ -319,7 +321,7 @@ pub fn show_desktop_notification(
     body: &str,
     target: &str,
     subject: Option<&str>,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     if let Ok(mut targets) = notification_targets().lock() {
         if targets.len() >= 64 {
             targets.clear();
@@ -332,7 +334,7 @@ pub fn show_desktop_notification(
         .title(title)
         .body(body)
         .show()
-        .map_err(|error| error.to_string())
+        .map_err(|error| AppError::Notification(error.to_string()))
 }
 
 fn setup_notifications(app: &mut App) {

@@ -370,8 +370,8 @@ pub async fn fetch_chat_settings(agent: &ViewerAgent) -> Result<ChatSettings, Ap
         repo,
         rkey,
     };
-    match agent.get_record(params.into()).await {
-        Ok(output) => {
+    match agent.get_record_optional(params.into()).await {
+        Ok(Some(output)) => {
             let data = ChatDeclarationData::try_from_unknown(output.value)
                 .map_err(|error| AppError::Settings(error.to_string()))?;
             Ok(ChatSettings {
@@ -381,11 +381,7 @@ pub async fn fetch_chat_settings(agent: &ViewerAgent) -> Result<ChatSettings, Ap
                     .unwrap_or_else(|| "following".to_string()),
             })
         }
-        Err(error)
-            if error.contains("RecordNotFound") || error.contains("Could not locate record") =>
-        {
-            Ok(default_chat_settings())
-        }
+        Ok(None) => Ok(default_chat_settings()),
         Err(error) => Err(AppError::Settings(error)),
     }
 }
@@ -457,7 +453,7 @@ pub async fn fetch_chat_notification_prefs(
     let output = agent
         .chat_notification_get_preferences()
         .await
-        .map_err(AppError::Settings)?;
+        .map_err(|error| AppError::Settings(error.to_string()))?;
     Ok(map_chat_notification_prefs(&output.preferences))
 }
 
@@ -497,7 +493,7 @@ pub async fn update_chat_notification_pref(
     let output = agent
         .chat_notification_put_preferences(data.into())
         .await
-        .map_err(AppError::Settings)?;
+        .map_err(|error| AppError::Settings(error.to_string()))?;
     Ok(map_chat_notification_prefs(&output.preferences))
 }
 
@@ -1080,31 +1076,9 @@ pub struct AccountEmailInfo {
 const DEFAULT_PDS_ENDPOINT: &str = "https://bsky.social";
 const MAX_REPO_EXPORT_BYTES: usize = 100 * 1024 * 1024;
 
-fn pds_endpoint_from_did_doc(value: &serde_json::Value) -> Option<String> {
-    let services = value.get("service")?.as_array()?;
-    for service in services {
-        let service_type = service.get("type").and_then(serde_json::Value::as_str);
-        let service_id = service.get("id").and_then(serde_json::Value::as_str);
-        let is_pds = service_type.is_some_and(|kind| kind.contains("AtprotoPersonalDataServer"))
-            || service_id.is_some_and(|id| id.ends_with("#atproto_pds"));
-        if !is_pds {
-            continue;
-        }
-        let endpoint = service
-            .get("serviceEndpoint")
-            .and_then(serde_json::Value::as_str)?
-            .trim()
-            .trim_end_matches('/');
-        if endpoint.starts_with("https://") || endpoint.starts_with("http://") {
-            return Some(endpoint.to_string());
-        }
-    }
-    None
-}
-
 fn resolve_pds_endpoint(did_doc: Option<&serde_json::Value>) -> String {
     did_doc
-        .and_then(pds_endpoint_from_did_doc)
+        .and_then(crate::atproto::pds::pds_endpoint_string)
         .unwrap_or_else(|| DEFAULT_PDS_ENDPOINT.to_string())
 }
 
@@ -1161,7 +1135,12 @@ pub async fn export_repo_car(agent: &ViewerAgent) -> Result<String, AppError> {
         .as_ref()
         .and_then(|doc| serde_json::to_value(doc).ok());
     let endpoint = resolve_pds_endpoint(did_doc.as_ref());
-    let response = reqwest::Client::new()
+    let client = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(120))
+        .build()
+        .map_err(|error| AppError::Settings(error.to_string()))?;
+    let response = client
         .get(format!("{endpoint}/xrpc/com.atproto.sync.getRepo"))
         .query(&[("did", did.as_str())])
         .send()
@@ -1600,13 +1579,13 @@ mod tests {
             ]
         });
         assert_eq!(
-            pds_endpoint_from_did_doc(&doc).as_deref(),
+            crate::atproto::pds::pds_endpoint_string(&doc).as_deref(),
             Some("https://pds.example")
         );
         let invalid = serde_json::json!({
             "service": [{"id": "#atproto_pds", "type": "AtprotoPersonalDataServer", "serviceEndpoint": "javascript:alert(1)"}]
         });
-        assert_eq!(pds_endpoint_from_did_doc(&invalid), None);
+        assert_eq!(crate::atproto::pds::pds_endpoint_string(&invalid), None);
         assert_eq!(resolve_pds_endpoint(None), "https://bsky.social");
     }
 

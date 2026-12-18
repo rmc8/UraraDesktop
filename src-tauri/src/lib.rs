@@ -1565,7 +1565,7 @@ fn show_desktop_notification(
     target: String,
     subject: Option<String>,
     app: tauri::AppHandle,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     desktop::show_desktop_notification(&app, id, &title, &body, &target, subject.as_deref())
 }
 
