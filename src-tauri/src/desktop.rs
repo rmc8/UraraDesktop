@@ -16,12 +16,26 @@ use crate::error::AppError;
 const MIN_WIDTH: u32 = 760;
 const MIN_HEIGHT: u32 = 560;
 
-#[derive(Clone, Copy, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct WindowGeometry {
     x: i32,
     y: i32,
     width: u32,
     height: u32,
+}
+
+impl WindowGeometry {
+    fn intersects(self, other: Self) -> bool {
+        let left = i64::from(self.x);
+        let top = i64::from(self.y);
+        let right = left + i64::from(self.width);
+        let bottom = top + i64::from(self.height);
+        let other_left = i64::from(other.x);
+        let other_top = i64::from(other.y);
+        let other_right = other_left + i64::from(other.width);
+        let other_bottom = other_top + i64::from(other.height);
+        right > other_left && left < other_right && bottom > other_top && top < other_bottom
+    }
 }
 
 static GEOMETRY: OnceLock<Mutex<Option<WindowGeometry>>> = OnceLock::new();
@@ -72,18 +86,12 @@ fn restore_window(app: &App, geometry: WindowGeometry) {
         monitors.iter().any(|monitor| {
             let origin = monitor.position();
             let size = monitor.size();
-            let left = i64::from(geometry.x);
-            let top = i64::from(geometry.y);
-            let right = left + i64::from(geometry.width);
-            let bottom = top + i64::from(geometry.height);
-            let monitor_left = i64::from(origin.x);
-            let monitor_top = i64::from(origin.y);
-            let monitor_right = monitor_left + i64::from(size.width);
-            let monitor_bottom = monitor_top + i64::from(size.height);
-            right > monitor_left
-                && left < monitor_right
-                && bottom > monitor_top
-                && top < monitor_bottom
+            geometry.intersects(WindowGeometry {
+                x: origin.x,
+                y: origin.y,
+                width: size.width,
+                height: size.height,
+            })
         })
     });
     if visible {
@@ -396,5 +404,34 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
             save_window_state(window.app_handle());
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WindowGeometry;
+
+    fn rect(x: i32, y: i32, width: u32, height: u32) -> WindowGeometry {
+        WindowGeometry {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn detects_overlapping_window_and_monitor() {
+        assert!(rect(100, 100, 800, 600).intersects(rect(0, 0, 1920, 1080)));
+        assert!(rect(-500, 100, 800, 600).intersects(rect(0, 0, 1920, 1080)));
+        assert!(rect(1919, 0, 1, 1).intersects(rect(0, 0, 1920, 1080)));
+    }
+
+    #[test]
+    fn rejects_offscreen_and_extreme_geometry_without_overflow() {
+        assert!(!rect(1920, 0, 800, 600).intersects(rect(0, 0, 1920, 1080)));
+        assert!(!rect(-800, 0, 800, 600).intersects(rect(0, 0, 1920, 1080)));
+        assert!(!rect(i32::MAX, 0, u32::MAX, u32::MAX).intersects(rect(0, 0, 1920, 1080)));
+        assert!(!rect(0, 0, 1920, 1080).intersects(rect(i32::MIN, i32::MIN, 1, 1)));
     }
 }

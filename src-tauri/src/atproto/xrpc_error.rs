@@ -62,3 +62,53 @@ impl Display for XrpcError {
 }
 
 impl std::error::Error for XrpcError {}
+
+#[cfg(test)]
+mod tests {
+    use super::XrpcError;
+    use atrium_api::com::atproto::repo::get_record;
+    use atrium_api::xrpc::error::{ErrorResponseBody, XrpcError as AtriumXrpcError, XrpcErrorKind};
+    use atrium_api::xrpc::http::StatusCode;
+
+    fn xrpc_response(
+        kind: XrpcErrorKind<get_record::Error>,
+    ) -> atrium_api::xrpc::Error<get_record::Error> {
+        atrium_api::xrpc::Error::XrpcResponse(AtriumXrpcError {
+            status: StatusCode::BAD_REQUEST,
+            error: Some(kind),
+        })
+    }
+
+    #[test]
+    fn extracts_name_from_undefined_error_body() {
+        let error = xrpc_response(XrpcErrorKind::Undefined(ErrorResponseBody {
+            error: Some("RecordNotFound".into()),
+            message: Some("Could not locate record".into()),
+        }));
+        let error = XrpcError::from_atrium(error);
+        assert_eq!(error.name(), Some("RecordNotFound"));
+        assert!(error.is_record_not_found());
+        assert!(error.to_string().contains("RecordNotFound"));
+    }
+
+    #[test]
+    fn extracts_name_from_custom_error_variant() {
+        let error = xrpc_response(XrpcErrorKind::Custom(get_record::Error::RecordNotFound(
+            Some("not here".into()),
+        )));
+        let error = XrpcError::from_atrium(error);
+        assert_eq!(error.name(), Some("RecordNotFound"));
+        assert!(error.is_record_not_found());
+    }
+
+    #[test]
+    fn keeps_other_errors_unclassified() {
+        let error = xrpc_response(XrpcErrorKind::Undefined(ErrorResponseBody {
+            error: Some("InvalidRequest".into()),
+            message: Some("bad input".into()),
+        }));
+        let error = XrpcError::from_atrium(error);
+        assert_eq!(error.name(), Some("InvalidRequest"));
+        assert!(!error.is_record_not_found());
+    }
+}

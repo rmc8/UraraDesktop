@@ -62,6 +62,22 @@ use crate::auth::session_store::KeychainSessionStore;
 
 const BSKY_PUBLIC_SERVICE: &str = "https://bsky.social";
 
+fn optional_record_result<T>(
+    result: Result<T, atrium_api::xrpc::Error<get_record::Error>>,
+) -> Result<Option<T>, String> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(error) => {
+            let error = XrpcError::from_atrium(error);
+            if error.is_record_not_found() {
+                Ok(None)
+            } else {
+                Err(error.to_string())
+            }
+        }
+    }
+}
+
 fn extract_job_status(value: &serde_json::Value) -> &serde_json::Value {
     value.get("jobStatus").unwrap_or(value)
 }
@@ -788,17 +804,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.com.atproto.repo.get_record(parameters).await,
             Self::Password { agent, .. } => agent.api.com.atproto.repo.get_record(parameters).await,
         };
-        match result {
-            Ok(output) => Ok(Some(output.data)),
-            Err(error) => {
-                let error = XrpcError::from_atrium(error);
-                if error.is_record_not_found() {
-                    Ok(None)
-                } else {
-                    Err(error.to_string())
-                }
-            }
-        }
+        optional_record_result(result).map(|output| output.map(|output| output.data))
     }
 
     /// # Errors
@@ -1741,5 +1747,46 @@ mod upload_tests {
         assert_eq!(extract_job_status(&direct)["state"], "JOB_STATE_FAILED");
         assert_eq!(video_error_message("{\"message\":\"too big\"}"), "too big");
         assert_eq!(video_error_message("not json"), "Video upload failed");
+    }
+}
+
+#[cfg(test)]
+mod record_optional_tests {
+    use super::optional_record_result;
+    use atrium_api::com::atproto::repo::get_record;
+    use atrium_api::xrpc::error::{ErrorResponseBody, XrpcError as AtriumXrpcError, XrpcErrorKind};
+    use atrium_api::xrpc::http::StatusCode;
+
+    fn error(kind: XrpcErrorKind<get_record::Error>) -> atrium_api::xrpc::Error<get_record::Error> {
+        atrium_api::xrpc::Error::XrpcResponse(AtriumXrpcError {
+            status: StatusCode::BAD_REQUEST,
+            error: Some(kind),
+        })
+    }
+
+    #[test]
+    fn maps_missing_record_to_none() {
+        let custom: Result<u8, _> = Err(error(XrpcErrorKind::Custom(
+            get_record::Error::RecordNotFound(None),
+        )));
+        assert_eq!(optional_record_result(custom), Ok(None));
+
+        let undefined: Result<u8, _> = Err(error(XrpcErrorKind::Undefined(ErrorResponseBody {
+            error: Some("RecordNotFound".into()),
+            message: None,
+        })));
+        assert_eq!(optional_record_result(undefined), Ok(None));
+    }
+
+    #[test]
+    fn keeps_other_errors_and_ok_values() {
+        let ok: Result<u8, _> = Ok(7);
+        assert_eq!(optional_record_result(ok), Ok(Some(7)));
+
+        let failure: Result<u8, _> = Err(error(XrpcErrorKind::Undefined(ErrorResponseBody {
+            error: Some("InternalServerError".into()),
+            message: None,
+        })));
+        assert!(optional_record_result(failure).is_err());
     }
 }

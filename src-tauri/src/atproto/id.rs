@@ -40,10 +40,13 @@ mod tests {
 
     #[test]
     fn offsets_change_the_generated_key() {
-        let first = tid_like_key(0);
-        let second = tid_like_key(1);
-        assert_eq!(first.len(), KEY_LENGTH);
-        assert_eq!(second.len(), KEY_LENGTH);
-        assert_ne!(first, second);
+        let micros = 1_700_000_000_000_000;
+        assert_eq!(encode(micros).len(), KEY_LENGTH);
+        assert_ne!(encode(micros), encode(micros.wrapping_add(1)));
+    }
+
+    #[test]
+    fn generates_thirteen_character_keys() {
+        assert_eq!(tid_like_key(0).len(), KEY_LENGTH);
     }
 }

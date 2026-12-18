@@ -208,6 +208,9 @@ fn cache() -> MutexGuard<'static, StoredAccounts> {
 }
 
 async fn persist() -> Result<(), SessionStoreError> {
+    // Held across the blocking keychain write to keep writes ordered; the
+    // lock is tokio's async mutex, so awaiting it does not block a runtime
+    // worker thread.
     let _guard = PERSIST_LOCK.lock().await;
     let snapshot = cache().clone();
     let json = serde_json::to_string(&snapshot)?;

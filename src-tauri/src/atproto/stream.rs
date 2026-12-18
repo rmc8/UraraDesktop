@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use atrium_api::app::bsky::graph::get_follows;
 use atrium_api::types::Object;
+use futures_util::future::join_all;
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
@@ -130,7 +131,7 @@ async fn run(app: AppHandle, agent: ViewerAgent) {
                 eprintln!("timeline stream: {error}");
                 emit_status(&app, "reconnecting", follow_count, Some(error));
                 tokio::time::sleep(backoff).await;
-                backoff = (backoff * 2).min(RECONNECT_MAX);
+                backoff = backoff.saturating_mul(2).min(RECONNECT_MAX);
             }
         }
     }
@@ -265,6 +266,14 @@ fn build_url(followed: &HashSet<String>) -> Result<Url, String> {
     Ok(url)
 }
 
+fn is_valid_post_uri(uri: &str) -> bool {
+    uri.len() <= 2048
+        && matches!(
+            crate::atproto::actions::parse_at_uri(uri),
+            Ok((_, collection, _)) if collection.as_str() == "app.bsky.feed.post"
+        )
+}
+
 fn parse_stream_event(text: &str, followed: &HashSet<String>) -> Option<StreamEvent> {
     let message: JetstreamMessage = serde_json::from_str(text).ok()?;
     if message.message_type != "message" {
@@ -281,9 +290,8 @@ fn parse_stream_event(text: &str, followed: &HashSet<String>) -> Option<StreamEv
     match payload.collection.as_deref()? {
         "app.bsky.feed.post" => {
             let rkey = payload.rkey?;
-            Some(StreamEvent::Post {
-                uri: format!("at://{did}/app.bsky.feed.post/{rkey}"),
-            })
+            let uri = format!("at://{did}/app.bsky.feed.post/{rkey}");
+            is_valid_post_uri(&uri).then_some(StreamEvent::Post { uri })
         }
         "app.bsky.feed.repost" => {
             let record = payload.record?;
@@ -293,13 +301,24 @@ fn parse_stream_event(text: &str, followed: &HashSet<String>) -> Option<StreamEv
                 .as_str()?
                 .trim()
                 .to_string();
-            if !uri.starts_with("at://") {
-                return None;
-            }
-            Some(StreamEvent::Repost { uri, actor: did })
+            is_valid_post_uri(&uri).then_some(StreamEvent::Repost { uri, actor: did })
         }
         _ => None,
     }
+}
+
+fn order_stream_events(mut items: Vec<StreamEvent>) -> Vec<StreamEvent> {
+    // Prefer the original post over a repost of the same URI regardless of the
+    // order in which the events arrived in the batch.
+    items.sort_by_key(|event| matches!(event, StreamEvent::Repost { .. }));
+    let mut seen: HashSet<String> = HashSet::new();
+    items.retain(|event| {
+        let uri = match event {
+            StreamEvent::Post { uri } | StreamEvent::Repost { uri, .. } => uri.as_str(),
+        };
+        seen.insert(uri.to_string())
+    });
+    items
 }
 
 async fn flush_posts(
@@ -311,21 +330,18 @@ async fn flush_posts(
     if pending.is_empty() {
         return;
     }
-    let items = std::mem::take(pending);
+    let items = order_stream_events(std::mem::take(pending));
     pending_keys.clear();
 
-    let mut uris: Vec<String> = items
-        .iter()
-        .map(|event| match event {
-            StreamEvent::Post { uri } | StreamEvent::Repost { uri, .. } => uri.clone(),
-        })
-        .collect();
-    uris.sort();
-    uris.dedup();
-
     let mut by_uri: HashMap<String, TimelinePost> = HashMap::new();
-    for chunk in uris.chunks(GET_POSTS_LIMIT) {
-        match timeline::fetch_posts(agent, chunk.to_vec()).await {
+    for chunk in items.chunks(GET_POSTS_LIMIT) {
+        let uris: Vec<String> = chunk
+            .iter()
+            .map(|event| match event {
+                StreamEvent::Post { uri } | StreamEvent::Repost { uri, .. } => uri.clone(),
+            })
+            .collect();
+        match timeline::fetch_posts(agent, uris).await {
             Ok(batch) => {
                 for post in batch {
                     by_uri.insert(post.id.clone(), post);
@@ -338,36 +354,44 @@ async fn flush_posts(
         return;
     }
 
+    let actors: HashSet<&str> = items
+        .iter()
+        .filter_map(|event| match event {
+            StreamEvent::Repost { actor, .. } => Some(actor.as_str()),
+            StreamEvent::Post { .. } => None,
+        })
+        .collect();
+    let actor_names: HashMap<String, String> = join_all(actors.into_iter().map(|actor| async {
+        let profile = social::fetch_profile(agent, actor).await.ok();
+        let name = profile.map_or_else(
+            || actor.to_string(),
+            |profile| {
+                profile
+                    .display_name
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or(profile.handle)
+            },
+        );
+        (actor.to_string(), name)
+    }))
+    .await
+    .into_iter()
+    .collect();
+
     let mut posts = Vec::new();
-    let mut seen = HashSet::new();
     for event in items {
         match event {
             StreamEvent::Post { uri } => {
-                if !seen.insert(uri.clone()) {
-                    continue;
-                }
-                if let Some(post) = by_uri.get(&uri) {
-                    posts.push(post.clone());
+                if let Some(post) = by_uri.remove(&uri) {
+                    posts.push(post);
                 }
             }
             StreamEvent::Repost { uri, actor } => {
-                if !seen.insert(uri.clone()) {
-                    continue;
-                }
-                let Some(post) = by_uri.get(&uri) else {
+                let Some(mut reposted) = by_uri.remove(&uri) else {
                     continue;
                 };
-                let actor_name = social::fetch_profile(agent, &actor)
-                    .await
-                    .ok()
-                    .map(|profile| {
-                        profile
-                            .display_name
-                            .filter(|name| !name.trim().is_empty())
-                            .unwrap_or(profile.handle)
-                    })
-                    .unwrap_or(actor);
-                let mut reposted = post.clone();
+                let actor_name = actor_names.get(&actor).cloned().unwrap_or(actor);
+                reposted.is_repost = true;
                 reposted.reposted_by = Some(actor_name);
                 posts.push(reposted);
             }
@@ -474,5 +498,82 @@ mod tests {
                 .iter()
                 .any(|(key, value)| key == "dids" && value == "did:plc:alice")
         );
+    }
+    #[test]
+    fn prefers_post_over_repost_for_the_same_uri() {
+        let post_uri = "at://did:plc:bob/app.bsky.feed.post/3post";
+        let other_uri = "at://did:plc:dave/app.bsky.feed.post/3other";
+        let events = vec![
+            StreamEvent::Repost {
+                uri: post_uri.to_string(),
+                actor: "did:plc:alice".to_string(),
+            },
+            StreamEvent::Post {
+                uri: post_uri.to_string(),
+            },
+            StreamEvent::Repost {
+                uri: post_uri.to_string(),
+                actor: "did:plc:carol".to_string(),
+            },
+            StreamEvent::Post {
+                uri: other_uri.to_string(),
+            },
+        ];
+
+        assert_eq!(
+            order_stream_events(events),
+            vec![
+                StreamEvent::Post {
+                    uri: post_uri.to_string(),
+                },
+                StreamEvent::Post {
+                    uri: other_uri.to_string(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn keeps_only_the_first_repost_per_uri() {
+        let uri = "at://did:plc:bob/app.bsky.feed.post/3post";
+        let events = vec![
+            StreamEvent::Repost {
+                uri: uri.to_string(),
+                actor: "did:plc:alice".to_string(),
+            },
+            StreamEvent::Repost {
+                uri: uri.to_string(),
+                actor: "did:plc:carol".to_string(),
+            },
+        ];
+
+        assert_eq!(
+            order_stream_events(events),
+            vec![StreamEvent::Repost {
+                uri: uri.to_string(),
+                actor: "did:plc:alice".to_string(),
+            }]
+        );
+    }
+
+    #[test]
+    fn rejects_repost_subjects_that_are_not_posts() {
+        let text = r#"{
+            "$type": "message",
+            "payload": {
+                "$type": "network.bsky.jetstream.subscribeEvents#commit",
+                "did": "did:plc:alice",
+                "collection": "app.bsky.feed.repost",
+                "operation": "create",
+                "rkey": "3rep",
+                "record": {
+                    "subject": {
+                        "uri": "at://did:plc:bob/app.bsky.feed.like/3like",
+                        "cid": "bafy"
+                    }
+                }
+            }
+        }"#;
+        assert_eq!(parse_stream_event(text, &followed()), None);
     }
 }

@@ -265,6 +265,10 @@ impl AuthService {
     /// refresh for both OAuth and app-password sessions, then re-fetches the
     /// profile.
     pub async fn refresh_session(&self) -> Result<AccountSummary, AppError> {
+        // Intentionally held across the network refresh: this tokio mutex
+        // serializes concurrent refresh commands so rotated tokens are not
+        // written back out of order. The lock is async-aware, so waiting does
+        // not block runtime threads.
         let _guard = self.refresh.lock().await;
         let (did, agent) = {
             let state = self.state.lock().await;
