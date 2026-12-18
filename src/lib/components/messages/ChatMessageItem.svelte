@@ -1,5 +1,9 @@
 <script lang="ts">
+  import Copy from "@lucide/svelte/icons/copy";
+  import Reply from "@lucide/svelte/icons/reply";
   import SmilePlus from "@lucide/svelte/icons/smile-plus";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import { copyToClipboard } from "$lib/domain/clipboard";
   import {
     groupReactions,
     QUICK_REACTIONS,
@@ -17,6 +21,8 @@
     showSender = false,
     reacting = null,
     onToggleReaction,
+    onReply,
+    onDelete,
   }: {
     message: ChatMessage;
     own: boolean;
@@ -24,11 +30,21 @@
     showSender?: boolean;
     reacting?: string | null;
     onToggleReaction: (message: ChatMessage, value: string) => void;
+    onReply?: (message: ChatMessage) => void;
+    onDelete?: (message: ChatMessage) => void;
   } = $props();
 
   let pickerOpen = $state(false);
+  let copied = $state(false);
   const myDid = $derived(auth.account?.did);
   const reactions = $derived(groupReactions(message.reactions, myDid));
+
+  async function copyText(): Promise<void> {
+    if (await copyToClipboard(message.text)) {
+      copied = true;
+      setTimeout(() => (copied = false), 1500);
+    }
+  }
 </script>
 
 <div class={own ? "flex justify-end" : "flex justify-start"}>
@@ -50,6 +66,21 @@
           : "rounded-bl-sm border-line bg-panel-2 text-ink",
       )}
     >
+      {#if message.replyTo}
+        <div
+          class="mb-1.5 rounded-md border border-line bg-panel-2/60 px-2 py-1 text-xs text-ink-muted"
+        >
+          {#if message.replyTo.unavailable === "beforeJoin"}
+            <span class="italic">{t("messages.replyBeforeJoin")}</span>
+          {:else if message.replyTo.unavailable === "deleted"}
+            <span class="italic">{t("messages.replyDeleted")}</span>
+          {:else if message.replyTo.text}
+            <span class="line-clamp-2 whitespace-pre-wrap break-words">
+              {message.replyTo.text}
+            </span>
+          {/if}
+        </div>
+      {/if}
       <p class="whitespace-pre-wrap break-words">{message.text}</p>
       <p class="mt-1 text-xs tabular-nums text-ink-faint">
         {formatRelativeTime(message.sentAt)}
@@ -87,6 +118,37 @@
       >
         <SmilePlus />
       </button>
+      {#if onReply}
+        <button
+          type="button"
+          onclick={() => onReply(message)}
+          aria-label={t("messages.reply")}
+          title={t("messages.reply")}
+          class="grid size-6 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink"
+        >
+          <Reply />
+        </button>
+      {/if}
+      <button
+        type="button"
+        onclick={() => void copyText()}
+        aria-label={t("post.copyText")}
+        title={copied ? t("post.copied") : t("post.copyText")}
+        class="grid size-6 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink"
+      >
+        <Copy />
+      </button>
+      {#if own && onDelete}
+        <button
+          type="button"
+          onclick={() => onDelete(message)}
+          aria-label={t("messages.deleteForSelf")}
+          title={t("messages.deleteForSelf")}
+          class="grid size-6 place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-danger"
+        >
+          <Trash2 />
+        </button>
+      {/if}
     </div>
 
     {#if pickerOpen}

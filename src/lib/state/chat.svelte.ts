@@ -7,15 +7,26 @@ import {
   listConvos,
   addGroupMembers as requestAddGroupMembers,
   addMessageReaction as requestAddReaction,
+  approveJoinRequest as requestApproveJoinRequest,
   createGroupChat as requestCreateGroupChat,
+  createGroupJoinLink as requestCreateJoinLink,
+  deleteMessageForSelf as requestDeleteMessage,
+  disableGroupJoinLink as requestDisableJoinLink,
   editGroupName as requestEditGroupName,
+  editGroupJoinLink as requestEditJoinLink,
+  enableGroupJoinLink as requestEnableJoinLink,
+  joinGroup as requestJoinGroup,
   leaveConvo as requestLeaveConvo,
+  listJoinRequests as requestListJoinRequests,
   markConvoRead as requestMarkConvoRead,
+  markJoinRequestsRead as requestMarkJoinRequestsRead,
+  rejectJoinRequest as requestRejectJoinRequest,
   removeGroupMember as requestRemoveGroupMember,
   removeMessageReaction as requestRemoveReaction,
   sendMessage,
   setConvoMuted as requestSetConvoMuted,
   startConvo,
+  withdrawJoinRequest as requestWithdrawJoinRequest,
 } from "$lib/api/chat";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import {
@@ -23,10 +34,13 @@ import {
   trackChatUnread,
 } from "$lib/state/desktopNotifications.svelte";
 import type {
+  ChatJoinLink,
+  ChatJoinRequestPage,
   ChatMemberPage,
   ChatMessage,
   ChatStatus,
   ConvoSummary,
+  GroupJoinResult,
 } from "$lib/domain/chatModel";
 import { toAppError, type AppError } from "$lib/domain/errors";
 
@@ -351,7 +365,10 @@ export async function markConvoRead(
   }
 }
 
-export async function sendChatMessage(text: string): Promise<boolean> {
+export async function sendChatMessage(
+  text: string,
+  replyToId: string | null = null,
+): Promise<boolean> {
   const convoId = chatState.activeConvoId;
   const trimmed = text.trim();
   if (!convoId || !trimmed || chatState.sending) return false;
@@ -362,7 +379,7 @@ export async function sendChatMessage(text: string): Promise<boolean> {
   chatState.sendError = null;
 
   try {
-    const message = await sendMessage(convoId, trimmed);
+    const message = await sendMessage(convoId, trimmed, replyToId);
     if (auth.status !== "ready" || auth.selection !== selection) return false;
     if (chatState.activeConvoId === convoId) {
       const exists = chatState.messages.some((item) => item.id === message.id);
@@ -567,6 +584,187 @@ export async function setConvoMuted(
     if (auth.status !== "ready" || auth.selection !== selection) return false;
     upsertConvo(updated);
     return true;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return false;
+  }
+}
+
+export async function deleteMessageForSelf(
+  convoId: string,
+  messageId: string,
+): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    await requestDeleteMessage(convoId, messageId);
+    if (auth.status !== "ready" || auth.selection !== selection) return false;
+    if (chatState.activeConvoId === convoId) {
+      chatState.messages = chatState.messages.filter(
+        (message) => message.id !== messageId,
+      );
+    }
+    return true;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return false;
+  }
+}
+
+async function updateGroupJoinLink(
+  convoId: string,
+  request: () => Promise<ChatJoinLink>,
+): Promise<ChatJoinLink | null> {
+  if (!isTauriRuntime() || auth.status !== "ready") return null;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    const joinLink = await request();
+    if (auth.status !== "ready" || auth.selection !== selection) return null;
+    const convo = chatState.convos.find((item) => item.id === convoId);
+    if (convo) upsertConvo({ ...convo, joinLink });
+    return joinLink;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return null;
+  }
+}
+
+export function createGroupJoinLink(
+  convoId: string,
+  joinRule: string,
+  requireApproval: boolean,
+): Promise<ChatJoinLink | null> {
+  return updateGroupJoinLink(convoId, () =>
+    requestCreateJoinLink(convoId, joinRule, requireApproval),
+  );
+}
+
+export function editGroupJoinLink(
+  convoId: string,
+  joinRule: string,
+  requireApproval: boolean,
+): Promise<ChatJoinLink | null> {
+  return updateGroupJoinLink(convoId, () =>
+    requestEditJoinLink(convoId, joinRule, requireApproval),
+  );
+}
+
+export function enableGroupJoinLink(
+  convoId: string,
+): Promise<ChatJoinLink | null> {
+  return updateGroupJoinLink(convoId, () =>
+    requestEnableJoinLink(convoId),
+  );
+}
+
+export function disableGroupJoinLink(
+  convoId: string,
+): Promise<ChatJoinLink | null> {
+  return updateGroupJoinLink(convoId, () =>
+    requestDisableJoinLink(convoId),
+  );
+}
+
+export function fetchJoinRequests(
+  convoId: string,
+  cursor: string | null = null,
+): Promise<ChatJoinRequestPage> {
+  return requestListJoinRequests(convoId, cursor);
+}
+
+export async function approveGroupJoinRequest(
+  convoId: string,
+  memberDid: string,
+): Promise<ConvoSummary | null> {
+  if (!isTauriRuntime() || auth.status !== "ready") return null;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    const updated = await requestApproveJoinRequest(convoId, memberDid);
+    if (auth.status !== "ready" || auth.selection !== selection) return null;
+    upsertConvo(updated);
+    return updated;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return null;
+  }
+}
+
+export async function rejectGroupJoinRequest(
+  convoId: string,
+  memberDid: string,
+): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    await requestRejectJoinRequest(convoId, memberDid);
+    return auth.status === "ready" && auth.selection === selection;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return false;
+  }
+}
+
+export async function markGroupJoinRequestsRead(convoId: string): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const selection = auth.selection;
+  try {
+    await requestMarkJoinRequestsRead(convoId);
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    const convo = chatState.convos.find((item) => item.id === convoId);
+    if (convo && convo.joinRequestCount) {
+      upsertConvo({ ...convo, joinRequestCount: 0 });
+    }
+  } catch {
+    // Marking request notifications read is best-effort.
+  }
+}
+
+export async function joinGroupByLink(
+  link: string,
+): Promise<GroupJoinResult | null> {
+  if (!isTauriRuntime() || auth.status !== "ready") return null;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    const result = await requestJoinGroup(link.trim());
+    if (auth.status !== "ready" || auth.selection !== selection) return null;
+    if (result.convo) {
+      upsertConvo(result.convo);
+      await loadConvos(true);
+      await loadMessages(result.convo.id);
+    }
+    return result;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return null;
+  }
+}
+
+export async function withdrawGroupJoinRequest(
+  convoId: string,
+): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    await requestWithdrawJoinRequest(convoId);
+    return auth.status === "ready" && auth.selection === selection;
   } catch (error) {
     if (auth.status === "ready" && auth.selection === selection) {
       chatState.actionError = toAppError(error, "chat");

@@ -1,10 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  ChatJoinLink,
+  ChatJoinRequestPage,
   ChatMemberPage,
   ChatMessage,
   ChatUnreadCounts,
   ConvoPage,
   ConvoSummary,
+  GroupJoinResult,
   MessagePage,
 } from "$lib/domain/chatModel";
 
@@ -37,8 +40,19 @@ export function markConvoRead(
 export function sendMessage(
   convo: string,
   text: string,
+  replyTo: string | null = null,
 ): Promise<ChatMessage> {
+  if (replyTo) {
+    return invoke<ChatMessage>("send_message", { convo, text, replyTo });
+  }
   return invoke<ChatMessage>("send_message", { convo, text });
+}
+
+export function deleteMessageForSelf(
+  convo: string,
+  message: string,
+): Promise<void> {
+  return invoke("delete_message_for_self", { convo, message });
 }
 
 export function startConvo(member: string): Promise<ConvoSummary> {
@@ -113,4 +127,69 @@ export function setConvoMuted(
   muted: boolean,
 ): Promise<ConvoSummary> {
   return invoke<ConvoSummary>("set_convo_muted", { convo, muted });
+}
+
+export function createGroupJoinLink(
+  convo: string,
+  joinRule: string,
+  requireApproval: boolean,
+): Promise<ChatJoinLink> {
+  return invoke<ChatJoinLink>("create_group_join_link", {
+    convo,
+    joinRule,
+    requireApproval,
+  });
+}
+
+export function editGroupJoinLink(
+  convo: string,
+  joinRule: string,
+  requireApproval: boolean,
+): Promise<ChatJoinLink> {
+  return invoke<ChatJoinLink>("edit_group_join_link", {
+    convo,
+    joinRule,
+    requireApproval,
+  });
+}
+
+export function enableGroupJoinLink(convo: string): Promise<ChatJoinLink> {
+  return invoke<ChatJoinLink>("enable_group_join_link", { convo });
+}
+
+export function disableGroupJoinLink(convo: string): Promise<ChatJoinLink> {
+  return invoke<ChatJoinLink>("disable_group_join_link", { convo });
+}
+
+export function listJoinRequests(
+  convo: string,
+  cursor: string | null,
+): Promise<ChatJoinRequestPage> {
+  return invoke<ChatJoinRequestPage>("list_join_requests", { convo, cursor });
+}
+
+export function approveJoinRequest(
+  convo: string,
+  member: string,
+): Promise<ConvoSummary> {
+  return invoke<ConvoSummary>("approve_join_request", { convo, member });
+}
+
+export function rejectJoinRequest(
+  convo: string,
+  member: string,
+): Promise<void> {
+  return invoke("reject_join_request", { convo, member });
+}
+
+export function markJoinRequestsRead(convo: string): Promise<void> {
+  return invoke("mark_join_requests_read", { convo });
+}
+
+export function joinGroup(link: string): Promise<GroupJoinResult> {
+  return invoke<GroupJoinResult>("join_group", { link });
+}
+
+export function withdrawJoinRequest(convo: string): Promise<void> {
+  return invoke("withdraw_join_request", { convo });
 }

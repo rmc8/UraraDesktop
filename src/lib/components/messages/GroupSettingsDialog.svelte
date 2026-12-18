@@ -1,23 +1,35 @@
 <script lang="ts">
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Copy from "@lucide/svelte/icons/copy";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
+  import { copyToClipboard } from "$lib/domain/clipboard";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { toAppError } from "$lib/domain/errors";
+  import { formatRelativeTime } from "$lib/domain/time";
   import { errorText } from "$lib/state/errorText";
   import {
     isGroupConvo,
+    type ChatJoinRequest,
     type ChatMember,
     type ConvoSummary,
   } from "$lib/domain/chatModel";
   import { auth } from "$lib/state/auth.svelte";
   import {
     addGroupMember,
+    approveGroupJoinRequest,
     chatState,
+    createGroupJoinLink,
+    disableGroupJoinLink,
+    editGroupJoinLink,
+    enableGroupJoinLink,
     fetchGroupMembers,
+    fetchJoinRequests,
     leaveGroupChat,
+    markGroupJoinRequestsRead,
+    rejectGroupJoinRequest,
     removeGroupMember,
     renameGroupChat,
   } from "$lib/state/chat.svelte";
@@ -35,9 +47,26 @@
   let newMember = $state("");
   let error = $state("");
   let requestSeq = 0;
+  let joinRule = $state("anyone");
+  let requireApproval = $state(false);
+  let joinLinkCopied = $state(false);
+  let joinRequests = $state<ChatJoinRequest[]>([]);
+  let requestsLoading = $state(false);
+  let requestPendingDid = $state<string | null>(null);
 
   const isGroup = $derived(convo ? isGroupConvo(convo) : false);
   const myDid = $derived(auth.account?.did);
+  const joinLink = $derived(convo?.joinLink ?? null);
+  const joinLinkUrl = $derived(
+    joinLink ? `https://bsky.app/chat/${joinLink.code}` : "",
+  );
+  const joinRuleChanged = $derived(
+    Boolean(
+      joinLink &&
+        (joinRule !== joinLink.joinRule ||
+          requireApproval !== joinLink.requireApproval),
+    ),
+  );
 
   function label(member: ChatMember): string {
     return member.displayName?.trim() || member.handle;
@@ -72,8 +101,95 @@
     loading = false;
     pending = false;
     error = "";
+    joinRule = convo.joinLink?.joinRule ?? "anyone";
+    requireApproval = convo.joinLink?.requireApproval ?? false;
+    joinLinkCopied = false;
+    joinRequests = [];
+    requestsLoading = false;
+    requestPendingDid = null;
     void loadMembers(convoId);
+    if (convo.joinRequestCount !== undefined) {
+      void loadJoinRequests(convoId);
+      if (convo.joinRequestCount && convo.joinRequestCount > 0) {
+        void markGroupJoinRequestsRead(convoId);
+      }
+    }
   });
+
+  async function loadJoinRequests(convoId: string): Promise<void> {
+    requestsLoading = true;
+    try {
+      const page = await fetchJoinRequests(convoId, null);
+      joinRequests = page.requests;
+    } catch (loadError) {
+      error = errorText("messages.groupError", toAppError(loadError, "chat"));
+    } finally {
+      requestsLoading = false;
+    }
+  }
+
+  async function copyJoinLink(): Promise<void> {
+    if (!joinLinkUrl) return;
+    if (await copyToClipboard(joinLinkUrl)) {
+      joinLinkCopied = true;
+      setTimeout(() => (joinLinkCopied = false), 1500);
+    }
+  }
+
+  async function createJoinLink(): Promise<void> {
+    if (!convo || pending) return;
+    pending = true;
+    error = "";
+    const link = await createGroupJoinLink(convo.id, joinRule, requireApproval);
+    pending = false;
+    if (!link) error = errorText("messages.groupError", chatState.actionError);
+  }
+
+  async function saveJoinLink(): Promise<void> {
+    if (!convo || pending) return;
+    pending = true;
+    error = "";
+    const link = await editGroupJoinLink(convo.id, joinRule, requireApproval);
+    pending = false;
+    if (!link) error = errorText("messages.groupError", chatState.actionError);
+  }
+
+  async function toggleJoinLink(enable: boolean): Promise<void> {
+    if (!convo || pending) return;
+    pending = true;
+    error = "";
+    const link = enable
+      ? await enableGroupJoinLink(convo.id)
+      : await disableGroupJoinLink(convo.id);
+    pending = false;
+    if (!link) error = errorText("messages.groupError", chatState.actionError);
+  }
+
+  async function approveRequest(request: ChatJoinRequest): Promise<void> {
+    if (!convo || requestPendingDid) return;
+    requestPendingDid = request.did;
+    error = "";
+    const updated = await approveGroupJoinRequest(convo.id, request.did);
+    requestPendingDid = null;
+    if (!updated) {
+      error = errorText("messages.groupError", chatState.actionError);
+      return;
+    }
+    joinRequests = joinRequests.filter((item) => item.did !== request.did);
+  }
+
+  async function rejectRequest(request: ChatJoinRequest): Promise<void> {
+    if (!convo || requestPendingDid) return;
+    requestPendingDid = request.did;
+    error = "";
+    const ok = await rejectGroupJoinRequest(convo.id, request.did);
+    requestPendingDid = null;
+    if (!ok) {
+      error = errorText("messages.groupError", chatState.actionError);
+      return;
+    }
+    joinRequests = joinRequests.filter((item) => item.did !== request.did);
+  }
 
   async function saveName(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -235,6 +351,182 @@
             </Button>
           </form>
         </section>
+
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("messages.joinLink")}
+          </h2>
+          {#if joinLink}
+            {#if joinLink.enabledStatus === "enabled"}
+              <div
+                class="flex items-center gap-2 rounded-lg border border-line bg-panel-2 px-3 py-2"
+              >
+                <span class="min-w-0 flex-1 truncate font-mono text-[11px] text-ink">
+                  {joinLinkUrl}
+                </span>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={t("post.copyLink")}
+                  title={joinLinkCopied
+                    ? t("post.copied")
+                    : t("post.copyLink")}
+                  onclick={() => void copyJoinLink()}
+                  class="size-8 shrink-0 rounded-md border-line text-ink-muted"
+                >
+                  <Copy />
+                </Button>
+              </div>
+            {:else}
+              <p class="text-xs text-ink-faint">
+                {t("messages.joinLinkDisabled")}
+              </p>
+            {/if}
+          {:else}
+            <p class="text-xs leading-relaxed text-ink-faint">
+              {t("messages.joinLinkIntro")}
+            </p>
+          {/if}
+          {#if !joinLink || joinLink.enabledStatus === "enabled"}
+            <div class="flex flex-col gap-1.5 text-xs text-ink-muted">
+              <label class="flex items-center gap-2">
+                <input
+                  type="radio"
+                  bind:group={joinRule}
+                  value="anyone"
+                  class="accent-[var(--u-brand)]"
+                />
+                <span>{t("messages.joinRuleAnyone")}</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input
+                  type="radio"
+                  bind:group={joinRule}
+                  value="followedByOwner"
+                  class="accent-[var(--u-brand)]"
+                />
+                <span>{t("messages.joinRuleFollowed")}</span>
+              </label>
+              <label class="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  bind:checked={requireApproval}
+                  class="size-3.5 accent-[var(--u-brand)]"
+                />
+                <span>{t("messages.requireApproval")}</span>
+              </label>
+            </div>
+          {/if}
+          <div class="flex flex-wrap gap-2">
+            {#if !joinLink}
+              <Button
+                size="sm"
+                disabled={pending}
+                onclick={() => void createJoinLink()}
+                class="h-8 rounded-lg px-3 text-xs"
+              >
+                {t("messages.createJoinLink")}
+              </Button>
+            {:else if joinLink.enabledStatus === "enabled"}
+              {#if joinRuleChanged}
+                <Button
+                  size="sm"
+                  disabled={pending}
+                  onclick={() => void saveJoinLink()}
+                  class="h-8 rounded-lg px-3 text-xs"
+                >
+                  {t("common.save")}
+                </Button>
+              {/if}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onclick={() => void toggleJoinLink(false)}
+                class="h-8 rounded-lg border-line px-3 text-xs"
+              >
+                {t("messages.disableJoinLink")}
+              </Button>
+            {:else}
+              <Button
+                size="sm"
+                disabled={pending}
+                onclick={() => void toggleJoinLink(true)}
+                class="h-8 rounded-lg px-3 text-xs"
+              >
+                {t("messages.enableJoinLink")}
+              </Button>
+            {/if}
+          </div>
+        </section>
+
+        {#if convo.joinRequestCount !== undefined}
+          <section class="flex flex-col gap-2">
+            <h2 class="text-xs font-medium text-ink-muted">
+              {t("messages.joinRequests")}
+              <span class="ml-1 font-mono tabular-nums text-ink-faint">
+                {joinRequests.length}
+              </span>
+            </h2>
+            {#if requestsLoading}
+              <p class="flex items-center gap-2 py-2 text-xs text-ink-faint">
+                <LoaderCircle class="size-4 animate-spin" />
+                {t("timeline.loading")}
+              </p>
+            {:else if joinRequests.length === 0}
+              <p class="text-xs text-ink-faint">
+                {t("messages.joinRequestsEmpty")}
+              </p>
+            {:else}
+              <div class="flex flex-col gap-1">
+                {#each joinRequests as request (request.did)}
+                  {@const requestName =
+                    request.displayName?.trim() || request.handle}
+                  <div
+                    class="flex items-center gap-3 rounded-lg border border-line px-3 py-2"
+                  >
+                    <Avatar class="size-8">
+                      {#if request.avatar}
+                        <AvatarImage src={request.avatar} alt="" />
+                      {/if}
+                      <AvatarFallback
+                        class="bg-brand-soft text-xs font-medium text-brand"
+                      >
+                        {[...requestName][0]?.toUpperCase() || "U"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div class="min-w-0 flex-1 leading-tight">
+                      <div class="truncate text-sm font-medium">
+                        {requestName}
+                      </div>
+                      <div class="truncate text-xs text-ink-faint">
+                        @{request.handle} ·
+                        {formatRelativeTime(request.requestedAt)}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={requestPendingDid !== null}
+                      onclick={() => void approveRequest(request)}
+                      class="h-8 shrink-0 rounded-md px-3 text-xs"
+                    >
+                      {t("messages.acceptRequest")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={requestPendingDid !== null}
+                      onclick={() => void rejectRequest(request)}
+                      class="h-8 shrink-0 rounded-md border-line px-3 text-xs"
+                    >
+                      {t("messages.reject")}
+                    </Button>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </section>
+        {/if}
 
         {#if error}
           <p class="text-xs leading-relaxed text-danger">{error}</p>

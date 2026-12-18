@@ -5,12 +5,16 @@
   import BellOff from "@lucide/svelte/icons/bell-off";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import LogOut from "@lucide/svelte/icons/log-out";
+  import LinkIcon from "@lucide/svelte/icons/link";
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
+  import Reply from "@lucide/svelte/icons/reply";
   import Send from "@lucide/svelte/icons/send";
   import Settings2 from "@lucide/svelte/icons/settings-2";
   import Users from "@lucide/svelte/icons/users";
+  import X from "@lucide/svelte/icons/x";
   import ChatMessageItem from "./ChatMessageItem.svelte";
   import GroupSettingsDialog from "./GroupSettingsDialog.svelte";
+  import JoinGroupDialog from "./JoinGroupDialog.svelte";
   import NewGroupDialog from "./NewGroupDialog.svelte";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import TimelineState from "../post/TimelineState.svelte";
@@ -24,6 +28,7 @@
     chatState,
     chatUnread,
     clearActiveConvo,
+    deleteMessageForSelf,
     loadConvoRequests,
     loadConvos,
     loadMessages,
@@ -62,7 +67,10 @@
   let draft = $state("");
   let messageScroll = $state<HTMLDivElement | null>(null);
   let newGroupOpen = $state(false);
+  let joinGroupOpen = $state(false);
   let groupSettingsOpen = $state(false);
+  let replyTarget = $state<ChatMessage | null>(null);
+  let seenActiveConvo = "";
   const listTab = $derived(messagesUi.listTab);
   let acceptingId = $state<string | null>(null);
 
@@ -187,15 +195,36 @@
   }
 
   function closeThread() {
+    replyTarget = null;
     clearActiveConvo();
     void loadConvos();
+  }
+
+  $effect(() => {
+    const convoId = chatState.activeConvoId ?? "";
+    if (convoId === seenActiveConvo) return;
+    seenActiveConvo = convoId;
+    replyTarget = null;
+  });
+
+  function handleReply(message: ChatMessage): void {
+    replyTarget = message;
+  }
+
+  function handleDelete(message: ChatMessage): void {
+    if (!selectedConvo) return;
+    void deleteMessageForSelf(selectedConvo.id, message.id);
+    if (replyTarget?.id === message.id) replyTarget = null;
   }
 
   async function submitMessage(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (!draft.trim() || chatState.sending) return;
-    const ok = await sendChatMessage(draft);
-    if (ok) draft = "";
+    const ok = await sendChatMessage(draft, replyTarget?.id ?? null);
+    if (ok) {
+      draft = "";
+      replyTarget = null;
+    }
   }
 </script>
 
@@ -295,7 +324,7 @@
         {errorText("messages.actionError", chatState.actionError)}
       </p>
     {/if}
-    <div class="shrink-0 border-b border-line px-4 py-2">
+    <div class="flex shrink-0 flex-col gap-1.5 border-b border-line px-4 py-2">
       <Button
         variant="outline"
         size="sm"
@@ -305,6 +334,16 @@
       >
         <Users data-icon="inline-start" />
         {t("messages.newGroup")}
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={preview || !isTauriRuntime() || auth.status !== "ready"}
+        onclick={() => (joinGroupOpen = true)}
+        class="h-8 w-full justify-center gap-1.5 rounded-lg border-line text-xs"
+      >
+        <LinkIcon data-icon="inline-start" />
+        {t("messages.joinWithLink")}
       </Button>
     </div>
     <div
@@ -542,6 +581,8 @@
                   : ""}
                 reacting={chatState.reacting}
                 onToggleReaction={handleReaction}
+                onReply={handleReply}
+                onDelete={handleDelete}
               />
             {/each}
           {/if}
@@ -558,6 +599,31 @@
         onsubmit={submitMessage}
         class="shrink-0 border-t border-line bg-canvas px-4 py-3"
       >
+        {#if replyTarget}
+          <div
+            class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-line bg-panel-2 px-2 py-1.5 text-xs text-ink-muted"
+          >
+            <span class="flex min-w-0 items-center gap-1.5">
+              <Reply class="size-3.5 shrink-0" />
+              <span class="truncate">
+                {t("messages.replyingTo", {
+                  name: selectedConvo
+                    ? senderLabel(selectedConvo, replyTarget)
+                    : "",
+                })}
+              </span>
+            </span>
+            <button
+              type="button"
+              onclick={() => (replyTarget = null)}
+              aria-label={t("messages.cancelReply")}
+              title={t("messages.cancelReply")}
+              class="grid size-6 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-panel hover:text-ink"
+            >
+              <X class="size-3.5" />
+            </button>
+          </div>
+        {/if}
         <div class="flex items-center gap-2">
           <Input
             bind:value={draft}
@@ -592,5 +658,6 @@
   {/if}
 
   <NewGroupDialog bind:open={newGroupOpen} />
+  <JoinGroupDialog bind:open={joinGroupOpen} />
   <GroupSettingsDialog bind:open={groupSettingsOpen} convo={selectedConvo} />
 </div>

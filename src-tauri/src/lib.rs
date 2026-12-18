@@ -13,7 +13,8 @@ use atproto::{
 };
 
 use atproto::chat::{
-    ChatMemberPage, ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage,
+    ChatJoinLink, ChatJoinRequestPage, ChatMemberPage, ChatMessage, ChatUnreadCounts, ConvoPage,
+    ConvoSummary, GroupJoinResult, MessagePage,
 };
 use atproto::poll::TokimekiPoll;
 use atproto::social::{
@@ -425,11 +426,23 @@ async fn get_messages(
 async fn send_message(
     convo: String,
     text: String,
+    reply_to: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<ChatMessage, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    chat::send_chat_message(&agent, &convo, &text).await
+    chat::send_chat_message(&agent, &convo, &text, reply_to.as_deref()).await
+}
+
+#[tauri::command]
+async fn delete_message_for_self(
+    convo: String,
+    message: String,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::delete_message_for_self(&agent, &convo, &message).await
 }
 
 #[tauri::command]
@@ -552,6 +565,107 @@ async fn set_convo_muted(
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     chat::set_convo_muted(&agent, &convo, muted).await
+}
+
+#[tauri::command]
+async fn create_group_join_link(
+    convo: String,
+    join_rule: String,
+    require_approval: bool,
+    state: State<'_, AppState>,
+) -> Result<ChatJoinLink, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::create_group_join_link(&agent, &convo, &join_rule, require_approval).await
+}
+
+#[tauri::command]
+async fn edit_group_join_link(
+    convo: String,
+    join_rule: String,
+    require_approval: bool,
+    state: State<'_, AppState>,
+) -> Result<ChatJoinLink, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::edit_group_join_link(&agent, &convo, &join_rule, require_approval).await
+}
+
+#[tauri::command]
+async fn enable_group_join_link(
+    convo: String,
+    state: State<'_, AppState>,
+) -> Result<ChatJoinLink, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::enable_group_join_link(&agent, &convo).await
+}
+
+#[tauri::command]
+async fn disable_group_join_link(
+    convo: String,
+    state: State<'_, AppState>,
+) -> Result<ChatJoinLink, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::disable_group_join_link(&agent, &convo).await
+}
+
+#[tauri::command]
+async fn list_join_requests(
+    convo: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ChatJoinRequestPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::fetch_join_requests(&agent, &convo, cursor).await
+}
+
+#[tauri::command]
+async fn approve_join_request(
+    convo: String,
+    member: String,
+    state: State<'_, AppState>,
+) -> Result<ConvoSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::approve_group_join_request(&agent, &convo, &member).await
+}
+
+#[tauri::command]
+async fn reject_join_request(
+    convo: String,
+    member: String,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::reject_group_join_request(&agent, &convo, &member).await
+}
+
+#[tauri::command]
+async fn mark_join_requests_read(
+    convo: String,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::mark_join_requests_read(&agent, &convo).await
+}
+
+#[tauri::command]
+async fn join_group(link: String, state: State<'_, AppState>) -> Result<GroupJoinResult, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::request_join_group(&agent, &link).await
+}
+
+#[tauri::command]
+async fn withdraw_join_request(convo: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::withdraw_group_join_request(&agent, &convo).await
 }
 
 #[tauri::command]
@@ -1294,6 +1408,7 @@ pub fn run() {
             accept_convo,
             get_messages,
             send_message,
+            delete_message_for_self,
             mark_convo_read,
             start_convo,
             get_chat_unread_counts,
@@ -1306,6 +1421,16 @@ pub fn run() {
             edit_group_name,
             leave_convo,
             set_convo_muted,
+            create_group_join_link,
+            edit_group_join_link,
+            enable_group_join_link,
+            disable_group_join_link,
+            list_join_requests,
+            approve_join_request,
+            reject_join_request,
+            mark_join_requests_read,
+            join_group,
+            withdraw_join_request,
             get_post_thread,
             set_thread_muted,
             create_report,

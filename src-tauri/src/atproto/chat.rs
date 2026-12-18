@@ -4,13 +4,19 @@ use std::str::FromStr;
 use atrium_api::chat::bsky::actor::defs::ProfileViewBasic;
 use atrium_api::chat::bsky::convo::defs::{
     ConvoView, ConvoViewKindRefs, ConvoViewLastMessageRefs, MessageInputData, MessageView,
+    MessageViewReplyToRefs, ReplyRefData,
 };
 use atrium_api::chat::bsky::convo::{
-    accept_convo, add_reaction, get_convo_for_members, get_convo_members, get_messages,
-    get_unread_counts, leave_convo, list_convos, mute_convo, remove_reaction, send_message,
-    unmute_convo, update_read,
+    accept_convo, add_reaction, delete_message_for_self, get_convo_for_members, get_convo_members,
+    get_messages, get_unread_counts, leave_convo, list_convos, mute_convo, remove_reaction,
+    send_message, unmute_convo, update_read,
 };
-use atrium_api::chat::bsky::group::{add_members, create_group, edit_group, remove_members};
+use atrium_api::chat::bsky::group::defs::{JoinLinkView, JoinRequestView};
+use atrium_api::chat::bsky::group::{
+    add_members, approve_join_request, create_group, create_join_link, disable_join_link,
+    edit_group, edit_join_link, enable_join_link, list_join_requests, reject_join_request,
+    remove_members, request_join, update_join_requests_read, withdraw_join_request,
+};
 use atrium_api::types::string::Did;
 use atrium_api::types::{Object, Union};
 use serde::Serialize;
@@ -71,6 +77,10 @@ pub struct ConvoSummary {
     pub last_sender_did: Option<String>,
     pub unread_count: i64,
     pub muted: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub join_link: Option<ChatJoinLink>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub join_request_count: Option<i64>,
 }
 
 /// One page of conversations.
@@ -92,6 +102,62 @@ pub struct ChatReaction {
 }
 
 /// One message in a conversation.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatJoinLink {
+    pub code: String,
+    pub enabled_status: String,
+    pub join_rule: String,
+    pub require_approval: bool,
+}
+
+/// A pending request to join a group conversation.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatJoinRequest {
+    pub convo_id: String,
+    pub did: String,
+    pub handle: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    pub requested_at: String,
+}
+
+/// One page of pending join requests.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatJoinRequestPage {
+    pub requests: Vec<ChatJoinRequest>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+/// Result of joining a group conversation through an invite link.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupJoinResult {
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub convo: Option<ConvoSummary>,
+}
+
+/// Compact preview of the message a chat message replies to.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatReplyPreview {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sender_did: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unavailable: Option<String>,
+}
+
+/// One message in a conversation.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatMessage {
@@ -102,6 +168,8 @@ pub struct ChatMessage {
     pub text: String,
     pub sent_at: String,
     pub reactions: Vec<ChatReaction>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reply_to: Option<ChatReplyPreview>,
 }
 
 /// One page of conversation messages.
@@ -158,9 +226,54 @@ fn map_reactions(
         .collect()
 }
 
+fn map_join_link(view: JoinLinkView) -> ChatJoinLink {
+    let Object { data: link, .. } = view;
+    ChatJoinLink {
+        code: link.code,
+        enabled_status: link.enabled_status,
+        join_rule: link.join_rule,
+        require_approval: link.require_approval,
+    }
+}
+
+fn map_reply_preview(reply_to: Option<Union<MessageViewReplyToRefs>>) -> Option<ChatReplyPreview> {
+    match reply_to? {
+        Union::Refs(MessageViewReplyToRefs::MessageView(view)) => {
+            let Object { data: message, .. } = *view;
+            let Object { data: sender, .. } = message.sender;
+            Some(ChatReplyPreview {
+                id: Some(message.id),
+                sender_did: Some(sender.did.as_str().to_string()),
+                text: Some(message.text),
+                unavailable: None,
+            })
+        }
+        Union::Refs(MessageViewReplyToRefs::DeletedMessageView(view)) => {
+            let Object { data: message, .. } = *view;
+            let Object { data: sender, .. } = message.sender;
+            Some(ChatReplyPreview {
+                id: Some(message.id),
+                sender_did: Some(sender.did.as_str().to_string()),
+                text: None,
+                unavailable: Some("deleted".into()),
+            })
+        }
+        Union::Refs(MessageViewReplyToRefs::MessageBeforeUserJoinedGroupView(_)) => {
+            Some(ChatReplyPreview {
+                id: None,
+                sender_did: None,
+                text: None,
+                unavailable: Some("beforeJoin".into()),
+            })
+        }
+        _ => None,
+    }
+}
+
 fn map_message_view_with_name(message: MessageView, sender_name: Option<String>) -> ChatMessage {
     let Object { data: message, .. } = message;
     let Object { data: sender, .. } = message.sender;
+    let reply_to = map_reply_preview(message.reply_to);
     ChatMessage {
         id: message.id,
         sender_did: sender.did.as_str().to_string(),
@@ -168,6 +281,7 @@ fn map_message_view_with_name(message: MessageView, sender_name: Option<String>)
         text: message.text,
         sent_at: message.sent_at.as_str().to_string(),
         reactions: map_reactions(message.reactions),
+        reply_to,
     }
 }
 
@@ -190,13 +304,21 @@ fn map_convo(convo: ConvoView) -> ConvoSummary {
         _ => (None, None, None),
     };
     let members: Vec<ChatMember> = convo.members.into_iter().map(map_member).collect();
-    let (kind, name, member_count) = match convo.kind {
+    let (kind, name, member_count, join_link, join_request_count) = match convo.kind {
         Some(Union::Refs(ConvoViewKindRefs::GroupConvo(group))) => (
             Some("group".to_string()),
             Some(group.name.clone()),
             Some(group.member_count),
+            group.join_link.clone().map(map_join_link),
+            group.join_request_count,
         ),
-        _ => (Some("direct".to_string()), None, Some(members.len() as i64)),
+        _ => (
+            Some("direct".to_string()),
+            None,
+            Some(members.len() as i64),
+            None,
+            None,
+        ),
     };
     ConvoSummary {
         id: convo.id,
@@ -209,6 +331,8 @@ fn map_convo(convo: ConvoView) -> ConvoSummary {
         last_sender_did,
         unread_count: convo.unread_count,
         muted: convo.muted,
+        join_link,
+        join_request_count,
     }
 }
 
@@ -348,16 +472,26 @@ pub async fn send_chat_message(
     agent: &ViewerAgent,
     convo_id: &str,
     text: &str,
+    reply_to: Option<&str>,
 ) -> Result<ChatMessage, AppError> {
     let convo_id = validate_convo_id(convo_id).map_err(AppError::Chat)?;
     let text = text.trim();
     if text.is_empty() {
         return Err(AppError::Chat("message is empty".into()));
     }
+    let reply_to = match reply_to {
+        Some(id) if !id.trim().is_empty() => Some(
+            ReplyRefData {
+                message_id: validate_convo_id(id).map_err(AppError::Chat)?,
+            }
+            .into(),
+        ),
+        _ => None,
+    };
     let message = MessageInputData {
         embed: None,
         facets: None,
-        reply_to: None,
+        reply_to,
         text: text.to_string(),
     };
     let input = send_message::InputData {
@@ -366,6 +500,27 @@ pub async fn send_chat_message(
     };
     let output = agent.send_message(input.into()).await.map_err(chat_error)?;
     Ok(map_message_view(output))
+}
+
+/// Delete a message from the active account's view of a conversation.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the ids are invalid or the request fails.
+pub async fn delete_message_for_self(
+    agent: &ViewerAgent,
+    convo_id: &str,
+    message_id: &str,
+) -> Result<(), AppError> {
+    let input = delete_message_for_self::InputData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+        message_id: validate_convo_id(message_id).map_err(AppError::Chat)?,
+    };
+    agent
+        .delete_message_for_self(input.into())
+        .await
+        .map_err(chat_error)?;
+    Ok(())
 }
 
 /// Mark a conversation as read up to an optional message id.
@@ -658,6 +813,250 @@ pub async fn leave_chat_convo(agent: &ViewerAgent, convo_id: &str) -> Result<(),
         convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
     };
     agent.leave_convo(input.into()).await.map_err(chat_error)?;
+    Ok(())
+}
+
+fn validate_join_rule(join_rule: &str) -> Result<String, String> {
+    match join_rule.trim() {
+        "anyone" | "followedByOwner" => Ok(join_rule.trim().to_string()),
+        _ => Err("invalid join rule".into()),
+    }
+}
+
+/// Create a join link for a group conversation.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the fields are invalid or the request fails.
+pub async fn create_group_join_link(
+    agent: &ViewerAgent,
+    convo_id: &str,
+    join_rule: &str,
+    require_approval: bool,
+) -> Result<ChatJoinLink, AppError> {
+    let input = create_join_link::InputData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+        join_rule: validate_join_rule(join_rule).map_err(AppError::Chat)?,
+        require_approval: Some(require_approval),
+    };
+    let output = agent
+        .create_join_link(input.into())
+        .await
+        .map_err(chat_error)?;
+    Ok(map_join_link(output.join_link))
+}
+
+/// Update the rules of a group join link.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the fields are invalid or the request fails.
+pub async fn edit_group_join_link(
+    agent: &ViewerAgent,
+    convo_id: &str,
+    join_rule: &str,
+    require_approval: bool,
+) -> Result<ChatJoinLink, AppError> {
+    let input = edit_join_link::InputData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+        join_rule: Some(validate_join_rule(join_rule).map_err(AppError::Chat)?),
+        require_approval: Some(require_approval),
+    };
+    let output = agent
+        .edit_join_link(input.into())
+        .await
+        .map_err(chat_error)?;
+    Ok(map_join_link(output.join_link))
+}
+
+/// Re-enable a disabled group join link.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation id is invalid or the request fails.
+pub async fn enable_group_join_link(
+    agent: &ViewerAgent,
+    convo_id: &str,
+) -> Result<ChatJoinLink, AppError> {
+    let input = enable_join_link::InputData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+    };
+    let output = agent
+        .enable_join_link(input.into())
+        .await
+        .map_err(chat_error)?;
+    Ok(map_join_link(output.join_link))
+}
+
+/// Disable a group join link without deleting it.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation id is invalid or the request fails.
+pub async fn disable_group_join_link(
+    agent: &ViewerAgent,
+    convo_id: &str,
+) -> Result<ChatJoinLink, AppError> {
+    let input = disable_join_link::InputData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+    };
+    let output = agent
+        .disable_join_link(input.into())
+        .await
+        .map_err(chat_error)?;
+    Ok(map_join_link(output.join_link))
+}
+
+fn map_join_request(view: JoinRequestView) -> ChatJoinRequest {
+    let Object { data: request, .. } = view;
+    let Object { data: member, .. } = request.requested_by;
+    ChatJoinRequest {
+        convo_id: request.convo_id,
+        did: member.did.as_str().to_string(),
+        handle: member.handle.as_str().to_string(),
+        display_name: member.display_name.filter(|name| !name.trim().is_empty()),
+        avatar: member.avatar.filter(|url| is_http_url(url)),
+        requested_at: request.requested_at.as_str().to_string(),
+    }
+}
+
+/// List pending join requests for a group conversation.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation id is invalid or the request fails.
+pub async fn fetch_join_requests(
+    agent: &ViewerAgent,
+    convo_id: &str,
+    cursor: Option<String>,
+) -> Result<ChatJoinRequestPage, AppError> {
+    let params = list_join_requests::ParametersData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+        cursor,
+        limit: None,
+    };
+    let output = agent
+        .list_join_requests(params.into())
+        .await
+        .map_err(chat_error)?;
+    Ok(ChatJoinRequestPage {
+        requests: output.requests.into_iter().map(map_join_request).collect(),
+        cursor: output.cursor,
+    })
+}
+
+/// Approve a pending join request.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation or member is invalid or the request fails.
+pub async fn approve_group_join_request(
+    agent: &ViewerAgent,
+    convo_id: &str,
+    member: &str,
+) -> Result<ConvoSummary, AppError> {
+    let input = approve_join_request::InputData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+        member: resolve_member_did(agent, member).await?,
+    };
+    let output = agent
+        .approve_join_request(input.into())
+        .await
+        .map_err(chat_error)?;
+    Ok(map_convo(output.convo))
+}
+
+/// Reject a pending join request.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation or member is invalid or the request fails.
+pub async fn reject_group_join_request(
+    agent: &ViewerAgent,
+    convo_id: &str,
+    member: &str,
+) -> Result<(), AppError> {
+    let input = reject_join_request::InputData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+        member: resolve_member_did(agent, member).await?,
+    };
+    agent
+        .reject_join_request(input.into())
+        .await
+        .map_err(chat_error)?;
+    Ok(())
+}
+
+/// Mark pending join requests for a group as read.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation id is invalid or the request fails.
+pub async fn mark_join_requests_read(agent: &ViewerAgent, convo_id: &str) -> Result<(), AppError> {
+    let input = update_join_requests_read::InputData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+    };
+    agent
+        .update_join_requests_read(input.into())
+        .await
+        .map_err(chat_error)?;
+    Ok(())
+}
+
+fn extract_join_code(input: &str) -> Option<String> {
+    let trimmed = input.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let code = trimmed
+        .rsplit('/')
+        .next()
+        .unwrap_or(trimmed)
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .trim();
+    if code.is_empty() || code.len() > 256 {
+        return None;
+    }
+    Some(code.to_string())
+}
+
+/// Request to join a group using an invite link or code.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the link is invalid or the request fails.
+pub async fn request_join_group(
+    agent: &ViewerAgent,
+    link_or_code: &str,
+) -> Result<GroupJoinResult, AppError> {
+    let code = extract_join_code(link_or_code)
+        .ok_or_else(|| AppError::Chat("invalid join link".into()))?;
+    let input = request_join::InputData { code };
+    let output = agent.request_join(input.into()).await.map_err(chat_error)?;
+    Ok(GroupJoinResult {
+        status: output.status,
+        convo: output.convo.map(map_convo),
+    })
+}
+
+/// Withdraw a join request for a group conversation.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation id is invalid or the request fails.
+pub async fn withdraw_group_join_request(
+    agent: &ViewerAgent,
+    convo_id: &str,
+) -> Result<(), AppError> {
+    let input = withdraw_join_request::InputData {
+        convo_id: validate_convo_id(convo_id).map_err(AppError::Chat)?,
+    };
+    agent
+        .withdraw_join_request(input.into())
+        .await
+        .map_err(chat_error)?;
     Ok(())
 }
 

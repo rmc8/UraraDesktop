@@ -26,13 +26,15 @@ use atrium_api::app::bsky::notification::{
 use atrium_api::app::bsky::unspecced::get_popular_feed_generators;
 use atrium_api::chat::bsky::convo::defs::MessageView;
 use atrium_api::chat::bsky::convo::{
-    accept_convo, add_reaction, get_convo_for_members, get_convo_members, get_messages,
-    get_unread_counts as get_convo_unread_counts, leave_convo, list_convos, mute_convo,
-    remove_reaction, send_message, unmute_convo, update_read,
+    accept_convo, add_reaction, delete_message_for_self, get_convo_for_members, get_convo_members,
+    get_messages, get_unread_counts as get_convo_unread_counts, leave_convo, list_convos,
+    mute_convo, remove_reaction, send_message, unmute_convo, update_read,
 };
 use atrium_api::chat::bsky::group::{
-    add_members as group_add_members, create_group, edit_group,
-    remove_members as group_remove_members,
+    add_members as group_add_members, approve_join_request, create_group, create_join_link,
+    disable_join_link, edit_group, edit_join_link, enable_join_link, list_join_requests,
+    reject_join_request, remove_members as group_remove_members, request_join,
+    update_join_requests_read, withdraw_join_request,
 };
 use atrium_api::chat::bsky::notification::get_preferences as chat_get_preferences;
 use atrium_api::chat::bsky::notification::put_preferences as chat_put_preferences;
@@ -882,6 +884,20 @@ impl ViewerAgent {
     /// # Errors
     ///
     /// Returns the XRPC error message as a string.
+    pub async fn delete_message_for_self(
+        &self,
+        input: delete_message_for_self::Input,
+    ) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, delete_message_for_self, input),
+            Self::Password { agent, .. } => chat_call!(agent, delete_message_for_self, input),
+        };
+        result.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
     pub async fn update_read(
         &self,
         input: update_read::Input,
@@ -1237,6 +1253,168 @@ impl ViewerAgent {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, edit_group, input),
             Self::Password { agent, .. } => chat_group_call!(agent, edit_group, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn create_join_link(
+        &self,
+        input: create_join_link::Input,
+    ) -> Result<create_join_link::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, create_join_link, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, create_join_link, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn edit_join_link(
+        &self,
+        input: edit_join_link::Input,
+    ) -> Result<edit_join_link::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, edit_join_link, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, edit_join_link, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn enable_join_link(
+        &self,
+        input: enable_join_link::Input,
+    ) -> Result<enable_join_link::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, enable_join_link, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, enable_join_link, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn disable_join_link(
+        &self,
+        input: disable_join_link::Input,
+    ) -> Result<disable_join_link::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, disable_join_link, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, disable_join_link, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn list_join_requests(
+        &self,
+        params: list_join_requests::Parameters,
+    ) -> Result<list_join_requests::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, list_join_requests, params),
+            Self::Password { agent, .. } => chat_group_call!(agent, list_join_requests, params),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn approve_join_request(
+        &self,
+        input: approve_join_request::Input,
+    ) -> Result<approve_join_request::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, approve_join_request, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, approve_join_request, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn reject_join_request(
+        &self,
+        input: reject_join_request::Input,
+    ) -> Result<reject_join_request::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, reject_join_request, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, reject_join_request, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn update_join_requests_read(
+        &self,
+        input: update_join_requests_read::Input,
+    ) -> Result<update_join_requests_read::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, update_join_requests_read, input),
+            Self::Password { agent, .. } => {
+                chat_group_call!(agent, update_join_requests_read, input)
+            }
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn request_join(
+        &self,
+        input: request_join::Input,
+    ) -> Result<request_join::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, request_join, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, request_join, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn withdraw_join_request(
+        &self,
+        input: withdraw_join_request::Input,
+    ) -> Result<withdraw_join_request::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_group_call!(agent, withdraw_join_request, input),
+            Self::Password { agent, .. } => chat_group_call!(agent, withdraw_join_request, input),
         };
         result
             .map(|output| output.data)

@@ -16,6 +16,34 @@ export interface ConvoSummary {
   lastSenderDid?: string | null;
   unreadCount: number;
   muted: boolean;
+  joinLink?: ChatJoinLink | null;
+  joinRequestCount?: number | null;
+}
+
+export interface ChatJoinLink {
+  code: string;
+  enabledStatus: string;
+  joinRule: string;
+  requireApproval: boolean;
+}
+
+export interface ChatJoinRequest {
+  convoId: string;
+  did: string;
+  handle: string;
+  displayName?: string | null;
+  avatar?: string | null;
+  requestedAt: string;
+}
+
+export interface ChatJoinRequestPage {
+  requests: ChatJoinRequest[];
+  cursor?: string | null;
+}
+
+export interface GroupJoinResult {
+  status: string;
+  convo?: ConvoSummary | null;
 }
 
 export interface ChatReaction {
@@ -31,6 +59,14 @@ export interface ChatMessage {
   text: string;
   sentAt: string;
   reactions?: ChatReaction[];
+  replyTo?: ChatReplyPreview | null;
+}
+
+export interface ChatReplyPreview {
+  id?: string | null;
+  senderDid?: string | null;
+  text?: string | null;
+  unavailable?: "deleted" | "beforeJoin" | null;
 }
 
 export interface ConvoPage {
