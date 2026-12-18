@@ -37,7 +37,7 @@ Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAu
 
 ## Test credentials
 
-Copy `.example.env` to `.env` and fill in throwaway Bluesky test accounts. `.env` is gitignored; never commit real credentials. To test multiple accounts in the app, open the account dialog from the sidebar and choose "Use app password" with the values from `.env` (app-password sessions are memory-only). Saved accounts stay listed in the dialog: "Sign out" keeps them for switching, "Switch" makes one active, and the × button removes it. The same values work for scripts that call XRPC directly. Use the third test account only for non-visible verification such as DM/backend checks; never surface it in UI, logs, screenshots, or commits.
+Copy `.example.env` to `.env` and fill in throwaway Bluesky test accounts (optionally set `PUBLIC_KLIPY_API_KEY` to enable GIF search in the composer). `.env` is gitignored; never commit real credentials. To test multiple accounts in the app, open the account dialog from the sidebar and choose "Use app password" with the values from `.env` (app-password sessions are memory-only). Saved accounts stay listed in the dialog: "Sign out" keeps them for switching, "Switch" makes one active, and the × button removes it. The same values work for scripts that call XRPC directly. Use the third test account only for non-visible verification such as DM/backend checks; never surface it in UI, logs, screenshots, or commits.
 
 ## Authentication (ATrium)
 
@@ -142,12 +142,29 @@ src-tauri/                    Tauri + Rust backend
 - [x] Command palette (Cmd+Shift+P) for navigation, settings, appearance, accounts, and recent searches
 - [x] Route desktop notifications to the subject post and open chat requests, notifications, or messages from the tray
 - [x] Instant startup from cached feed pages and offscreen rendering for timeline posts
+- [x] Thread muting, content reports, and likes/reposts/quotes lists
+- [x] Starter pack detail view, follow-all, and profile starter-pack tab
+- [x] Advanced search filters, dedicated Explore view, and profile feeds/lists tabs
+- [x] Emoji and GIF pickers, per-post quote gates, profile links, and image cropping
+- [x] Draft GitHub Releases workflow for `v*` tags
 - [x] Repost menu with quote posting
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)
 - [ ] Tablet-responsive layouts (Tauri mobile targets later)
 
 Feature gap inventory against the reference clients: `docs/feature-gaps.md`.
+
+## Releases
+
+Pushing a tag like `v1.2.3` triggers `.github/workflows/release.yml`, which builds
+macOS (Apple Silicon and Intel), Linux, and Windows bundles with `tauri-action`
+and publishes them to a draft GitHub Release. Keep `version` in `package.json` and
+`src-tauri/tauri.conf.json` in sync before tagging.
+
+Signing is optional and driven by repository secrets: `TAURI_SIGNING_PRIVATE_KEY`
+and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` for updater artifacts, and the
+`APPLE_*`/`KEYCHAIN_PASSWORD` secrets for macOS signing and notarization. Without
+them the workflow still produces unsigned draft builds.
 
 ## License
 

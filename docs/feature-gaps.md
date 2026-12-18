@@ -9,15 +9,14 @@ still missing in UraraDesktop unless noted.
 - [x] Pin a post to the profile — reference: Urara `ui/components/PostComponents.kt`,
   `ui/util/PostActions.kt`. Implemented in UraraDesktop (post menu pin/unpin plus
   profile badge).
-- [ ] Report post / account — reference: Urara `PostDialogs.kt`, tokimeki
+- [x] Report post / account — reference: Urara `PostDialogs.kt`, tokimeki
   `lib/components/report/ReportModal.svelte`.
-- [ ] Starter packs (view, follow all, add members) — reference: Urara
-  `ui/profile/StarterPackDetailScreen.kt`, tokimeki `lib/components/starterpack/*`.
-- [ ] Mute a thread — reference: Urara `PostComponents.kt` (`post_menu_mute_thread`)
-  and `UraraApp.kt` muted-thread notice.
-- [ ] Post likes / reposts / quotes lists — reference: Urara
-  `ui/thread/PostReactionsScreen.kt`, `PostQuotesScreen.kt`, tokimeki
-  `lib/components/thread/*Modal.svelte`. Target currently shows counts only.
+- [x] Starter packs (view, follow all, add members) — detail view, follow-all,
+  profile tab, and URI opener implemented. Creating new packs and searching packs
+  in-app are still open.
+- [x] Mute a thread — thread view/column toggle and muted notice implemented.
+- [x] Post likes / reposts / quotes lists — post menu opens a tabbed dialog
+  with pagination.
 - [ ] Auto-translate / translate post — reference: tokimeki `lib/translate.ts`,
   `lib/localTranslate.ts`, settings `AutoTranslateField.svelte`.
 
@@ -26,28 +25,24 @@ still missing in UraraDesktop unless noted.
 - [ ] Advanced media viewer and player controls (gallery gestures, PiP, fullscreen,
   volume) — reference: tokimeki `lib/components/media/MediaLightbox.svelte`,
   `lib/components/video/*`. Target has a basic viewer and video embed.
-- [ ] Advanced search filters (date range, language, from/to, exact phrase) —
-  reference: tokimeki `lib/components/search/AdvancedSearchModal.svelte`,
-  `lib/search/dateRange.ts`.
-- [ ] Extra profile tabs (feeds, lists, starter packs, videos) — reference: Urara
-  `profile/ProfileComponents.kt`, `ProfileScreen.kt`. Target tabs: posts, media,
-  replies, reposts, likes.
-- [ ] Per-post reply gate and quote controls in the composer — reference: tokimeki
-  `publish/ThreadGateModal.svelte`, `PostGateLabel.svelte`; Urara
-  `composer_allow_quotes`. Target has a default reply setting only.
-- [ ] Emoji and GIF pickers — reference: tokimeki `publish/EmojiPicker.svelte`,
-  `GifPickerModal.svelte`, `KlipyPicker.svelte`.
-- [ ] Profile links, image cropper, and status — reference: tokimeki
-  `profile/ProfileLinks*.svelte`, `ProfileImageCropper.svelte`, `StatusEditModal.svelte`.
+- [x] Advanced search filters (date range, language, from/mentions, sort) —
+  filter panel in the full search view. Exact-phrase/syntax helpers are still not
+  surfaced as dedicated controls.
+- [x] Extra profile tabs (feeds, lists, starter packs) — videos tab remains open.
+- [x] Per-post reply gate and quote controls in the composer — reply restriction
+  and quote gate selects; postgate record is created when quotes are disabled.
+- [x] Emoji and GIF pickers — local emoji grid and Klipy GIF search (requires
+  `PUBLIC_KLIPY_API_KEY`).
+- [x] Profile links and image cropper — profile link display/editor and centered
+  zoom cropping for avatar/banner. Live status remains open.
 - [ ] Content and media settings (require ALT text, autoplay, reduce motion, hide
   reaction counts) — reference: Urara `settings/ContentAndMediaSettingsScreen.kt`.
 - [ ] Local keyword mute rules — reference: Urara `data/local/LocalMuteStore.kt`,
   tokimeki `classes/keywordMuteState.svelte.ts`. Target uses server muted words only.
 - [ ] Privacy/account extras (repo export, email 2FA) — reference: Urara
   `settings/PrivacyAndAccountScreen.kt`. Target has app passwords only.
-- [ ] Dedicated feeds discovery/search screen — reference: Urara
-  `ui/feeds/FeedsScreen.kt`, tokimeki `side/SideMyFeeds.svelte`. Target exposes
-  Explore feeds inside search and the add-column dialog.
+- [x] Dedicated feeds discovery/search screen — `ExploreView` with local filter,
+  reachable from search and the command palette.
 
 ## Low priority
 
