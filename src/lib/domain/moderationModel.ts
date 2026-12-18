@@ -17,3 +17,14 @@ export interface LabelerSummary {
   description?: string | null;
   avatar?: string | null;
 }
+
+export interface ModerationListSummary {
+  uri: string;
+  name: string;
+  description?: string | null;
+  listItemCount?: number | null;
+  muted: boolean;
+  blocked: boolean;
+  blockUri?: string | null;
+  creatorHandle?: string | null;
+}

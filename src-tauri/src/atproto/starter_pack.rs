@@ -408,7 +408,7 @@ pub async fn create_starter_pack(
         ));
     }
     let description = (!description.is_empty()).then_some(description);
-    let list_uri = create_list(agent, name, description.unwrap_or("")).await?;
+    let list_uri = create_list(agent, name, description.unwrap_or(""), None).await?;
     let mut added = 0usize;
     let mut failed = Vec::new();
     for raw in members {

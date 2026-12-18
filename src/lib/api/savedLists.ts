@@ -8,7 +8,14 @@ export function listSavedLists(): Promise<SavedListSummary[]> {
   return invoke<SavedListSummary[]>("list_saved_lists");
 }
 
-export function createList(name: string, description: string): Promise<string> {
+export function createList(
+  name: string,
+  description: string,
+  purpose?: "modlist" | "curatelist",
+): Promise<string> {
+  if (purpose) {
+    return invoke<string>("create_list", { name, description, purpose });
+  }
   return invoke<string>("create_list", { name, description });
 }
 

@@ -190,11 +190,12 @@ async fn list_saved_lists(state: State<'_, AppState>) -> Result<Vec<SavedListSum
 async fn create_list(
     name: String,
     description: String,
+    purpose: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<String, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    actions::create_list(&agent, &name, &description).await
+    actions::create_list(&agent, &name, &description, purpose.as_deref()).await
 }
 
 #[tauri::command]
@@ -401,6 +402,49 @@ async fn get_activity_subscriptions(
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     social::fetch_activity_subscriptions(&agent, cursor).await
+}
+
+#[tauri::command]
+async fn get_moderation_lists(
+    state: State<'_, AppState>,
+) -> Result<Vec<moderation::ModerationListSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::fetch_moderation_lists(&agent).await
+}
+
+#[tauri::command]
+async fn mute_moderation_list(list: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::mute_list(&agent, &list).await
+}
+
+#[tauri::command]
+async fn unmute_moderation_list(list: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::unmute_list(&agent, &list).await
+}
+
+#[tauri::command]
+async fn block_moderation_list(
+    list: String,
+    state: State<'_, AppState>,
+) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::block_list(&agent, &list).await
+}
+
+#[tauri::command]
+async fn unblock_moderation_list(
+    block_uri: String,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    moderation::unblock_list(&agent, &block_uri).await
 }
 
 #[tauri::command]
@@ -1563,6 +1607,11 @@ pub fn run() {
             block_actor,
             unblock_actor,
             list_mutes,
+            get_moderation_lists,
+            mute_moderation_list,
+            unmute_moderation_list,
+            block_moderation_list,
+            unblock_moderation_list,
             list_blocks,
             get_chat_settings,
             get_chat_notification_prefs,

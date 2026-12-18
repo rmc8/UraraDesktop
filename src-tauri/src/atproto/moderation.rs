@@ -1,7 +1,10 @@
 use atrium_api::app::bsky::actor::defs::ProfileView;
-use atrium_api::app::bsky::graph::{get_blocks, get_mutes, mute_actor, unmute_actor};
+use atrium_api::app::bsky::graph::{
+    get_blocks, get_list_blocks, get_list_mutes, get_lists, get_mutes, mute_actor, mute_actor_list,
+    unmute_actor, unmute_actor_list,
+};
 use atrium_api::com::atproto::repo::create_record;
-use atrium_api::types::string::{Datetime, Did, Nsid};
+use atrium_api::types::string::{AtIdentifier, Datetime, Did, Nsid};
 use atrium_api::types::{Object, TryIntoUnknown, Unknown};
 use serde::Serialize;
 
@@ -11,6 +14,270 @@ use crate::atproto::viewer::ViewerAgent;
 use crate::error::AppError;
 
 const BLOCK_COLLECTION: &str = "app.bsky.graph.block";
+const LISTBLOCK_COLLECTION: &str = "app.bsky.graph.listblock";
+const MODLIST_PURPOSE: &str = "app.bsky.graph.defs#modlist";
+
+/// A moderation list owned by or subscribed by the active account.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModerationListSummary {
+    pub uri: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub list_item_count: Option<usize>,
+    pub muted: bool,
+    pub blocked: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub block_uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_handle: Option<String>,
+}
+
+fn summary_from_list_view(
+    list: atrium_api::app::bsky::graph::defs::ListView,
+) -> Option<ModerationListSummary> {
+    let Object { data, .. } = list;
+    if data.purpose != MODLIST_PURPOSE {
+        return None;
+    }
+    let (muted, block_uri) = match data.viewer {
+        Some(viewer) => {
+            let Object { data: viewer, .. } = viewer;
+            (viewer.muted.unwrap_or(false), viewer.blocked)
+        }
+        None => (false, None),
+    };
+    Some(ModerationListSummary {
+        uri: data.uri,
+        name: data.name,
+        description: data
+            .description
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
+        list_item_count: data.list_item_count,
+        muted,
+        blocked: block_uri.is_some(),
+        block_uri,
+        creator_handle: Some(data.creator.data.handle.as_str().to_string()),
+    })
+}
+
+fn merge_list_summary(
+    summaries: &mut Vec<ModerationListSummary>,
+    mut summary: ModerationListSummary,
+) {
+    if let Some(existing) = summaries.iter_mut().find(|item| item.uri == summary.uri) {
+        existing.name = summary.name;
+        existing.description = summary.description;
+        existing.list_item_count = summary.list_item_count;
+        existing.creator_handle = summary.creator_handle;
+        existing.muted = existing.muted || summary.muted;
+        existing.blocked = existing.blocked || summary.blocked;
+        if existing.block_uri.is_none() {
+            existing.block_uri = summary.block_uri.take();
+        }
+        return;
+    }
+    summaries.push(summary);
+}
+
+/// Fetch moderation lists owned by, muted by, or blocked by the active account.
+///
+/// # Errors
+///
+/// Returns [`AppError::Moderation`] when the session is unavailable or a request fails.
+pub async fn fetch_moderation_lists(
+    agent: &ViewerAgent,
+) -> Result<Vec<ModerationListSummary>, AppError> {
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let mut summaries: Vec<ModerationListSummary> = Vec::new();
+
+    let mut cursor: Option<String> = None;
+    loop {
+        let params = get_lists::ParametersData {
+            actor: AtIdentifier::from(did.clone()),
+            cursor: cursor.clone(),
+            limit: None,
+            purposes: Some(vec![MODLIST_PURPOSE.to_string()]),
+        };
+        let output = agent
+            .get_lists(params.into())
+            .await
+            .map_err(AppError::Moderation)?;
+        for list in output.lists {
+            if let Some(summary) = summary_from_list_view(list) {
+                merge_list_summary(&mut summaries, summary);
+            }
+        }
+        match output.cursor {
+            Some(next) if !next.is_empty() => cursor = Some(next),
+            _ => break,
+        }
+    }
+
+    let mut cursor: Option<String> = None;
+    loop {
+        let params = get_list_mutes::ParametersData {
+            cursor: cursor.clone(),
+            limit: None,
+        };
+        let output = agent
+            .get_list_mutes(params.into())
+            .await
+            .map_err(AppError::Moderation)?;
+        for list in output.lists {
+            if let Some(mut summary) = summary_from_list_view(list) {
+                summary.muted = true;
+                merge_list_summary(&mut summaries, summary);
+            }
+        }
+        match output.cursor {
+            Some(next) if !next.is_empty() => cursor = Some(next),
+            _ => break,
+        }
+    }
+
+    let mut cursor: Option<String> = None;
+    loop {
+        let params = get_list_blocks::ParametersData {
+            cursor: cursor.clone(),
+            limit: None,
+        };
+        let output = agent
+            .get_list_blocks(params.into())
+            .await
+            .map_err(AppError::Moderation)?;
+        for list in output.lists {
+            if let Some(mut summary) = summary_from_list_view(list) {
+                summary.blocked = true;
+                merge_list_summary(&mut summaries, summary);
+            }
+        }
+        match output.cursor {
+            Some(next) if !next.is_empty() => cursor = Some(next),
+            _ => break,
+        }
+    }
+
+    Ok(summaries)
+}
+
+fn validate_list_uri(list_uri: &str) -> Result<String, String> {
+    let trimmed = list_uri.trim();
+    let rest = trimmed
+        .strip_prefix("at://")
+        .ok_or_else(|| "invalid list URI".to_string())?;
+    if trimmed.len() > 2048 || rest.split('/').count() != 3 || rest.split('/').any(str::is_empty) {
+        return Err("invalid list URI".into());
+    }
+    Ok(trimmed.to_string())
+}
+
+/// Mute all accounts in a moderation list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Moderation`] when the URI is invalid or the request fails.
+pub async fn mute_list(agent: &ViewerAgent, list_uri: &str) -> Result<(), AppError> {
+    let list = validate_list_uri(list_uri).map_err(AppError::Moderation)?;
+    let input = mute_actor_list::InputData { list };
+    agent
+        .mute_actor_list(input.into())
+        .await
+        .map_err(AppError::Moderation)
+}
+
+/// Remove the mute on a moderation list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Moderation`] when the URI is invalid or the request fails.
+pub async fn unmute_list(agent: &ViewerAgent, list_uri: &str) -> Result<(), AppError> {
+    let list = validate_list_uri(list_uri).map_err(AppError::Moderation)?;
+    let input = unmute_actor_list::InputData { list };
+    agent
+        .unmute_actor_list(input.into())
+        .await
+        .map_err(AppError::Moderation)
+}
+
+/// Block all accounts in a moderation list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Moderation`] when the URI is invalid or the record cannot be created.
+pub async fn block_list(agent: &ViewerAgent, list_uri: &str) -> Result<String, AppError> {
+    let list = validate_list_uri(list_uri).map_err(AppError::Moderation)?;
+    let value = serde_json::json!({
+        "$type": LISTBLOCK_COLLECTION,
+        "subject": list,
+        "createdAt": Datetime::now().as_str(),
+    });
+    let record: Unknown = value
+        .try_into_unknown()
+        .map_err(|error| AppError::Moderation(error.to_string()))?;
+    let repo = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let collection = Nsid::new(LISTBLOCK_COLLECTION.into())
+        .map_err(|error| AppError::Moderation(error.into()))?;
+    let input = create_record::InputData {
+        collection,
+        record,
+        repo: repo.into(),
+        rkey: None,
+        swap_commit: None,
+        validate: None,
+    };
+    let output = agent
+        .create_record(input.into())
+        .await
+        .map_err(AppError::Moderation)?;
+    Ok(output.uri)
+}
+
+/// Delete the active account's list block record.
+///
+/// # Errors
+///
+/// Returns [`AppError::Moderation`] when the record cannot be deleted.
+pub async fn unblock_list(agent: &ViewerAgent, block_uri: &str) -> Result<(), AppError> {
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let rest = block_uri
+        .strip_prefix("at://")
+        .ok_or_else(|| AppError::Moderation("invalid list block record URI".into()))?;
+    let mut parts = rest.split('/');
+    let repo = parts
+        .next()
+        .ok_or_else(|| AppError::Moderation("invalid list block record URI".into()))?;
+    let collection = parts
+        .next()
+        .ok_or_else(|| AppError::Moderation("invalid list block record URI".into()))?
+        .parse::<Nsid>()
+        .map_err(|_| AppError::Moderation("invalid list block record URI".into()))?;
+    let rkey = parts
+        .next()
+        .ok_or_else(|| AppError::Moderation("invalid list block record URI".into()))?
+        .parse()
+        .map_err(|_| AppError::Moderation("invalid list block record URI".into()))?;
+    if parts.next().is_some() || repo != did.as_str() || collection.as_str() != LISTBLOCK_COLLECTION
+    {
+        return Err(AppError::Moderation(
+            "record does not belong to the active account".into(),
+        ));
+    }
+    let input = atrium_api::com::atproto::repo::delete_record::InputData {
+        collection,
+        repo: did.into(),
+        rkey,
+        swap_commit: None,
+        swap_record: None,
+    };
+    agent
+        .delete_record(input.into())
+        .await
+        .map_err(AppError::Moderation)
+}
 
 /// Someone the active account has blocked, with the block record to delete.
 #[derive(Debug, Serialize)]
@@ -222,6 +489,55 @@ mod tests {
     use super::*;
 
     const BLOCK_URI: &str = "at://did:plc:alice/app.bsky.graph.block/block1";
+
+    #[test]
+    fn maps_and_merges_moderation_lists() {
+        let list: atrium_api::app::bsky::graph::defs::ListView =
+            serde_json::from_value(serde_json::json!({
+                "uri": "at://did:plc:me/app.bsky.graph.list/1",
+                "cid": "bafyreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+                "creator": { "did": "did:plc:me", "handle": "me.test" },
+                "name": "Spam",
+                "description": " Spam accounts ",
+                "purpose": "app.bsky.graph.defs#modlist",
+                "indexedAt": "2026-01-01T00:00:00.000Z",
+                "listItemCount": 3,
+                "viewer": {
+                    "muted": true,
+                    "blocked": "at://did:plc:me/app.bsky.graph.listblock/1"
+                }
+            }))
+            .unwrap();
+        let summary = summary_from_list_view(list).expect("modlist");
+        assert_eq!(summary.name, "Spam");
+        assert_eq!(summary.description.as_deref(), Some("Spam accounts"));
+        assert_eq!(summary.list_item_count, Some(3));
+        assert!(summary.muted);
+        assert!(summary.blocked);
+        assert_eq!(
+            summary.block_uri.as_deref(),
+            Some("at://did:plc:me/app.bsky.graph.listblock/1")
+        );
+
+        let mut merged = vec![ModerationListSummary {
+            uri: summary.uri.clone(),
+            name: "Old".into(),
+            description: None,
+            list_item_count: None,
+            muted: false,
+            blocked: false,
+            block_uri: None,
+            creator_handle: Some("me.test".into()),
+        }];
+        merge_list_summary(&mut merged, summary);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].name, "Spam");
+        assert!(merged[0].muted);
+        assert!(merged[0].blocked);
+
+        assert!(validate_list_uri("at://did:plc:me/app.bsky.graph.list/1").is_ok());
+        assert!(validate_list_uri("https://example.com").is_err());
+    }
 
     #[test]
     fn builds_block_records_with_subject_did() {

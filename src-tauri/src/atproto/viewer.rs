@@ -14,8 +14,9 @@ use atrium_api::app::bsky::feed::{
 };
 use atrium_api::app::bsky::graph::{
     get_actor_starter_packs, get_blocks, get_followers, get_follows, get_known_followers, get_list,
-    get_lists, get_mutes, get_starter_pack, mute_actor, mute_thread, search_starter_packs,
-    unmute_actor, unmute_thread,
+    get_list_blocks, get_list_mutes, get_lists, get_mutes, get_starter_pack, mute_actor,
+    mute_actor_list, mute_thread, search_starter_packs, unmute_actor, unmute_actor_list,
+    unmute_thread,
 };
 use atrium_api::app::bsky::labeler::get_services as labeler_get_services;
 use atrium_api::app::bsky::notification::{
@@ -779,6 +780,48 @@ impl ViewerAgent {
             Self::Password { agent, .. } => agent.api.app.bsky.graph.unmute_actor(input).await,
         };
         result.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn mute_actor_list(&self, input: mute_actor_list::Input) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.app.bsky.graph.mute_actor_list(input).await,
+            Self::Password { agent, .. } => agent.api.app.bsky.graph.mute_actor_list(input).await,
+        };
+        result.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn unmute_actor_list(&self, input: unmute_actor_list::Input) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.app.bsky.graph.unmute_actor_list(input).await,
+            Self::Password { agent, .. } => agent.api.app.bsky.graph.unmute_actor_list(input).await,
+        };
+        result.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_list_mutes(
+        &self,
+        params: get_list_mutes::Parameters,
+    ) -> Result<get_list_mutes::OutputData, String> {
+        viewer_call!(self, params, graph, get_list_mutes)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_list_blocks(
+        &self,
+        params: get_list_blocks::Parameters,
+    ) -> Result<get_list_blocks::OutputData, String> {
+        viewer_call!(self, params, graph, get_list_blocks)
     }
 
     /// # Errors

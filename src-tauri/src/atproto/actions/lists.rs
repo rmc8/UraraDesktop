@@ -12,6 +12,7 @@ use super::delete_own_record;
 const LIST_COLLECTION: &str = "app.bsky.graph.list";
 const LISTITEM_COLLECTION: &str = "app.bsky.graph.listitem";
 const CURATELIST_PURPOSE: &str = "app.bsky.graph.defs#curatelist";
+const MODLIST_PURPOSE: &str = "app.bsky.graph.defs#modlist";
 const MAX_NAME_CHARS: usize = 500;
 const MAX_DESCRIPTION_CHARS: usize = 3000;
 
@@ -35,10 +36,22 @@ fn validate_description(description: &str) -> Result<Option<String>, String> {
     })
 }
 
-fn list_record_value(name: &str, description: Option<&str>) -> Result<Unknown, String> {
+fn resolve_list_purpose(purpose: Option<&str>) -> Result<&'static str, String> {
+    match purpose.map(str::trim) {
+        None | Some("") | Some("curatelist") | Some(CURATELIST_PURPOSE) => Ok(CURATELIST_PURPOSE),
+        Some("modlist") | Some(MODLIST_PURPOSE) => Ok(MODLIST_PURPOSE),
+        Some(_) => Err("invalid list purpose".into()),
+    }
+}
+
+fn list_record_value(
+    name: &str,
+    description: Option<&str>,
+    purpose: &str,
+) -> Result<Unknown, String> {
     let mut value = serde_json::json!({
         "$type": LIST_COLLECTION,
-        "purpose": CURATELIST_PURPOSE,
+        "purpose": purpose,
         "name": name,
         "createdAt": Datetime::now().as_str(),
     });
@@ -58,11 +71,14 @@ pub async fn create_list(
     agent: &ViewerAgent,
     name: &str,
     description: &str,
+    purpose: Option<&str>,
 ) -> Result<String, AppError> {
     let name = validate_list_name(name).map_err(AppError::Timeline)?;
     let description = validate_description(description).map_err(AppError::Timeline)?;
+    let purpose = resolve_list_purpose(purpose).map_err(AppError::Timeline)?;
     let repo = agent.did().await.ok_or(AppError::NotAuthenticated)?;
-    let record = list_record_value(&name, description.as_deref()).map_err(AppError::Timeline)?;
+    let record =
+        list_record_value(&name, description.as_deref(), purpose).map_err(AppError::Timeline)?;
     let collection =
         Nsid::new(LIST_COLLECTION.into()).map_err(|error| AppError::Timeline(error.into()))?;
     let input = create_record::InputData {
@@ -293,7 +309,7 @@ mod tests {
 
     #[test]
     fn builds_curated_list_records() {
-        let record = list_record_value("Friends", Some("People")).unwrap();
+        let record = list_record_value("Friends", Some("People"), CURATELIST_PURPOSE).unwrap();
         let json = serde_json::to_value(record).unwrap();
         assert_eq!(json["$type"], "app.bsky.graph.list");
         assert_eq!(json["purpose"], "app.bsky.graph.defs#curatelist");
@@ -301,7 +317,20 @@ mod tests {
         assert_eq!(json["description"], "People");
         assert!(json["createdAt"].is_string());
 
-        let minimal = serde_json::to_value(list_record_value("Solo", None).unwrap()).unwrap();
+        let minimal =
+            serde_json::to_value(list_record_value("Solo", None, CURATELIST_PURPOSE).unwrap())
+                .unwrap();
         assert!(minimal.get("description").is_none());
+
+        let modlist =
+            serde_json::to_value(list_record_value("Muted", None, MODLIST_PURPOSE).unwrap())
+                .unwrap();
+        assert_eq!(modlist["purpose"], "app.bsky.graph.defs#modlist");
+        assert_eq!(
+            resolve_list_purpose(Some("modlist")).unwrap(),
+            MODLIST_PURPOSE
+        );
+        assert_eq!(resolve_list_purpose(None).unwrap(), CURATELIST_PURPOSE);
+        assert!(resolve_list_purpose(Some("other")).is_err());
     }
 }

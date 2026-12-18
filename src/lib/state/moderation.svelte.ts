@@ -1,26 +1,42 @@
 import {
   blockActor as requestBlockActor,
+  blockModerationList as requestBlockModerationList,
   listBlocks,
+  listModerationLists,
   listMutes,
   listSubscribedLabelers,
   muteActor as requestMuteActor,
+  muteModerationList as requestMuteModerationList,
   subscribeLabeler as requestSubscribeLabeler,
   unblockActor as requestUnblockActor,
+  unblockModerationList as requestUnblockModerationList,
   unmuteActor as requestUnmuteActor,
+  unmuteModerationList as requestUnmuteModerationList,
   unsubscribeLabeler as requestUnsubscribeLabeler,
 } from "$lib/api/moderation";
+import {
+  addListMember,
+  createList,
+  deleteList,
+  getListMembers,
+  removeListMember,
+  updateList,
+} from "$lib/api/savedLists";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import type {
   BlockedActor,
   LabelerSummary,
   ModerationActor,
+  ModerationListSummary,
 } from "$lib/domain/moderationModel";
+import type { ListMemberPage } from "$lib/domain/savedModel";
 
 export type {
   BlockedActor,
   LabelerSummary,
   ModerationActor,
+  ModerationListSummary,
 } from "$lib/domain/moderationModel";
 
 export const moderationUi = $state<{
@@ -28,12 +44,14 @@ export const moderationUi = $state<{
   mutes: ModerationActor[];
   blocks: BlockedActor[];
   labelers: LabelerSummary[];
+  modlists: ModerationListSummary[];
   error: AppError | null;
 }>({
   loading: false,
   mutes: [],
   blocks: [],
   labelers: [],
+  modlists: [],
   error: null,
 });
 
@@ -52,14 +70,16 @@ export async function loadModerationLists(): Promise<void> {
   moderationUi.loading = true;
   moderationUi.error = null;
   try {
-    const [mutes, blocks, labelers] = await Promise.all([
+    const [mutes, blocks, labelers, modlists] = await Promise.all([
       listMutes(),
       listBlocks(),
       listSubscribedLabelers(),
+      listModerationLists(),
     ]);
     moderationUi.mutes = Array.isArray(mutes) ? mutes : [];
     moderationUi.blocks = Array.isArray(blocks) ? blocks : [];
     moderationUi.labelers = Array.isArray(labelers) ? labelers : [];
+    moderationUi.modlists = Array.isArray(modlists) ? modlists : [];
   } catch (error) {
     moderationUi.error = toAppError(error, "moderation");
   } finally {
@@ -95,4 +115,93 @@ export async function subscribeLabeler(input: string): Promise<void> {
 export async function unsubscribeLabeler(did: string): Promise<void> {
   ensureReady();
   moderationUi.labelers = await requestUnsubscribeLabeler(did);
+}
+
+function updateModlist(
+  uri: string,
+  patch: Partial<ModerationListSummary>,
+): void {
+  moderationUi.modlists = moderationUi.modlists.map((list) =>
+    list.uri === uri ? { ...list, ...patch } : list,
+  );
+}
+
+export async function createModerationList(
+  name: string,
+  description: string,
+): Promise<string> {
+  ensureReady();
+  const uri = await createList(name.trim(), description.trim(), "modlist");
+  moderationUi.modlists = await listModerationLists();
+  return uri;
+}
+
+export async function deleteModerationList(uri: string): Promise<void> {
+  ensureReady();
+  await deleteList(uri);
+  moderationUi.modlists = moderationUi.modlists.filter(
+    (list) => list.uri !== uri,
+  );
+}
+
+export async function renameModerationList(
+  uri: string,
+  name: string,
+  description: string,
+): Promise<void> {
+  ensureReady();
+  await updateList(uri, name.trim(), description.trim());
+  updateModlist(uri, {
+    name: name.trim(),
+    description: description.trim() || null,
+  });
+}
+
+export async function muteModerationList(uri: string): Promise<void> {
+  ensureReady();
+  await requestMuteModerationList(uri);
+  updateModlist(uri, { muted: true });
+}
+
+export async function unmuteModerationList(uri: string): Promise<void> {
+  ensureReady();
+  await requestUnmuteModerationList(uri);
+  updateModlist(uri, { muted: false });
+}
+
+export async function blockModerationList(uri: string): Promise<void> {
+  ensureReady();
+  const blockUri = await requestBlockModerationList(uri);
+  updateModlist(uri, { blocked: true, blockUri });
+}
+
+export async function unblockModerationList(
+  uri: string,
+  blockUri: string,
+): Promise<void> {
+  ensureReady();
+  await requestUnblockModerationList(blockUri);
+  updateModlist(uri, { blocked: false, blockUri: null });
+}
+
+export function fetchModerationListMembers(
+  uri: string,
+  cursor: string | null = null,
+): Promise<ListMemberPage> {
+  return getListMembers(uri, cursor);
+}
+
+export async function addModerationListMember(
+  uri: string,
+  actor: string,
+): Promise<void> {
+  ensureReady();
+  await addListMember(uri, actor.trim());
+}
+
+export async function removeModerationListMember(
+  item: string,
+): Promise<void> {
+  ensureReady();
+  await removeListMember(item);
 }

@@ -216,6 +216,7 @@
     { tab: "content", labelKey: "settings.local.repostMutes" },
     { tab: "content", labelKey: "settings.local.keywordMutes" },
     { tab: "moderation", labelKey: "moderation.labelersTitle" },
+    { tab: "moderation", labelKey: "moderation.modlistsTitle" },
     { tab: "moderation", labelKey: "moderation.muted" },
     { tab: "moderation", labelKey: "moderation.blocked" },
     { tab: "muted", labelKey: "settings.muted.description" },

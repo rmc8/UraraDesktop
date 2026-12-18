@@ -3,6 +3,7 @@ import type {
   BlockedActor,
   LabelerSummary,
   ModerationActor,
+  ModerationListSummary,
 } from "$lib/domain/moderationModel";
 
 export function listMutes(): Promise<ModerationActor[]> {
@@ -54,4 +55,24 @@ export interface ReportInput {
 
 export function createReport(input: ReportInput): Promise<number> {
   return invoke<number>("create_report", { input });
+}
+
+export function listModerationLists(): Promise<ModerationListSummary[]> {
+  return invoke<ModerationListSummary[]>("get_moderation_lists");
+}
+
+export function muteModerationList(list: string): Promise<void> {
+  return invoke("mute_moderation_list", { list });
+}
+
+export function unmuteModerationList(list: string): Promise<void> {
+  return invoke("unmute_moderation_list", { list });
+}
+
+export function blockModerationList(list: string): Promise<string> {
+  return invoke<string>("block_moderation_list", { list });
+}
+
+export function unblockModerationList(blockUri: string): Promise<void> {
+  return invoke("unblock_moderation_list", { blockUri });
 }
