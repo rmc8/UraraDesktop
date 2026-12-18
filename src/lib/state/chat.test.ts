@@ -5,6 +5,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/state/auth.svelte";
 import {
+  acceptConvoRequest,
   addGroupMember,
   chatState,
   chatUnread,
@@ -12,6 +13,7 @@ import {
   createGroupChat,
   fetchGroupMembers,
   leaveGroupChat,
+  loadConvoRequests,
   loadConvos,
   loadMessages,
   refreshChatUnread,
@@ -290,6 +292,51 @@ describe("chat state", () => {
     });
     expect(chatState.convos).toEqual([]);
     expect(chatState.activeConvoId).toBeNull();
+  });
+
+  it("loads and accepts a message request", async () => {
+    const request = { ...convo, id: "request-1", unreadCount: 1 };
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "list_convo_requests") {
+        return Promise.resolve({ convos: [request], cursor: null });
+      }
+      if (command === "accept_convo") return Promise.resolve(undefined);
+      if (command === "list_convos") {
+        return Promise.resolve({ convos: [convo, request], cursor: null });
+      }
+      if (command === "get_messages") {
+        return Promise.resolve({ messages: [], cursor: null });
+      }
+      if (command === "mark_convo_read") {
+        return Promise.resolve({ ...request, unreadCount: 0 });
+      }
+      if (command === "get_chat_unread_counts") {
+        return Promise.resolve({
+          unreadAcceptedConvos: 0,
+          unreadRequestConvos: 0,
+        });
+      }
+      return Promise.resolve(undefined);
+    });
+
+    await loadConvoRequests();
+    expect(invokeMock).toHaveBeenCalledWith("list_convo_requests", {
+      cursor: null,
+    });
+    expect(chatState.requestConvos.map((item) => item.id)).toEqual([
+      "request-1",
+    ]);
+
+    expect(await acceptConvoRequest("request-1")).toBe(true);
+    expect(invokeMock).toHaveBeenCalledWith("accept_convo", {
+      convo: "request-1",
+    });
+    expect(chatState.requestConvos).toEqual([]);
+    expect(chatState.convos.map((item) => item.id)).toEqual([
+      "convo-1",
+      "request-1",
+    ]);
+    expect(chatState.activeConvoId).toBe("request-1");
   });
 
   it("keeps the draft on send failure and reports the error", async () => {

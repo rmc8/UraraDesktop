@@ -6,8 +6,8 @@ use atrium_api::chat::bsky::convo::defs::{
     ConvoView, ConvoViewKindRefs, ConvoViewLastMessageRefs, MessageInputData, MessageView,
 };
 use atrium_api::chat::bsky::convo::{
-    add_reaction, get_convo_for_members, get_convo_members, get_messages, get_unread_counts,
-    leave_convo, list_convos, remove_reaction, send_message, update_read,
+    accept_convo, add_reaction, get_convo_for_members, get_convo_members, get_messages,
+    get_unread_counts, leave_convo, list_convos, remove_reaction, send_message, update_read,
 };
 use atrium_api::chat::bsky::group::{add_members, create_group, edit_group, remove_members};
 use atrium_api::types::string::Did;
@@ -230,6 +230,48 @@ pub async fn fetch_convos(
         convos: output.convos.into_iter().map(map_convo).collect(),
         cursor: output.cursor,
     })
+}
+
+/// Fetch a page of incoming message requests.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the request fails.
+pub async fn fetch_convo_requests(
+    agent: &ViewerAgent,
+    cursor: Option<String>,
+) -> Result<ConvoPage, AppError> {
+    let params = list_convos::ParametersData {
+        cursor,
+        kind: None,
+        limit: None,
+        lock_status: None,
+        read_state: None,
+        status: Some("request".to_string()),
+    };
+    let output = agent
+        .list_convos(params.into())
+        .await
+        .map_err(AppError::Chat)?;
+    Ok(ConvoPage {
+        convos: output.convos.into_iter().map(map_convo).collect(),
+        cursor: output.cursor,
+    })
+}
+
+/// Accept an incoming message request.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation id is invalid or the request fails.
+pub async fn accept_message_request(agent: &ViewerAgent, convo_id: &str) -> Result<(), AppError> {
+    let convo_id = validate_convo_id(convo_id).map_err(AppError::Chat)?;
+    let input = accept_convo::InputData { convo_id };
+    agent
+        .accept_convo(input.into())
+        .await
+        .map_err(AppError::Chat)?;
+    Ok(())
 }
 
 /// Fetch a page of messages for one conversation.

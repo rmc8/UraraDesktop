@@ -117,7 +117,7 @@
             onRetry={() => void loadNotifications(true)}
           />
         {:else if groups.length === 0}
-          {#if notificationFilter.value === "mentions" && notificationsState.cursor}
+          {#if notificationFilter.value !== "all" && notificationsState.cursor}
             <div class="flex flex-col items-center gap-3 px-6 py-6">
               <p class="text-sm text-ink-faint">
                 {t("notifications.emptyMentions")}
@@ -136,9 +136,11 @@
             </div>
           {:else}
             <TimelineState
-              message={notificationFilter.value === "mentions"
-                ? t("notifications.emptyMentions")
-                : t("notifications.empty")}
+              message={notificationFilter.value === "all"
+                ? t("notifications.empty")
+                : notificationFilter.value === "mentions"
+                  ? t("notifications.emptyMentions")
+                  : t("notifications.emptyFiltered")}
             />
           {/if}
         {:else}

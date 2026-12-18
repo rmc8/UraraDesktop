@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
+  import FilePen from "@lucide/svelte/icons/file-pen";
   import ImagePlus from "@lucide/svelte/icons/image-plus";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
+  import DraftsDialog from "./DraftsDialog.svelte";
   import PostAvatar from "../post/PostAvatar.svelte";
   import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
@@ -16,12 +18,21 @@
   import {
     POLL_DURATIONS,
     POLL_MAX_OPTIONS,
-    parseStoredDraft,
     type ComposeImage,
     type ComposeMode,
     type PollDuration,
     type PostRef,
+    type StoredDraft,
+    type StoredDraftImage,
   } from "$lib/domain/composeModel";
+  import {
+    draftsState,
+    loadDrafts,
+    newDraftId,
+    removeDraft,
+    upsertDraft,
+    type DraftEntry,
+  } from "$lib/state/drafts.svelte";
   import { toAppError, type AppError } from "$lib/domain/errors";
   import { t } from "$lib/state/i18n.svelte";
   import type { TimelinePost } from "$lib/domain/post";
@@ -68,6 +79,8 @@
   let pollOptions = $state<string[]>(["", ""]);
   let pollDuration = $state<PollDuration>("1d");
   let restoring = $state(false);
+  let draftId = $state("");
+  let draftsOpen = $state(false);
   let imageSeq = 0;
 
   const length = $derived([...draft].length);
@@ -105,28 +118,88 @@
     }
     return "";
   });
-  const draftKey = $derived(
-    mode === "new" && auth.account?.did
-      ? `urara-desktop.draft.${auth.account.did}`
-      : null,
+  const draftAccount = $derived(
+    mode === "new" && auth.account?.did ? auth.account.did : null,
   );
-  let loadedDraftKey = "";
+  let loadedDraftAccount = "";
   let restoreSeq = 0;
 
-  // Restore the stored draft once the active account is known.
+  // Load drafts for the active account and open its last active draft.
   $effect(() => {
-    const key = draftKey;
-    if (!key || key === loadedDraftKey) return;
-    loadedDraftKey = key;
+    const did = draftAccount;
+    if (!did || did === loadedDraftAccount) return;
+    loadedDraftAccount = did;
+    untrack(() => {
+      loadDrafts(did);
+      const entry =
+        draftsState.items.find((item) => item.id === draftsState.activeId) ??
+        null;
+      applyDraft(entry);
+    });
+  });
+
+  // Persist the active new-post draft as the user types.
+  $effect(() => {
+    const did = draftAccount;
+    const id = draftId;
+    const snap = snapshotDraft();
+    const isRestoring = restoring;
+    if (isRestoring || !did || !id) return;
+    untrack(() => {
+      if (!hasDraftContent(snap)) {
+        removeDraft(did, id);
+        return;
+      }
+      upsertDraft(did, id, snap);
+    });
+  });
+
+  onDestroy(() => {
+    for (const image of images) URL.revokeObjectURL(image.url);
+  });
+
+  function clearImages() {
+    for (const image of images) URL.revokeObjectURL(image.url);
+    images = [];
+  }
+
+  function snapshotDraft(): StoredDraft {
+    return {
+      text: draft,
+      images: images.map((image) => ({
+        dataUrl: image.dataUrl,
+        mimeType: image.mimeType,
+        alt: image.alt,
+        width: image.width,
+        height: image.height,
+      })),
+      threadRoot,
+      threadParent,
+      threadActive,
+      poll: pollActive
+        ? { options: [...pollOptions], duration: pollDuration }
+        : null,
+    };
+  }
+
+  function hasDraftContent(data: StoredDraft): boolean {
+    return (
+      data.text.trim().length > 0 ||
+      (data.images?.length ?? 0) > 0 ||
+      Boolean(
+        data.threadRoot ||
+          data.threadParent ||
+          data.threadActive ||
+          data.poll,
+      )
+    );
+  }
+
+  function applyDraft(entry: DraftEntry | null) {
     const seq = ++restoreSeq;
     restoring = true;
-    let raw: string | null = null;
-    try {
-      raw = localStorage.getItem(key);
-    } catch {
-      raw = null;
-    }
-    const stored = parseStoredDraft(raw);
+    draftId = entry?.id ?? newDraftId();
+    const stored: StoredDraft = entry ?? { text: "" };
     draft = stored.text;
     threadRoot = stored.threadRoot ?? null;
     threadParent = stored.threadParent ?? null;
@@ -137,111 +210,77 @@
         ? stored.poll.options.slice(0, POLL_MAX_OPTIONS)
         : ["", ""];
     pollDuration = stored.poll?.duration ?? "1d";
-    clearImages();
+    error = null;
     imageError = null;
-    void (async () => {
-      const restored: DraftImage[] = [];
-      for (const [index, saved] of (stored.images ?? [])
-        .slice(0, maxImages)
-        .entries()) {
-        try {
-          const blob = await (await fetch(saved.dataUrl)).blob();
-          const ext = saved.mimeType.split("/")[1] ?? "img";
-          const file = new File([blob], `draft-${index}.${ext}`, {
-            type: saved.mimeType,
-          });
-          const url = URL.createObjectURL(file);
-          restored.push({
-            id: `img-restore-${seq}-${index}`,
-            file,
-            url,
-            dataUrl: saved.dataUrl,
-            mimeType: saved.mimeType,
-            alt: saved.alt ?? "",
-            width: saved.width,
-            height: saved.height,
-          });
-        } catch {
-          // Skip an unreadable stored image rather than losing the whole draft.
-        }
-      }
-      if (seq !== restoreSeq) {
-        for (const image of restored) URL.revokeObjectURL(image.url);
-        return;
-      }
-      images = restored;
+    clearImages();
+    const savedImages = (stored.images ?? []).slice(0, maxImages);
+    if (savedImages.length === 0) {
       restoring = false;
-    })();
-  });
+      return;
+    }
+    void restoreImages(savedImages, seq);
+  }
 
-  // Persist new-post drafts per account as the user types.
-  $effect(() => {
-    const key = draftKey;
-    const value = draft;
-    const savedImages = images.map((image) => ({
-      dataUrl: image.dataUrl,
-      mimeType: image.mimeType,
-      alt: image.alt,
-      width: image.width,
-      height: image.height,
-    }));
-    const root = threadRoot;
-    const parent = threadParent;
-    const active = threadActive;
-    const poll = pollActive
-      ? { options: [...pollOptions], duration: pollDuration }
-      : null;
-    if (restoring || !key || key !== loadedDraftKey) return;
-    try {
-      const hasContent =
-        value.trim().length > 0 ||
-        savedImages.length > 0 ||
-        Boolean(root || parent || active || poll);
-      if (!hasContent) {
-        localStorage.removeItem(key);
-        return;
-      }
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          text: value,
-          images: savedImages,
-          threadRoot: root,
-          threadParent: parent,
-          threadActive: active,
-          poll,
-        }),
-      );
-    } catch {
-      // If storage is full, keep at least the text and thread state.
+  async function restoreImages(savedImages: StoredDraftImage[], seq: number) {
+    const restored: DraftImage[] = [];
+    for (const [index, saved] of savedImages.entries()) {
       try {
-        if (value.trim()) {
-          localStorage.setItem(
-            key,
-            JSON.stringify({
-              text: value,
-              threadRoot: root,
-              threadParent: parent,
-              threadActive: active,
-              poll,
-            }),
-          );
-        } else {
-          localStorage.removeItem(key);
-        }
+        const blob = await (await fetch(saved.dataUrl)).blob();
+        const ext = saved.mimeType.split("/")[1] ?? "img";
+        const file = new File([blob], `draft-${index}.${ext}`, {
+          type: saved.mimeType,
+        });
+        const url = URL.createObjectURL(file);
+        restored.push({
+          id: `img-restore-${seq}-${index}`,
+          file,
+          url,
+          dataUrl: saved.dataUrl,
+          mimeType: saved.mimeType,
+          alt: saved.alt ?? "",
+          width: saved.width,
+          height: saved.height,
+        });
       } catch {
-        // storage may be unavailable in private contexts
+        // Skip an unreadable stored image rather than losing the whole draft.
       }
     }
-  });
+    if (seq !== restoreSeq) {
+      for (const image of restored) URL.revokeObjectURL(image.url);
+      return;
+    }
+    images = restored;
+    restoring = false;
+  }
 
-  onDestroy(() => {
-    for (const image of images) URL.revokeObjectURL(image.url);
-  });
+  function saveCurrentDraft(): void {
+    const did = draftAccount;
+    if (!did || !draftId || restoring) return;
+    const snap = snapshotDraft();
+    if (!hasDraftContent(snap)) {
+      removeDraft(did, draftId);
+      return;
+    }
+    upsertDraft(did, draftId, snap);
+  }
 
-  function clearImages() {
-    for (const image of images) URL.revokeObjectURL(image.url);
-    images = [];
+  function openDraftEntry(entry: DraftEntry): void {
+    if (entry.id === draftId) return;
+    saveCurrentDraft();
+    applyDraft(entry);
+  }
+
+  function deleteDraftEntry(id: string): void {
+    const did = draftAccount;
+    if (!did) return;
+    const wasCurrent = id === draftId;
+    removeDraft(did, id);
+    if (wasCurrent) applyDraft(null);
+  }
+
+  function startNewDraft(): void {
+    saveCurrentDraft();
+    applyDraft(null);
   }
 
   function measureImage(url: string): Promise<{ width?: number; height?: number }> {
@@ -337,9 +376,12 @@
   }
 
   function finishThread() {
+    const did = draftAccount;
+    if (did && draftId) removeDraft(did, draftId);
     threadRoot = null;
     threadParent = null;
     threadActive = false;
+    draftId = newDraftId();
     onSubmitted?.();
   }
 
@@ -610,6 +652,20 @@
         >
           <ListChecks />
         </Button>
+        {#if mode === "new"}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={submitting}
+            onclick={() => (draftsOpen = true)}
+            aria-label={t("compose.drafts")}
+            title={t("compose.drafts")}
+            class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          >
+            <FilePen />
+          </Button>
+        {/if}
         <span class="font-mono text-xs tabular-nums text-ink-faint">
           {images.length} / {maxImages}
         </span>
@@ -630,12 +686,22 @@
             {#if submitting}
               <LoaderCircle class="animate-spin" />
             {/if}
-            {t("compose.submit")}
+            {mode === "quote" ? t("post.quote") : t("compose.submit")}
           </Button>
         </div>
       </div>
     </div>
   </form>
+  {#if mode === "new"}
+    <DraftsDialog
+      bind:open={draftsOpen}
+      items={draftsState.items}
+      activeId={draftId}
+      onOpenDraft={openDraftEntry}
+      onDeleteDraft={deleteDraftEntry}
+      onNewDraft={startNewDraft}
+    />
+  {/if}
 {/snippet}
 
 {#if framed}

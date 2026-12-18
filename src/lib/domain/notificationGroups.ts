@@ -92,9 +92,14 @@ export function groupNotifications(
   return groups;
 }
 
-export type NotificationFilter = "all" | "mentions";
+export type NotificationFilter =
+  | "all"
+  | "mentions"
+  | "likes"
+  | "reposts"
+  | "follows";
 
-/** Filter raw notifications before grouping (mentions, replies, and quotes). */
+/** Filter raw notifications before grouping by interaction type. */
 export function filterNotifications(
   items: NotificationItem[],
   filter: NotificationFilter,
@@ -102,7 +107,16 @@ export function filterNotifications(
   if (filter === "all") return items;
   return items.filter((item) => {
     const reason = normalizeNotificationReason(item.reason);
-    return reason === "mention" || reason === "reply" || reason === "quote";
+    switch (filter) {
+      case "mentions":
+        return reason === "mention" || reason === "reply" || reason === "quote";
+      case "likes":
+        return reason === "like";
+      case "reposts":
+        return reason === "repost";
+      case "follows":
+        return reason === "follow";
+    }
   });
 }
 

@@ -38,14 +38,51 @@ pub enum TimelineFeed {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedFeedSummary {
+    /// Preference item id used to reorder/pin saved feeds in `putPreferences`.
+    pub id: String,
     pub uri: String,
     pub title: String,
+    pub pinned: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub creator_handle: Option<String>,
+}
+
+/// One saved-feed preference item sent back by the account settings UI.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedFeedPreferenceInput {
+    #[serde(default)]
+    pub id: String,
+    pub value: String,
+    #[serde(default)]
+    pub pinned: bool,
+}
+
+/// One member of a user list.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListMemberSummary {
+    /// AT-URI of the `app.bsky.graph.listitem` record.
+    pub uri: String,
+    pub did: String,
+    pub handle: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+}
+
+/// One page of list members.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListMemberPage {
+    pub members: Vec<ListMemberSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
 }
 
 /// One of the signed-in account's user lists offered in the column picker.

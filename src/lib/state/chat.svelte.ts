@@ -2,6 +2,8 @@ import {
   getChatUnreadCounts,
   getConvoMembers as requestGetConvoMembers,
   getMessages,
+  acceptConvo as requestAcceptConvo,
+  listConvoRequests as requestListConvoRequests,
   listConvos,
   addGroupMembers as requestAddGroupMembers,
   addMessageReaction as requestAddReaction,
@@ -41,6 +43,11 @@ export const chatState = $state<{
   cursor: string | null;
   error: AppError | null;
   loadingMore: boolean;
+  requestConvos: ConvoSummary[];
+  requestsCursor: string | null;
+  requestsStatus: ChatStatus;
+  requestsError: AppError | null;
+  requestsLoadingMore: boolean;
   activeConvoId: string | null;
   messagesStatus: ChatStatus;
   messages: ChatMessage[];
@@ -58,6 +65,11 @@ export const chatState = $state<{
   cursor: null,
   error: null,
   loadingMore: false,
+  requestConvos: [],
+  requestsCursor: null,
+  requestsStatus: "idle",
+  requestsError: null,
+  requestsLoadingMore: false,
   activeConvoId: null,
   messagesStatus: "idle",
   messages: [],
@@ -138,6 +150,80 @@ export async function loadMoreConvos(): Promise<void> {
     }
   } finally {
     chatState.loadingMore = false;
+  }
+}
+
+export async function loadConvoRequests(force = false): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  if (chatState.requestsStatus === "loading") return;
+  if (chatState.requestsStatus === "ready" && !force) return;
+
+  const selection = auth.selection;
+  chatState.requestsStatus = "loading";
+  chatState.requestsError = null;
+
+  try {
+    const page = await requestListConvoRequests(null);
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    chatState.requestConvos = page.convos;
+    chatState.requestsCursor = page.cursor ?? null;
+    chatState.requestsStatus = "ready";
+  } catch (error) {
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    chatState.requestsError = toAppError(error, "chat");
+    chatState.requestsStatus = "error";
+  }
+}
+
+export async function loadMoreConvoRequests(): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  if (
+    chatState.requestsStatus !== "ready" ||
+    chatState.requestsLoadingMore ||
+    !chatState.requestsCursor
+  ) {
+    return;
+  }
+
+  const selection = auth.selection;
+  chatState.requestsLoadingMore = true;
+
+  try {
+    const page = await requestListConvoRequests(chatState.requestsCursor);
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    const existing = new Set(chatState.requestConvos.map((convo) => convo.id));
+    const next = page.convos.filter((convo) => !existing.has(convo.id));
+    chatState.requestConvos = [...chatState.requestConvos, ...next];
+    chatState.requestsCursor = page.cursor ?? null;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.requestsError = toAppError(error, "chat");
+    }
+  } finally {
+    chatState.requestsLoadingMore = false;
+  }
+}
+
+export async function acceptConvoRequest(convoId: string): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    await requestAcceptConvo(convoId);
+    if (auth.status !== "ready" || auth.selection !== selection) return false;
+    chatState.requestConvos = chatState.requestConvos.filter(
+      (convo) => convo.id !== convoId,
+    );
+    await loadConvos(true);
+    if (auth.status !== "ready" || auth.selection !== selection) return false;
+    await loadMessages(convoId);
+    void refreshChatUnread();
+    return true;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return false;
   }
 }
 
@@ -475,6 +561,11 @@ export function clearChat(): void {
   chatState.cursor = null;
   chatState.error = null;
   chatState.loadingMore = false;
+  chatState.requestConvos = [];
+  chatState.requestsCursor = null;
+  chatState.requestsStatus = "idle";
+  chatState.requestsError = null;
+  chatState.requestsLoadingMore = false;
   chatState.activeConvoId = null;
   chatState.messagesStatus = "idle";
   chatState.messages = [];

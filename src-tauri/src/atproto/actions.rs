@@ -14,6 +14,7 @@ const ALLOWED_IMAGE_MIME_TYPES: [&str; 3] = ["image/jpeg", "image/png", "image/w
 
 mod engagement;
 mod follow;
+mod lists;
 mod post;
 mod profile;
 mod standard_site;
@@ -24,6 +25,9 @@ pub use engagement::{
     bookmark_post, like_post, repost_post, unbookmark_post, unlike_post, unrepost_post,
 };
 pub use follow::{follow_actor, unfollow_actor};
+pub use lists::{
+    add_list_member, create_list, delete_list, fetch_list_members, remove_list_member, update_list,
+};
 pub use post::{CreatedPost, PollInput, PostImageInput, PostReference, create_post, delete_post};
 pub use profile::{ProfileUpdateInput, update_profile};
 pub use standard_site::toggle_standard_site_reaction;

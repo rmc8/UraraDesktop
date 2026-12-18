@@ -5,14 +5,15 @@ use atrium_common::store::Store;
 use atrium_api::agent::Agent;
 use atrium_api::agent::atp_agent::{CredentialSession, store::MemorySessionStore};
 use atrium_api::agent::bluesky::AtprotoServiceType;
-use atrium_api::app::bsky::actor::{get_preferences, get_profile, search_actors};
+use atrium_api::app::bsky::actor::{get_preferences, get_profile, put_preferences, search_actors};
 use atrium_api::app::bsky::bookmark::{create_bookmark, delete_bookmark, get_bookmarks};
 use atrium_api::app::bsky::feed::{
     get_actor_likes, get_author_feed, get_feed, get_feed_generators, get_list_feed,
     get_post_thread, get_posts, get_timeline, search_posts, search_posts_v2,
 };
 use atrium_api::app::bsky::graph::{
-    get_blocks, get_followers, get_follows, get_lists, get_mutes, mute_actor, unmute_actor,
+    get_blocks, get_followers, get_follows, get_list, get_lists, get_mutes, mute_actor,
+    unmute_actor,
 };
 use atrium_api::app::bsky::notification::{
     get_unread_count as notification_get_unread_count, list_notifications,
@@ -20,7 +21,7 @@ use atrium_api::app::bsky::notification::{
 };
 use atrium_api::chat::bsky::convo::defs::MessageView;
 use atrium_api::chat::bsky::convo::{
-    add_reaction, get_convo_for_members, get_convo_members, get_messages,
+    accept_convo, add_reaction, get_convo_for_members, get_convo_members, get_messages,
     get_unread_counts as get_convo_unread_counts, leave_convo, list_convos, remove_reaction,
     send_message, update_read,
 };
@@ -251,6 +252,17 @@ impl ViewerAgent {
     /// # Errors
     ///
     /// Returns the XRPC error message as a string.
+    pub async fn put_preferences(&self, input: put_preferences::Input) -> Result<(), String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.app.bsky.actor.put_preferences(input).await,
+            Self::Password { agent, .. } => agent.api.app.bsky.actor.put_preferences(input).await,
+        };
+        result.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
     pub async fn get_feed_generators(
         &self,
         params: get_feed_generators::Parameters,
@@ -286,6 +298,16 @@ impl ViewerAgent {
         params: get_lists::Parameters,
     ) -> Result<get_lists::OutputData, String> {
         viewer_call!(self, params, graph, get_lists)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_list(
+        &self,
+        params: get_list::Parameters,
+    ) -> Result<get_list::OutputData, String> {
+        viewer_call!(self, params, graph, get_list)
     }
 
     /// # Errors
@@ -616,6 +638,22 @@ impl ViewerAgent {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, list_convos, params),
             Self::Password { agent, .. } => chat_call!(agent, list_convos, params),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn accept_convo(
+        &self,
+        input: accept_convo::Input,
+    ) -> Result<accept_convo::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, accept_convo, input),
+            Self::Password { agent, .. } => chat_call!(agent, accept_convo, input),
         };
         result
             .map(|output| output.data)

@@ -74,16 +74,16 @@ fn restore_window(app: &App, geometry: WindowGeometry) {
 }
 
 fn capture_geometry(window: &Window) {
-    if let Some(geometry) = read_geometry(window) {
-        if let Ok(mut guard) = geometry_cell().lock() {
-            *guard = Some(geometry);
-        }
+    if let Some(geometry) = read_geometry(window)
+        && let Ok(mut guard) = geometry_cell().lock()
+    {
+        *guard = Some(geometry);
     }
 }
 
 pub fn save_window_state(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        if let Ok(geometry) = window
+    if let Some(window) = app.get_webview_window("main")
+        && let Ok(geometry) = window
             .outer_position()
             .and_then(|position| window.inner_size().map(|size| (position, size)))
             .map(|(position, size)| WindowGeometry {
@@ -92,11 +92,9 @@ pub fn save_window_state(app: &AppHandle) {
                 width: size.width,
                 height: size.height,
             })
-        {
-            if let Ok(mut guard) = geometry_cell().lock() {
-                *guard = Some(geometry);
-            }
-        }
+        && let Ok(mut guard) = geometry_cell().lock()
+    {
+        *guard = Some(geometry);
     }
     let Some(path) = state_path(app) else {
         return;

@@ -7,6 +7,9 @@
   const options = [
     { id: "all", labelKey: "notifications.filterAll" },
     { id: "mentions", labelKey: "notifications.filterMentions" },
+    { id: "likes", labelKey: "notifications.filterLikes" },
+    { id: "reposts", labelKey: "notifications.filterReposts" },
+    { id: "follows", labelKey: "notifications.filterFollows" },
   ] as const;
 </script>
 
@@ -17,8 +20,8 @@
 >
   <div
     class={compact
-      ? "flex items-center gap-1 px-4 py-1.5"
-      : "mx-auto flex w-full max-w-content items-center gap-1 px-6 py-1.5"}
+      ? "flex flex-wrap items-center gap-1 px-4 py-1.5"
+      : "mx-auto flex w-full max-w-content flex-wrap items-center gap-1 px-6 py-1.5"}
   >
     {#each options as option (option.id)}
       {@const active = notificationFilter.value === option.id}

@@ -16,7 +16,10 @@ use atproto::social::{
 };
 use atproto::standard_site::StandardSiteArticle;
 use atproto::stream::StreamControl;
-use atproto::timeline::{SavedFeedSummary, SavedListSummary, TimelineFeed, TimelinePage};
+use atproto::timeline::{
+    ListMemberPage, SavedFeedPreferenceInput, SavedFeedSummary, SavedListSummary, TimelineFeed,
+    TimelinePage,
+};
 use auth::{AccountSummary, AuthService, OAuthCallbackPayload};
 use error::AppError;
 use tauri::State;
@@ -151,10 +154,79 @@ async fn list_saved_feeds(state: State<'_, AppState>) -> Result<Vec<SavedFeedSum
 }
 
 #[tauri::command]
+async fn update_saved_feeds(
+    items: Vec<SavedFeedPreferenceInput>,
+    state: State<'_, AppState>,
+) -> Result<Vec<SavedFeedSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    timeline::update_saved_feeds(&agent, items).await
+}
+
+#[tauri::command]
 async fn list_saved_lists(state: State<'_, AppState>) -> Result<Vec<SavedListSummary>, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     timeline::fetch_saved_lists(&agent).await
+}
+
+#[tauri::command]
+async fn create_list(
+    name: String,
+    description: String,
+    state: State<'_, AppState>,
+) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::create_list(&agent, &name, &description).await
+}
+
+#[tauri::command]
+async fn update_list(
+    uri: String,
+    name: String,
+    description: String,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::update_list(&agent, &uri, &name, &description).await
+}
+
+#[tauri::command]
+async fn delete_list(uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::delete_list(&agent, &uri).await
+}
+
+#[tauri::command]
+async fn get_list_members(
+    uri: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ListMemberPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::fetch_list_members(&agent, &uri, cursor).await
+}
+
+#[tauri::command]
+async fn add_list_member(
+    uri: String,
+    actor: String,
+    state: State<'_, AppState>,
+) -> Result<String, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::add_list_member(&agent, &uri, &actor).await
+}
+
+#[tauri::command]
+async fn remove_list_member(item: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::remove_list_member(&agent, &item).await
 }
 
 #[tauri::command]
@@ -303,6 +375,23 @@ async fn list_convos(
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     chat::fetch_convos(&agent, cursor).await
+}
+
+#[tauri::command]
+async fn list_convo_requests(
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ConvoPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::fetch_convo_requests(&agent, cursor).await
+}
+
+#[tauri::command]
+async fn accept_convo(convo: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::accept_message_request(&agent, &convo).await
 }
 
 #[tauri::command]
@@ -642,7 +731,7 @@ pub fn run() {
             desktop::init(app)?;
             Ok(())
         })
-        .on_window_event(|window, event| desktop::handle_window_event(window, event))
+        .on_window_event(desktop::handle_window_event)
         .invoke_handler(tauri::generate_handler![
             oauth_start,
             password_login,
@@ -655,7 +744,14 @@ pub fn run() {
             oauth_logout,
             get_timeline,
             list_saved_feeds,
+            update_saved_feeds,
             list_saved_lists,
+            create_list,
+            update_list,
+            delete_list,
+            get_list_members,
+            add_list_member,
+            remove_list_member,
             get_notifications,
             get_profile,
             list_standard_site_articles,
@@ -670,6 +766,8 @@ pub fn run() {
             get_unread_count,
             update_notifications_seen,
             list_convos,
+            list_convo_requests,
+            accept_convo,
             get_messages,
             send_message,
             mark_convo_read,

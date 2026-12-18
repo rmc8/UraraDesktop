@@ -152,6 +152,31 @@ describe("groupNotifications", () => {
     expect(
       filterNotifications(items, "mentions").map((entry) => entry.reason),
     ).toEqual(["mention", "reply", "quote", "mention"]);
+    expect(
+      filterNotifications(items, "likes").map((entry) => entry.reason),
+    ).toEqual(["like"]);
+    expect(
+      filterNotifications(
+        [
+          ...items,
+          item("7", "repost", "did:plc:grace"),
+          item("8", "like-via-repost", "did:plc:heidi"),
+        ],
+        "reposts",
+      ).map((entry) => entry.reason),
+    ).toEqual(["repost"]);
+    expect(
+      filterNotifications(
+        [
+          ...items,
+          item("8", "like-via-repost", "did:plc:heidi"),
+        ],
+        "likes",
+      ).map((entry) => entry.reason),
+    ).toEqual(["like", "like-via-repost"]);
+    expect(
+      filterNotifications(items, "follows").map((entry) => entry.reason),
+    ).toEqual(["follow"]);
   });
 
   it("formats single and grouped sentences in every locale", () => {

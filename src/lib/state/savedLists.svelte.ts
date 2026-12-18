@@ -1,7 +1,18 @@
-import { listSavedLists } from "$lib/api/savedLists";
+import {
+  addListMember as requestAddListMember,
+  createList,
+  deleteList as requestDeleteList,
+  getListMembers,
+  listSavedLists,
+  removeListMember as requestRemoveListMember,
+  updateList as requestUpdateList,
+} from "$lib/api/savedLists";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
-import type { SavedListSummary } from "$lib/domain/savedModel";
+import type {
+  ListMemberPage,
+  SavedListSummary,
+} from "$lib/domain/savedModel";
 
 export type { SavedListSummary } from "$lib/domain/savedModel";
 
@@ -9,11 +20,13 @@ export const savedLists = $state<{
   items: SavedListSummary[];
   loading: boolean;
   loaded: boolean;
+  saving: boolean;
   error: AppError | null;
 }>({
   items: [],
   loading: false,
   loaded: false,
+  saving: false,
   error: null,
 });
 
@@ -40,9 +53,99 @@ export async function loadSavedLists(force = false): Promise<void> {
   }
 }
 
+async function runListMutation(
+  action: () => Promise<void>,
+): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready" || savedLists.saving) {
+    return false;
+  }
+  const selection = auth.selection;
+  savedLists.saving = true;
+  savedLists.error = null;
+  try {
+    await action();
+    if (auth.selection !== selection) return false;
+    await loadSavedLists(true);
+    return true;
+  } catch (error) {
+    if (auth.selection === selection) {
+      savedLists.error = toAppError(error, "lists");
+    }
+    return false;
+  } finally {
+    savedLists.saving = false;
+  }
+}
+
+export function createSavedList(
+  name: string,
+  description: string,
+): Promise<boolean> {
+  return runListMutation(async () => {
+    await createList(name.trim(), description.trim());
+  });
+}
+
+export function updateSavedList(
+  uri: string,
+  name: string,
+  description: string,
+): Promise<boolean> {
+  return runListMutation(async () => {
+    await requestUpdateList(uri, name.trim(), description.trim());
+  });
+}
+
+export function deleteSavedList(uri: string): Promise<boolean> {
+  return runListMutation(async () => {
+    await requestDeleteList(uri);
+  });
+}
+
+export function fetchListMembers(
+  uri: string,
+  cursor: string | null = null,
+): Promise<ListMemberPage> {
+  return getListMembers(uri, cursor);
+}
+
+export async function addListMember(
+  uri: string,
+  actor: string,
+): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  savedLists.error = null;
+  try {
+    await requestAddListMember(uri, actor.trim());
+    return auth.selection === selection;
+  } catch (error) {
+    if (auth.selection === selection) {
+      savedLists.error = toAppError(error, "lists");
+    }
+    return false;
+  }
+}
+
+export async function removeListMember(itemUri: string): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  savedLists.error = null;
+  try {
+    await requestRemoveListMember(itemUri);
+    return auth.selection === selection;
+  } catch (error) {
+    if (auth.selection === selection) {
+      savedLists.error = toAppError(error, "lists");
+    }
+    return false;
+  }
+}
+
 export function clearSavedLists(): void {
   savedLists.items = [];
   savedLists.loaded = false;
   savedLists.loading = false;
+  savedLists.saving = false;
   savedLists.error = null;
 }

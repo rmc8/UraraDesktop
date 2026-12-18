@@ -12,6 +12,14 @@ export function listConvos(cursor: string | null): Promise<ConvoPage> {
   return invoke<ConvoPage>("list_convos", { cursor });
 }
 
+export function listConvoRequests(cursor: string | null): Promise<ConvoPage> {
+  return invoke<ConvoPage>("list_convo_requests", { cursor });
+}
+
+export function acceptConvo(convo: string): Promise<void> {
+  return invoke("accept_convo", { convo });
+}
+
 export function getMessages(
   convo: string,
   cursor: string | null,

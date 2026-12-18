@@ -241,21 +241,45 @@
           <MessageSquare data-icon="inline-start" />
           {post.stats.replies}
         </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={action.pendingRepost}
-          onclick={() => void toggleRepost(post)}
-          class={cn(
-            "h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums transition-colors",
-            reposted
-              ? "text-brand hover:text-brand"
-              : "text-ink-faint hover:bg-panel-2 hover:text-ink",
-          )}
-        >
-          <Repeat2 data-icon="inline-start" />
-          {reposts}
-        </Button>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                variant="ghost"
+                size="sm"
+                disabled={action.pendingRepost}
+                aria-label={reposted ? t("post.unrepost") : t("post.repost")}
+                title={reposted ? t("post.unrepost") : t("post.repost")}
+                class={cn(
+                  "h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums transition-colors",
+                  reposted
+                    ? "text-brand hover:text-brand"
+                    : "text-ink-faint hover:bg-panel-2 hover:text-ink",
+                )}
+              >
+                <Repeat2 data-icon="inline-start" />
+                {reposts}
+              </Button>
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="start" class="w-44">
+            <DropdownMenu.Item
+              disabled={action.pendingRepost}
+              onSelect={() => void toggleRepost(post)}
+            >
+              <Repeat2 data-icon="inline-start" />
+              {reposted ? t("post.unrepost") : t("post.repost")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              disabled={!post.cid}
+              onSelect={() => openQuote(post)}
+            >
+              <Quote data-icon="inline-start" />
+              {t("post.quote")}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
         <Button
           variant="ghost"
           size="sm"

@@ -166,7 +166,8 @@ fn builds_image_and_record_with_media_embeds() {
         cid: POST_CID.into(),
     };
 
-    let images_only = build_post_record("", None, None, None, vec![], &[image.clone()]).unwrap();
+    let images_only =
+        build_post_record("", None, None, None, vec![], std::slice::from_ref(&image)).unwrap();
     let json = serde_json::to_value(images_only).unwrap();
     assert_eq!(json["embed"]["$type"], "app.bsky.embed.images");
     assert_eq!(json["embed"]["images"][0]["alt"], "A cat");
@@ -174,8 +175,15 @@ fn builds_image_and_record_with_media_embeds() {
     assert_eq!(json["embed"]["images"][0]["aspectRatio"]["width"], 640);
     assert_eq!(json["embed"]["images"][0]["aspectRatio"]["height"], 480);
 
-    let combined =
-        build_post_record("Look", None, None, Some(&quote), vec![], &[image.clone()]).unwrap();
+    let combined = build_post_record(
+        "Look",
+        None,
+        None,
+        Some(&quote),
+        vec![],
+        std::slice::from_ref(&image),
+    )
+    .unwrap();
     let json = serde_json::to_value(combined).unwrap();
     assert_eq!(json["embed"]["$type"], "app.bsky.embed.recordWithMedia");
     assert_eq!(json["embed"]["record"]["$type"], "app.bsky.embed.record");

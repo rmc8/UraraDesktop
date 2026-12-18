@@ -1,7 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
-use atrium_api::app::bsky::actor::defs::PreferencesItem;
-use atrium_api::app::bsky::actor::get_preferences;
+use atrium_api::app::bsky::actor::defs::{
+    PreferencesItem, SavedFeed, SavedFeedData, SavedFeedsPrefV2Data,
+};
+use atrium_api::app::bsky::actor::{get_preferences, put_preferences};
 use atrium_api::app::bsky::bookmark::get_bookmarks;
 use atrium_api::app::bsky::feed::defs::FeedViewPost;
 use atrium_api::app::bsky::feed::{
@@ -180,8 +182,9 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
         .await
         .map_err(AppError::Timeline)?;
 
-    let mut uris = Vec::new();
+    let mut entries: Vec<(String, String, bool)> = Vec::new();
     let mut seen = HashSet::new();
+    let mut legacy_counter = 0usize;
     for preference in preferences.preferences {
         match preference {
             Union::Refs(PreferencesItem::SavedFeedsPrefV2(pref)) => {
@@ -194,7 +197,7 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
                         && item.value != DISCOVER_FEED_URI
                         && seen.insert(item.value.clone())
                     {
-                        uris.push(item.value);
+                        entries.push((item.value, item.id, item.pinned));
                     }
                 }
             }
@@ -202,18 +205,22 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
                 let Object {
                     data: pref_data, ..
                 } = *pref;
-                for uri in pref_data.pinned.into_iter().chain(pref_data.saved) {
-                    if uri.starts_with("at://")
-                        && uri != DISCOVER_FEED_URI
-                        && seen.insert(uri.clone())
-                    {
-                        uris.push(uri);
+                for (pinned, uris) in [(true, pref_data.pinned), (false, pref_data.saved)] {
+                    for uri in uris {
+                        if uri.starts_with("at://")
+                            && uri != DISCOVER_FEED_URI
+                            && seen.insert(uri.clone())
+                        {
+                            legacy_counter += 1;
+                            entries.push((uri, format!("legacy-{legacy_counter}"), pinned));
+                        }
                     }
                 }
             }
             _ => {}
         }
     }
+    let uris: Vec<String> = entries.iter().map(|(uri, _, _)| uri.clone()).collect();
 
     #[derive(Default)]
     struct FeedMeta {
@@ -255,21 +262,131 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
         }
     }
 
-    Ok(uris
+    Ok(entries
         .into_iter()
-        .map(|uri| {
+        .map(|(uri, id, pinned)| {
             // Leave unresolved names empty instead of leaking raw AT-URIs; the
             // client falls back to a localized "Custom feed" label.
             let meta = metas.remove(&uri).unwrap_or_default();
             SavedFeedSummary {
+                id,
                 uri,
                 title: meta.title,
+                pinned,
                 avatar: meta.avatar,
                 description: meta.description,
                 creator_handle: meta.creator_handle,
             }
         })
         .collect())
+}
+
+fn generate_saved_feed_id(offset: u64) -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    const ALPHABET: &[u8; 32] = b"234567abcdefghijklmnopqrstuvwxyz";
+    let micros = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_micros())
+        .unwrap_or_default() as u64;
+    let mut value = ((micros.wrapping_add(offset)) << 10) & 0x7FFF_FFFF_FFFF_FC00;
+    let mut out = [0u8; 13];
+    for index in (0..13).rev() {
+        out[index] = ALPHABET[(value & 31) as usize];
+        value >>= 5;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+/// Persist the order and pinned state of saved feeds via `putPreferences`.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when a feed URI is invalid or the request fails.
+pub async fn update_saved_feeds(
+    agent: &ViewerAgent,
+    items: Vec<SavedFeedPreferenceInput>,
+) -> Result<Vec<SavedFeedSummary>, AppError> {
+    let preferences = agent
+        .get_preferences(get_preferences::ParametersData {}.into())
+        .await
+        .map_err(AppError::Timeline)?;
+
+    let mut desired: Vec<SavedFeed> = Vec::new();
+    let mut desired_values = HashSet::new();
+    for (index, item) in items.into_iter().enumerate() {
+        let value = item.value.trim().to_string();
+        validate_feed_uri(&value)?;
+        if value == DISCOVER_FEED_URI || !desired_values.insert(value.clone()) {
+            continue;
+        }
+        let id = if item.id.trim().is_empty() || item.id.starts_with("legacy-") {
+            generate_saved_feed_id(index as u64)
+        } else {
+            item.id.trim().to_string()
+        };
+        desired.push(
+            SavedFeedData {
+                id,
+                pinned: item.pinned,
+                r#type: "feed".to_string(),
+                value,
+            }
+            .into(),
+        );
+    }
+
+    let mut preserved: Vec<(usize, SavedFeed)> = Vec::new();
+    let mut other_preferences = Vec::new();
+    let mut existing_index = 0usize;
+    for preference in preferences.preferences {
+        match preference {
+            Union::Refs(PreferencesItem::SavedFeedsPrefV2(pref)) => {
+                let Object {
+                    data: pref_data, ..
+                } = *pref;
+                for item in pref_data.items {
+                    let Object { data: item, .. } = item;
+                    let index = existing_index;
+                    existing_index += 1;
+                    if item.r#type != "feed" || !desired_values.contains(&item.value) {
+                        preserved.push((
+                            index,
+                            SavedFeedData {
+                                id: item.id,
+                                pinned: item.pinned,
+                                r#type: item.r#type,
+                                value: item.value,
+                            }
+                            .into(),
+                        ));
+                    }
+                }
+            }
+            other => other_preferences.push(other),
+        }
+    }
+
+    let mut combined = desired;
+    for (index, item) in preserved {
+        let at = index.min(combined.len());
+        combined.insert(at, item);
+    }
+    let pref: atrium_api::app::bsky::actor::defs::SavedFeedsPrefV2 =
+        SavedFeedsPrefV2Data { items: combined }.into();
+    other_preferences.push(Union::Refs(PreferencesItem::SavedFeedsPrefV2(Box::new(
+        pref,
+    ))));
+    agent
+        .put_preferences(
+            put_preferences::InputData {
+                preferences: other_preferences,
+            }
+            .into(),
+        )
+        .await
+        .map_err(AppError::Timeline)?;
+
+    fetch_saved_feeds(agent).await
 }
 
 /// Use an explicit actor from the column target, or the signed-in DID when

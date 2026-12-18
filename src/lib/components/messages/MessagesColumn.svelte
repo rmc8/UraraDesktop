@@ -15,10 +15,14 @@
   import { Input } from "$lib/components/ui/input";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import {
+    acceptConvoRequest,
     chatState,
+    chatUnread,
     clearActiveConvo,
+    loadConvoRequests,
     loadConvos,
     loadMessages,
+    loadMoreConvoRequests,
     loadMoreConvos,
     loadMoreMessages,
     sendChatMessage,
@@ -50,6 +54,8 @@
   let messageScroll = $state<HTMLDivElement | null>(null);
   let newGroupOpen = $state(false);
   let groupSettingsOpen = $state(false);
+  let listTab = $state<"chats" | "requests">("chats");
+  let acceptingId = $state<string | null>(null);
 
   const selectedConvo = $derived(
     chatState.convos.find((convo) => convo.id === chatState.activeConvoId) ??
@@ -63,6 +69,23 @@
   );
   const lastMessageId = $derived(chatState.messages.at(-1)?.id ?? null);
   const showThread = $derived(Boolean(chatState.activeConvoId));
+  const listConvos = $derived(
+    listTab === "requests" ? chatState.requestConvos : chatState.convos,
+  );
+  const listStatus = $derived(
+    listTab === "requests" ? chatState.requestsStatus : chatState.status,
+  );
+  const listError = $derived(
+    listTab === "requests" ? chatState.requestsError : chatState.error,
+  );
+  const listCursor = $derived(
+    listTab === "requests" ? chatState.requestsCursor : chatState.cursor,
+  );
+  const listLoadingMore = $derived(
+    listTab === "requests"
+      ? chatState.requestsLoadingMore
+      : chatState.loadingMore,
+  );
 
   $effect(() => {
     const ready = auth.status === "ready" && Boolean(auth.account);
@@ -118,6 +141,22 @@
   function handleReaction(message: ChatMessage, value: string): void {
     if (!selectedConvo) return;
     void toggleMessageReaction(selectedConvo.id, message, value);
+  }
+
+  function retryList(): void {
+    if (listTab === "requests") void loadConvoRequests(true);
+    else void loadConvos(true);
+  }
+
+  function loadMoreList(): void {
+    if (listTab === "requests") void loadMoreConvoRequests();
+    else void loadMoreConvos();
+  }
+
+  async function acceptRequest(convoId: string): Promise<void> {
+    acceptingId = convoId;
+    await acceptConvoRequest(convoId);
+    acceptingId = null;
   }
 
   function refresh() {
@@ -179,9 +218,7 @@
     title={showThread && selectedConvo
       ? convoTitle(selectedConvo)
       : t("nav.messages")}
-    count={!showThread && chatState.status === "ready"
-      ? chatState.convos.length
-      : null}
+    count={!showThread && listStatus === "ready" ? listConvos.length : null}
     {preview}
     refresh={refresh}
     refreshing={showThread
@@ -196,6 +233,55 @@
   {:else if auth.status !== "ready"}
     <TimelineState loading message={t("timeline.loading")} />
   {:else if !showThread}
+    <div
+      class="flex shrink-0 items-center gap-1 border-b border-line px-3 py-1.5"
+      role="tablist"
+      aria-label={t("messages.tabsLabel")}
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={listTab === "chats"}
+        onclick={() => (listTab = "chats")}
+        class={cn(
+          "h-7 rounded-lg px-2 text-xs transition-colors",
+          listTab === "chats"
+            ? "bg-panel-2 font-medium text-ink"
+            : "text-ink-muted hover:bg-panel-2 hover:text-ink",
+        )}
+      >
+        {t("messages.tabChats")}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={listTab === "requests"}
+        onclick={() => {
+          listTab = "requests";
+          if (chatState.requestsStatus === "idle") void loadConvoRequests();
+        }}
+        class={cn(
+          "inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs transition-colors",
+          listTab === "requests"
+            ? "bg-panel-2 font-medium text-ink"
+            : "text-ink-muted hover:bg-panel-2 hover:text-ink",
+        )}
+      >
+        {t("messages.tabRequests")}
+        {#if chatUnread.requests > 0}
+          <span class="font-mono tabular-nums text-ink-faint">
+            {chatUnread.requests > 99 ? "99+" : chatUnread.requests}
+          </span>
+        {/if}
+      </button>
+    </div>
+    {#if listTab === "requests" && chatState.actionError}
+      <p class="border-b border-line px-4 py-2 text-xs text-danger">
+        {t("messages.actionError", {
+          detail: chatState.actionError.detail ?? "",
+        })}
+      </p>
+    {/if}
     <div class="shrink-0 border-b border-line px-4 py-2">
       <Button
         variant="outline"
@@ -212,63 +298,91 @@
       use:scrollMemory={scrollKey}
       class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
     >
-      {#if chatState.status === "idle" || chatState.status === "loading"}
+      {#if listStatus === "idle" || listStatus === "loading"}
         <TimelineState loading message={t("messages.loading")} />
-      {:else if chatState.status === "error"}
+      {:else if listStatus === "error"}
         <TimelineState
           message={t("messages.listError", {
-            detail: chatState.error?.detail ?? "",
+            detail: listError?.detail ?? "",
           })}
-          onRetry={() => void loadConvos(true)}
+          onRetry={retryList}
         />
-      {:else if chatState.convos.length === 0}
-        <TimelineState message={t("messages.empty")} />
+      {:else if listConvos.length === 0}
+        <TimelineState
+          message={listTab === "requests"
+            ? t("messages.requestsEmpty")
+            : t("messages.empty")}
+        />
       {:else}
         <div>
-          {#each chatState.convos as convo (convo.id)}
-            <button
-              type="button"
-              onclick={() => void loadMessages(convo.id)}
-              class={cn(
-                "flex w-full items-center gap-2.5 border-b border-line px-4 py-3 text-left transition-colors hover:bg-panel-2/60",
-                convo.id === chatState.activeConvoId && "bg-panel-2",
-              )}
-            >
-              {@render convoAvatar(convo, "size-9")}
-              <span class="min-w-0 flex-1">
-                <span class="flex items-baseline justify-between gap-2">
-                  <span class="truncate text-sm font-medium">
+          {#each listConvos as convo (convo.id)}
+            {#if listTab === "requests"}
+              <div
+                class="flex w-full items-center gap-2.5 border-b border-line px-4 py-3"
+              >
+                {@render convoAvatar(convo, "size-9")}
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-medium">
                     {convoTitle(convo)}
                   </span>
-                  {#if convo.lastSentAt}
-                    <span class="shrink-0 text-xs tabular-nums text-ink-faint">
-                      {formatRelativeTime(convo.lastSentAt)}
-                    </span>
-                  {/if}
-                </span>
-                <span class="flex items-center justify-between gap-2">
-                  <span class="truncate text-xs text-ink-muted">
+                  <span class="block truncate text-xs text-ink-muted">
                     {convo.lastText ?? ""}
                   </span>
-                  {#if convo.unreadCount > 0}
-                    <span class="shrink-0 font-mono text-xs tabular-nums text-ink-muted">
-                      {convo.unreadCount > 99 ? "99+" : convo.unreadCount}
-                    </span>
-                  {/if}
                 </span>
-              </span>
-            </button>
+                <Button
+                  size="sm"
+                  disabled={acceptingId === convo.id}
+                  onclick={() => void acceptRequest(convo.id)}
+                  class="h-8 shrink-0 rounded-lg px-2.5 text-xs font-medium"
+                >
+                  {t("messages.acceptRequest")}
+                </Button>
+              </div>
+            {:else}
+              <button
+                type="button"
+                onclick={() => void loadMessages(convo.id)}
+                class={cn(
+                  "flex w-full items-center gap-2.5 border-b border-line px-4 py-3 text-left transition-colors hover:bg-panel-2/60",
+                  convo.id === chatState.activeConvoId && "bg-panel-2",
+                )}
+              >
+                {@render convoAvatar(convo, "size-9")}
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-baseline justify-between gap-2">
+                    <span class="truncate text-sm font-medium">
+                      {convoTitle(convo)}
+                    </span>
+                    {#if convo.lastSentAt}
+                      <span class="shrink-0 text-xs tabular-nums text-ink-faint">
+                        {formatRelativeTime(convo.lastSentAt)}
+                      </span>
+                    {/if}
+                  </span>
+                  <span class="flex items-center justify-between gap-2">
+                    <span class="truncate text-xs text-ink-muted">
+                      {convo.lastText ?? ""}
+                    </span>
+                    {#if convo.unreadCount > 0}
+                      <span class="shrink-0 font-mono text-xs tabular-nums text-ink-muted">
+                        {convo.unreadCount > 99 ? "99+" : convo.unreadCount}
+                      </span>
+                    {/if}
+                  </span>
+                </span>
+              </button>
+            {/if}
           {/each}
-          {#if chatState.cursor}
+          {#if listCursor}
             <div class="flex justify-center px-4 py-3">
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={chatState.loadingMore}
-                onclick={() => void loadMoreConvos()}
+                disabled={listLoadingMore}
+                onclick={loadMoreList}
                 class="h-7 rounded-lg px-2 text-xs text-ink-faint hover:text-ink"
               >
-                {#if chatState.loadingMore}
+                {#if listLoadingMore}
                   <LoaderCircle class="animate-spin" />
                 {/if}
                 {t("messages.loadMore")}
