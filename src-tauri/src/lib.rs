@@ -1071,6 +1071,11 @@ async fn update_content_label_pref(
 }
 
 #[tauri::command]
+async fn get_bsky_status() -> atproto::status::BskyStatusResponse {
+    atproto::status::fetch_bsky_status().await
+}
+
+#[tauri::command]
 async fn search_starter_packs(
     query: String,
     state: State<'_, AppState>,
@@ -1301,6 +1306,7 @@ pub fn run() {
             subscribe_labeler,
             unsubscribe_labeler,
             search_starter_packs,
+            get_bsky_status,
             update_tray_unread,
             show_desktop_notification,
             create_post,

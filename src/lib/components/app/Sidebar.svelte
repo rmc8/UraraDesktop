@@ -291,7 +291,10 @@ import { deck } from "$lib/state/deck.svelte";
             )}
           >
             <span class="grid size-4 shrink-0 place-items-center">
-              <DeckColumnIcon kind={column.kind} />
+              <DeckColumnIcon
+                kind={column.kind}
+                icon={column.settings?.icon ?? null}
+              />
             </span>
             {#if !collapsed}
               <span class="min-w-0 flex-1 truncate">

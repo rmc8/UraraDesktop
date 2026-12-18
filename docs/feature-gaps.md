@@ -55,9 +55,9 @@ and a translation language setting in local preferences.
   `publish/SelfLabelLabel.svelte`, `WhisperModal.svelte`.
 - [ ] Feed builder (custom feed creation) — reference: tokimeki
   `lib/components/feedbuilder/FeedBuilder.svelte`.
-- [ ] Deck extras (column catalog, icon picker, auto-scroll, tiling) — reference:
-  tokimeki `column/catalog/*`, `ColumnIconPicker.svelte`,
-  `ColumnAutoScrolling.svelte`, `classes/tilingDragState.svelte.ts`.
+- [x] Deck extras (column catalog, icon picker, auto-scroll, tiling) — column
+  catalog and add-column flows already existed; icon picker and per-column
+  auto-scroll interval were added. Tiling grid mode remains open.
 - [x] Zen mode and quick filter bar — zen mode hides the sidebar, right rail, and
   reaction counts (toggle from settings, palette, or shortcut); the quick filter
   bar supports media-only, hide reposts, hide replies, and Japanese-only filters.
@@ -72,9 +72,12 @@ and a translation language setting in local preferences.
   visibility rules remain handled by the content label settings.
 - [ ] ATProto repo/lexicon explorer and live event stream — reference: tokimeki
   `lib/components/explorer/*`.
-- [ ] Realtime follows/listeners, support prompts, AI alt-text, theme builder —
-  reference: tokimeki `realtime/*`, `support/*`, `routes/api/ai/alt`,
-  `lib/theme/builder/*`.
+- [x] Theme builder — custom light/dark accent colors with automatic
+  contrast-aware foreground and soft container colors.
+- [x] Live Bluesky service status — polls the public status summary and shows a
+  dismissible incident banner with a link to details.
+- [ ] Realtime follows/listeners, AI alt-text — reference: tokimeki `realtime/*`,
+  `routes/api/ai/alt`.
 - [x] Tip jar / support — dialog and settings/command palette entry points linking
   to GitHub Sponsors, Buy Me a Coffee, and OFUSE.
 

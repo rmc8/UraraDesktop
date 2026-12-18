@@ -8,10 +8,12 @@
   import { t } from "$lib/state/i18n.svelte";
   import {
     ACCENT_IDS,
-    accentPalette,
     MAX_FONT_SCALE,
     MIN_FONT_SCALE,
+    accentPalette,
+    resetCustomAccent,
     setAccentColor,
+    setCustomAccent,
     setFontScale,
     setThemePreference,
     theme,
@@ -35,6 +37,12 @@
 
   const currentAccent = $derived(
     editing === "light" ? theme.lightAccent : theme.darkAccent,
+  );
+  const customAccent = $derived(
+    editing === "light" ? theme.customLight : theme.customDark,
+  );
+  const effectiveColor = $derived(
+    customAccent ?? accentPalette(currentAccent, editing).primary,
   );
 
   function selectTarget(target: AccentTarget) {
@@ -168,6 +176,36 @@
           {/if}
         </button>
       {/each}
+    </div>
+
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+    >
+      <div class="min-w-0">
+        <div class="text-sm text-ink">{t("theme.customColor")}</div>
+        <div class="text-xs text-ink-faint">{t("theme.customHint")}</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <input
+          type="color"
+          value={effectiveColor}
+          aria-label={t("theme.customColor")}
+          title={t("theme.customColor")}
+          oninput={(event) =>
+            setCustomAccent(editing, event.currentTarget.value)}
+          class="h-8 w-10 cursor-pointer rounded-md border border-line bg-transparent p-0.5"
+        />
+        {#if customAccent}
+          <Button
+            variant="ghost"
+            size="sm"
+            onclick={() => resetCustomAccent(editing)}
+            class="h-7 rounded-md px-2 text-xs font-normal text-ink-muted hover:bg-panel-2 hover:text-ink"
+          >
+            {t("theme.customReset")}
+          </Button>
+        {/if}
+      </div>
     </div>
   </section>
 </div>

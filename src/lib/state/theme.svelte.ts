@@ -237,19 +237,84 @@ export const theme = $state<{
   preference: ThemePreference;
   lightAccent: AccentId;
   darkAccent: AccentId;
+  customLight: string | null;
+  customDark: string | null;
   fontScale: number;
 }>({
   mode: "light",
   preference: "system",
   lightAccent: "urara",
   darkAccent: "urara",
+  customLight: null,
+  customDark: null,
   fontScale: 1,
 });
 
 const THEME_KEY = "urara-desktop.theme";
 const LIGHT_ACCENT_KEY = "urara-desktop.accent.light";
 const DARK_ACCENT_KEY = "urara-desktop.accent.dark";
+const CUSTOM_LIGHT_KEY = "urara-desktop.accent.custom.light";
+const CUSTOM_DARK_KEY = "urara-desktop.accent.custom.dark";
 const FONT_SCALE_KEY = "urara-desktop.fontScale";
+
+function isHexColor(value: string): boolean {
+  return /^#[0-9a-fA-F]{6}$/.test(value.trim());
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const value = hex.replace("#", "");
+  return [
+    Number.parseInt(value.slice(0, 2), 16),
+    Number.parseInt(value.slice(2, 4), 16),
+    Number.parseInt(value.slice(4, 6), 16),
+  ];
+}
+
+function rgbToHex(red: number, green: number, blue: number): string {
+  const clamp = (value: number) =>
+    Math.max(0, Math.min(255, Math.round(value)));
+  return `#${[red, green, blue]
+    .map((value) => clamp(value).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+function mixHex(hex: string, target: string, ratio: number): string {
+  const [r1, g1, b1] = hexToRgb(hex);
+  const [r2, g2, b2] = hexToRgb(target);
+  return rgbToHex(
+    r1 + (r2 - r1) * ratio,
+    g1 + (g2 - g1) * ratio,
+    b1 + (b2 - b1) * ratio,
+  );
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((value) => {
+    const channel = value / 255;
+    return channel <= 0.03928
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+}
+
+export function customAccentPalette(
+  hex: string,
+  target: AccentTarget,
+): AccentColors {
+  const primary = hex.trim().toLowerCase();
+  const onPrimary =
+    relativeLuminance(primary) > 0.55 ? "#121417" : "#ffffff";
+  const container =
+    target === "light"
+      ? mixHex(primary, "#ffffff", 0.85)
+      : mixHex(primary, "#000000", 0.68);
+  const onContainer =
+    target === "light"
+      ? mixHex(primary, "#000000", 0.35)
+      : mixHex(primary, "#ffffff", 0.45);
+  return { primary, onPrimary, container, onContainer };
+}
 
 let mediaQuery: MediaQueryList | null = null;
 
@@ -289,10 +354,13 @@ function applyTheme(): void {
 
   const root = document.documentElement;
   root.dataset.theme = resolved;
-  const colors = accentPalette(
-    resolved === "dark" ? theme.darkAccent : theme.lightAccent,
-    resolved,
-  );
+  const custom = resolved === "dark" ? theme.customDark : theme.customLight;
+  const colors = custom && isHexColor(custom)
+    ? customAccentPalette(custom, resolved)
+    : accentPalette(
+        resolved === "dark" ? theme.darkAccent : theme.lightAccent,
+        resolved,
+      );
   const vars: Record<string, string> = {
     "--u-brand": colors.primary,
     "--u-brand-ink": colors.onPrimary,
@@ -333,6 +401,14 @@ export function initTheme(): void {
     if (savedLight && isAccentId(savedLight)) theme.lightAccent = savedLight;
     const savedDark = localStorage.getItem(DARK_ACCENT_KEY);
     if (savedDark && isAccentId(savedDark)) theme.darkAccent = savedDark;
+    const savedCustomLight = localStorage.getItem(CUSTOM_LIGHT_KEY);
+    if (savedCustomLight && isHexColor(savedCustomLight)) {
+      theme.customLight = savedCustomLight;
+    }
+    const savedCustomDark = localStorage.getItem(CUSTOM_DARK_KEY);
+    if (savedCustomDark && isHexColor(savedCustomDark)) {
+      theme.customDark = savedCustomDark;
+    }
     const savedScale = localStorage.getItem(FONT_SCALE_KEY);
     if (savedScale !== null) {
       theme.fontScale = clampFontScale(Number(savedScale));
@@ -360,9 +436,49 @@ export function setThemePreference(preference: ThemePreference): void {
 }
 
 export function setAccentColor(target: AccentTarget, id: AccentId): void {
-  if (target === "light") theme.lightAccent = id;
-  else theme.darkAccent = id;
+  if (target === "light") {
+    theme.lightAccent = id;
+    theme.customLight = null;
+    try {
+      localStorage.removeItem(CUSTOM_LIGHT_KEY);
+    } catch {
+      // storage may be unavailable
+    }
+  } else {
+    theme.darkAccent = id;
+    theme.customDark = null;
+    try {
+      localStorage.removeItem(CUSTOM_DARK_KEY);
+    } catch {
+      // storage may be unavailable
+    }
+  }
   persist(target === "light" ? LIGHT_ACCENT_KEY : DARK_ACCENT_KEY, id);
+  applyTheme();
+}
+
+export function setCustomAccent(
+  target: AccentTarget,
+  hex: string,
+): void {
+  const value = hex.trim().toLowerCase();
+  if (!isHexColor(value)) return;
+  if (target === "light") theme.customLight = value;
+  else theme.customDark = value;
+  persist(target === "light" ? CUSTOM_LIGHT_KEY : CUSTOM_DARK_KEY, value);
+  applyTheme();
+}
+
+export function resetCustomAccent(target: AccentTarget): void {
+  if (target === "light") theme.customLight = null;
+  else theme.customDark = null;
+  try {
+    localStorage.removeItem(
+      target === "light" ? CUSTOM_LIGHT_KEY : CUSTOM_DARK_KEY,
+    );
+  } catch {
+    // storage may be unavailable
+  }
   applyTheme();
 }
 

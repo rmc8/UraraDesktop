@@ -50,11 +50,32 @@ export const DECK_COLUMN_WIDTHS: Record<DeckColumnWidth, number> = {
   wide: 420,
 };
 
+export const DECK_COLUMN_ICON_OPTIONS = [
+  "house",
+  "globe",
+  "bookmark",
+  "heart",
+  "image",
+  "layers",
+  "list",
+  "bell",
+  "search",
+  "user",
+] as const;
+
+export type DeckColumnIconId = (typeof DECK_COLUMN_ICON_OPTIONS)[number];
+
+export function isDeckColumnIcon(value: string): value is DeckColumnIconId {
+  return (DECK_COLUMN_ICON_OPTIONS as readonly string[]).includes(value);
+}
+
 export interface DeckColumnSettings {
   width?: DeckColumnWidth;
   hideReplies?: boolean;
   hideReposts?: boolean;
   autoRefresh?: boolean;
+  icon?: DeckColumnIconId;
+  autoScrollSeconds?: number;
 }
 
 interface DeckColumnBase {
@@ -163,6 +184,17 @@ function sanitizeSettings(value: unknown): DeckColumnSettings | undefined {
   }
   for (const key of ["hideReplies", "hideReposts", "autoRefresh"] as const) {
     if (typeof raw[key] === "boolean") settings[key] = raw[key];
+  }
+  if (typeof raw.icon === "string" && isDeckColumnIcon(raw.icon)) {
+    settings.icon = raw.icon;
+  }
+  if (
+    typeof raw.autoScrollSeconds === "number" &&
+    Number.isFinite(raw.autoScrollSeconds) &&
+    raw.autoScrollSeconds >= 5 &&
+    raw.autoScrollSeconds <= 600
+  ) {
+    settings.autoScrollSeconds = Math.round(raw.autoScrollSeconds);
   }
   return Object.keys(settings).length > 0 ? settings : undefined;
 }

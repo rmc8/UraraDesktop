@@ -15,45 +15,48 @@
   import User from "@lucide/svelte/icons/user";
   import type { DeckColumnKind } from "$lib/domain/deckModel";
 
-  let { kind }: { kind: DeckColumnKind } = $props();
+  let {
+    kind,
+    icon = null,
+  }: { kind: DeckColumnKind; icon?: string | null } = $props();
+
+  const effective = $derived(icon ?? kind);
 </script>
 
-{#if kind === "following"}
+{#if effective === "following" || effective === "house"}
   <House />
-{:else if kind === "discover"}
+{:else if effective === "discover" || effective === "globe"}
   <Globe />
-{:else if kind === "bookmarks"}
+{:else if effective === "bookmarks" || effective === "bookmark"}
   <Bookmark />
-{:else if kind === "likes"}
+{:else if effective === "likes" || effective === "heart"}
   <Heart />
-{:else if kind === "media"}
+{:else if effective === "media" || effective === "image"}
   <Image />
-{:else if kind === "replies"}
+{:else if effective === "replies" || effective === "message-circle"}
   <MessageCircle />
-{:else if kind === "reposts"}
+{:else if effective === "reposts" || effective === "repeat"}
   <Repeat />
-{:else if kind === "feed"}
+{:else if effective === "feed" || effective === "layers"}
   <Layers />
-{:else if kind === "author"}
+{:else if effective === "author" || effective === "user" || effective === "profile"}
   <User />
-{:else if kind === "list"}
+{:else if effective === "list"}
   <ListIcon />
-{:else if kind === "author-likes"}
+{:else if effective === "author-likes"}
   <Heart />
-{:else if kind === "author-media"}
+{:else if effective === "author-media"}
   <Image />
-{:else if kind === "author-replies"}
+{:else if effective === "author-replies"}
   <MessageCircle />
-{:else if kind === "author-reposts"}
+{:else if effective === "author-reposts"}
   <Repeat />
-{:else if kind === "notifications"}
+{:else if effective === "notifications" || effective === "bell"}
   <Bell />
-{:else if kind === "messages"}
+{:else if effective === "messages" || effective === "mail"}
   <Mail />
-{:else if kind === "search"}
+{:else if effective === "search"}
   <Search />
-{:else if kind === "profile"}
-  <User />
 {:else}
   <MessageSquare />
 {/if}

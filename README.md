@@ -154,6 +154,7 @@ src-tauri/                    Tauri + Rust backend
 - [x] Local scheduled posts and settings backup with custom keyboard shortcuts
 - [x] Cross-tab settings search, zen mode, timeline quick filters, and labeler subscriptions
 - [x] Post inspector, onboarding tour, starter pack search, and support links
+- [x] Custom accent colors, deck icon/auto-scroll settings, and Bluesky incident banner
 - [x] Repost menu with quote posting
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)

@@ -12,6 +12,7 @@
   import { initSidebar } from "$lib/state/sidebar.svelte";
   import { initShortcuts } from "$lib/state/shortcuts.svelte";
   import { startScheduledPostRunner } from "$lib/state/scheduledPosts.svelte";
+  import { startBskyStatusPolling } from "$lib/state/status.svelte";
   import { initTheme } from "$lib/state/theme.svelte";
 
   setLucideProps({ size: 16, strokeWidth: 1.5 });
@@ -29,8 +30,10 @@
     const teardownMenu = initMenuEvents();
     const teardownNotifications = initDesktopNotificationEvents();
     const teardownScheduled = startScheduledPostRunner();
+    const teardownStatus = startBskyStatusPolling();
     void initAuthListener();
     return () => {
+      teardownStatus();
       teardownShortcuts();
       teardownMenu();
       teardownNotifications();

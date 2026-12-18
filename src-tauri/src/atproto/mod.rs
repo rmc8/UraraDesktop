@@ -6,6 +6,7 @@ pub(crate) mod settings;
 pub(crate) mod social;
 pub(crate) mod standard_site;
 pub(crate) mod starter_pack;
+pub(crate) mod status;
 pub(crate) mod stream;
 pub(crate) mod timeline;
 pub(crate) mod translate;

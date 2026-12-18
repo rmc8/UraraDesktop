@@ -19,6 +19,7 @@
   } from "$lib/state/deck.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import { startColumnDrag } from "$lib/state/deckDrag.svelte";
+  import DeckColumnIcon from "./DeckColumnIcon.svelte";
 
   let {
     column,
@@ -53,6 +54,12 @@
       <GripVertical />
     </button>
   {/if}
+  <span
+    class="grid size-7 shrink-0 place-items-center rounded-lg text-ink-muted"
+    aria-hidden="true"
+  >
+    <DeckColumnIcon kind={column.kind} icon={column.settings?.icon ?? null} />
+  </span>
   <h2 class="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
   {#if count !== null && count !== undefined}
     <span class="font-mono text-xs tabular-nums text-ink-faint">

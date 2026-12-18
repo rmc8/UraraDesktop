@@ -139,6 +139,25 @@
     });
   });
 
+  $effect(() => {
+    const seconds = column.settings?.autoScrollSeconds ?? 0;
+    const target = scroller;
+    if (preview || seconds <= 0 || !target) return;
+    const timer = window.setInterval(() => {
+      if (!scroller) return;
+      const atBottom =
+        scroller.scrollTop + scroller.clientHeight >=
+        scroller.scrollHeight - 4;
+      scroller.scrollTo({
+        top: atBottom
+          ? 0
+          : scroller.scrollTop + scroller.clientHeight * 0.85,
+        behavior: "smooth",
+      });
+    }, seconds * 1000);
+    return () => window.clearInterval(timer);
+  });
+
   async function revealPending() {
     if (preview) return;
     applyPendingColumn(column.id);
