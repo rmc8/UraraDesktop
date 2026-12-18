@@ -4,6 +4,7 @@ export interface ActorResult {
   displayName?: string | null;
   avatar?: string | null;
   description?: string | null;
+  verified?: boolean;
 }
 
 export interface WireActorPage {

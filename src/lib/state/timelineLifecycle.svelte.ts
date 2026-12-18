@@ -13,6 +13,7 @@ import {
 import { clearCompose } from "$lib/state/compose.svelte";
 import { deck, removeEphemeralColumns, switchDeckAccount } from "$lib/state/deck.svelte";
 import { clearFollowList } from "$lib/state/followList.svelte";
+import { clearKnownFollowers } from "$lib/state/knownFollowers.svelte";
 import {
   clearNotifications,
   notificationUnread,
@@ -93,6 +94,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           removeEphemeralColumns();
           clearProfile();
           clearFollowList();
+          clearKnownFollowers();
           clearSearch();
           switchSearchAccount(auth.account?.did ?? null);
           switchScheduledAccount(auth.account?.did ?? null);
@@ -130,6 +132,7 @@ export function initTimelineLifecycle(preview: boolean): void {
         removeEphemeralColumns();
         clearProfile();
         clearFollowList();
+        clearKnownFollowers();
         clearSearch();
         switchSearchAccount(null);
         clearExploreFeeds();

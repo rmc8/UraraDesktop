@@ -902,4 +902,12 @@ export const fr = {
   "settings.local.repostMutesDescription": "Masquer les reposts de ces identifiants ou DID sur cet appareil uniquement.",
   "settings.local.repostPlaceholder": "@identifiant ou DID",
   "settings.local.repostEmpty": "Aucun repost masqué",
+  "profile.verified": "Vérifié",
+  "profile.knownFollowersTitle": "Suivi par",
+  "profile.followedBy": "Suivi par {name}",
+  "profile.followedByOthers": "Suivi par {name} et {count} autres",
+  "profile.knownFollowersEmpty": "Aucun abonné commun",
+  "profile.searchPosts": "Rechercher les publications de ce profil",
+  "profile.searchPlaceholder": "Rechercher dans ce profil",
+  "profile.searchClear": "Effacer la recherche",
 } as const;

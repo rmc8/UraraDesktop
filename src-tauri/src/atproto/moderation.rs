@@ -171,6 +171,9 @@ pub async fn unblock_actor(agent: &ViewerAgent, block_uri: &str) -> Result<(), A
 
 fn map_blocked(profile: ProfileView) -> Option<BlockedActor> {
     let Object { data: profile, .. } = profile;
+    let verified = profile
+        .verification
+        .is_some_and(|verification| verification.data.verified_status == "valid");
     let block_uri = profile.viewer.and_then(|viewer| {
         let Object { data: viewer, .. } = viewer;
         viewer.blocking
@@ -182,6 +185,7 @@ fn map_blocked(profile: ProfileView) -> Option<BlockedActor> {
             display_name: profile.display_name,
             avatar: profile.avatar.filter(|url| is_http_url(url)),
             description: profile.description,
+            verified,
         },
         block_uri,
     })

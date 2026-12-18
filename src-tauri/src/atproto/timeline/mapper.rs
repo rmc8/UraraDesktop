@@ -23,6 +23,15 @@ use url::Url;
 
 use super::models::*;
 
+fn is_verified(
+    verification: Option<atrium_api::app::bsky::actor::defs::VerificationState>,
+) -> bool {
+    verification.is_some_and(|verification| {
+        let Object { data, .. } = verification;
+        data.verified_status == "valid"
+    })
+}
+
 pub(super) fn map_bookmark_view(bookmark: BookmarkView) -> Option<TimelinePost> {
     let Object { data: bookmark, .. } = bookmark;
     match bookmark.item {
@@ -103,6 +112,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
     };
 
     let Object { data: author, .. } = post.author;
+    let verified = is_verified(author.verification);
     let stats = PostStats {
         replies: post.reply_count.unwrap_or(0),
         reposts: post.repost_count.unwrap_or(0),
@@ -131,6 +141,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
             display_name: author.display_name,
             handle: author.handle.into(),
             avatar: author.avatar,
+            verified,
         },
         created_at,
         edited_at: post.edited_at.map(|value| value.as_str().to_string()),
@@ -352,11 +363,13 @@ fn map_video_view(view: VideoView) -> Option<PostEmbed> {
 
 fn map_record_author(author: ProfileViewBasic) -> PostAuthor {
     let Object { data: author, .. } = author;
+    let verified = is_verified(author.verification);
     PostAuthor {
         did: author.did.into(),
         display_name: author.display_name,
         handle: author.handle.into(),
         avatar: author.avatar.filter(|url| is_http_url(url)),
+        verified,
     }
 }
 

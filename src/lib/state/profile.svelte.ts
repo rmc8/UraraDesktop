@@ -11,6 +11,7 @@ import {
   listActorLists,
 } from "$lib/api/discovery";
 import { getTimelinePage } from "$lib/api/timeline";
+import { searchPosts } from "$lib/api/search";
 import { toAppError } from "$lib/domain/errors";
 import type { WireTimelinePage } from "$lib/domain/feedWire";
 import {
@@ -81,6 +82,14 @@ async function fetchProfileInto(
   state.loadMoreError = null;
   state.pendingFollow = false;
   state.followError = null;
+  state.searchQuery = "";
+  state.searchSubmitted = "";
+  state.searchStatus = "idle";
+  state.searchPosts = [];
+  state.searchCursor = null;
+  state.searchLoadingMore = false;
+  state.searchError = null;
+  state.searchLoadMoreError = null;
 
   try {
     const articlesPromise = listStandardSiteArticles(actor).catch(() => []);
@@ -305,6 +314,112 @@ async function fetchMoreProfileInto(state: ProfileState): Promise<void> {
   }
 }
 
+async function searchProfileInto(
+  state: ProfileState,
+  query?: string,
+): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const actor = state.actor;
+  if (!actor || state.status !== "ready") return;
+  const raw = query ?? state.searchQuery;
+  const q = raw.trim();
+  state.searchQuery = raw;
+  state.searchSubmitted = q;
+  state.searchPosts = [];
+  state.searchCursor = null;
+  state.searchLoadingMore = false;
+  state.searchError = null;
+  state.searchLoadMoreError = null;
+  if (!q) {
+    state.searchStatus = "idle";
+    return;
+  }
+  const selection = auth.selection;
+  state.searchStatus = "loading";
+  try {
+    const page = await searchPosts(q, null, { author: actor });
+    if (
+      auth.status !== "ready" ||
+      auth.selection !== selection ||
+      state.actor !== actor ||
+      state.searchSubmitted !== q
+    ) {
+      return;
+    }
+    state.searchPosts = uniquePosts(page.posts);
+    state.searchCursor = page.cursor ?? null;
+    state.searchStatus = "ready";
+  } catch (error) {
+    if (
+      auth.status === "ready" &&
+      auth.selection === selection &&
+      state.actor === actor &&
+      state.searchSubmitted === q
+    ) {
+      state.searchError = toAppError(error, "search");
+      state.searchStatus = "error";
+    }
+  }
+}
+
+async function loadMoreProfileSearchInto(state: ProfileState): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const actor = state.actor;
+  const q = state.searchSubmitted;
+  const cursor = state.searchCursor;
+  if (
+    !actor ||
+    !q ||
+    !cursor ||
+    state.searchStatus !== "ready" ||
+    state.searchLoadingMore
+  ) {
+    return;
+  }
+  const selection = auth.selection;
+  state.searchLoadingMore = true;
+  state.searchLoadMoreError = null;
+  try {
+    const page = await searchPosts(q, cursor, { author: actor });
+    if (
+      auth.status !== "ready" ||
+      auth.selection !== selection ||
+      state.actor !== actor ||
+      state.searchSubmitted !== q
+    ) {
+      return;
+    }
+    const existing = new Set(state.searchPosts.map((post) => post.id));
+    const next = uniquePosts(page.posts).filter(
+      (post) => !existing.has(post.id),
+    );
+    state.searchPosts = [...state.searchPosts, ...next];
+    state.searchCursor = page.cursor ?? null;
+  } catch (error) {
+    if (
+      auth.status === "ready" &&
+      auth.selection === selection &&
+      state.actor === actor &&
+      state.searchSubmitted === q
+    ) {
+      state.searchLoadMoreError = toAppError(error, "search");
+    }
+  } finally {
+    if (state.searchSubmitted === q) state.searchLoadingMore = false;
+  }
+}
+
+function clearProfileSearchState(state: ProfileState): void {
+  state.searchQuery = "";
+  state.searchSubmitted = "";
+  state.searchStatus = "idle";
+  state.searchPosts = [];
+  state.searchCursor = null;
+  state.searchLoadingMore = false;
+  state.searchError = null;
+  state.searchLoadMoreError = null;
+}
+
 async function toggleProfileFollow(state: ProfileState): Promise<void> {
   const profile = state.profile;
   if (
@@ -379,6 +494,33 @@ export function loadMoreProfile(): Promise<void> {
   return fetchMoreProfileInto(profileState);
 }
 
+export function runProfileSearch(query?: string): Promise<void> {
+  return searchProfileInto(profileState, query);
+}
+
+export function runProfileColumnSearch(
+  columnId: string,
+  query?: string,
+): Promise<void> {
+  return searchProfileInto(profileColumnState(columnId), query);
+}
+
+export function loadMoreProfileSearch(): Promise<void> {
+  return loadMoreProfileSearchInto(profileState);
+}
+
+export function loadMoreProfileColumnSearch(columnId: string): Promise<void> {
+  return loadMoreProfileSearchInto(profileColumnState(columnId));
+}
+
+export function clearProfileSearch(): void {
+  clearProfileSearchState(profileState);
+}
+
+export function clearProfileColumnSearch(columnId: string): void {
+  clearProfileSearchState(profileColumnState(columnId));
+}
+
 export function setProfileTab(tab: ProfileTab): Promise<void> {
   return loadProfileTabInto(profileState, tab);
 }
@@ -415,6 +557,9 @@ function removeFromProfileState(state: ProfileState, uri: string): void {
   if (state.posts.some((post) => post.id === uri)) {
     state.posts = state.posts.filter((post) => post.id !== uri);
   }
+  if (state.searchPosts.some((post) => post.id === uri)) {
+    state.searchPosts = state.searchPosts.filter((post) => post.id !== uri);
+  }
 }
 
 /** Remove all loaded posts by an actor after blocking them. */
@@ -423,6 +568,11 @@ export function removeActorFromProfile(did: string): void {
   for (const state of states) {
     if (state.posts.some((post) => post.author.did === did)) {
       state.posts = state.posts.filter((post) => post.author.did !== did);
+    }
+    if (state.searchPosts.some((post) => post.author.did === did)) {
+      state.searchPosts = state.searchPosts.filter(
+        (post) => post.author.did !== did,
+      );
     }
   }
 }

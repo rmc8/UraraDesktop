@@ -16,6 +16,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Repeat from "@lucide/svelte/icons/repeat";
+  import Search from "@lucide/svelte/icons/search";
   import Tag from "@lucide/svelte/icons/tag";
   import User from "@lucide/svelte/icons/user";
   import UserCheck from "@lucide/svelte/icons/user-check";
@@ -23,10 +24,13 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import Users from "@lucide/svelte/icons/users";
   import VolumeX from "@lucide/svelte/icons/volume-x";
+  import X from "@lucide/svelte/icons/x";
+  import { Input } from "$lib/components/ui/input";
   import ProfileCollectionDialog from "./ProfileCollectionDialog.svelte";
   import ProfileEditDialog from "./ProfileEditDialog.svelte";
   import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
+  import VerifiedBadge from "./VerifiedBadge.svelte";
   import ReportDialog from "../moderation/ReportDialog.svelte";
   import PostCard from "../post/PostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
@@ -50,6 +54,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
     selectView,
   } from "$lib/state/navigation.svelte";
   import { openFollowList } from "$lib/state/followList.svelte";
+  import { openKnownFollowers } from "$lib/state/knownFollowers.svelte";
   import {
     blockActor,
     muteActor,
@@ -58,10 +63,13 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   } from "$lib/state/moderation.svelte";
   import { hostOf } from "$lib/domain/post";
   import {
+    clearProfileSearch,
     loadMoreProfile,
+    loadMoreProfileSearch,
     loadProfile,
     profileState,
     retryProfileTab,
+    runProfileSearch,
     setProfileTab,
     toggleFollow,
   } from "$lib/state/profile.svelte";
@@ -77,6 +85,20 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   let starterPackDialogOpen = $state(false);
   let moderationPending = $state(false);
   let moderationError = $state("");
+  let profileSearchOpen = $state(false);
+
+  function closeProfileSearch() {
+    profileSearchOpen = false;
+    clearProfileSearch();
+  }
+
+  function toggleProfileSearch() {
+    if (profileSearchOpen) {
+      closeProfileSearch();
+    } else {
+      profileSearchOpen = true;
+    }
+  }
 
   async function copyProfileLink(): Promise<void> {
     const profile = profileState.profile;
@@ -183,6 +205,22 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   const isFollowing = $derived(Boolean(profileState.profile?.following));
   const isMuted = $derived(Boolean(profileState.profile?.muted));
   const isBlocked = $derived(Boolean(profileState.profile?.blocking));
+  const knownFollowers = $derived(profileState.profile?.knownFollowers ?? null);
+  const knownFollowerPreview = $derived(
+    knownFollowers && knownFollowers.followers.length > 0
+      ? knownFollowers.followers.slice(0, 3)
+      : [],
+  );
+  const knownFollowersLabel = $derived.by(() => {
+    const first = knownFollowerPreview[0];
+    if (!first) return "";
+    const name = first.displayName?.trim() || first.handle;
+    const others = knownFollowers ? knownFollowers.count - 1 : 0;
+    if (others > 0) {
+      return t("profile.followedByOthers", { name, count: others });
+    }
+    return t("profile.followedBy", { name });
+  });
   const initial = $derived([...displayName][0]?.toUpperCase() || "U");
   const joinedDate = $derived.by(() => {
     const value = profileState.profile?.createdAt;
@@ -233,12 +271,31 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
     untrack(() => void loadProfile(current));
   });
 
+  $effect(() => {
+    // Close the profile-scoped search when navigating to a different profile.
+    void actor;
+    untrack(() => {
+      profileSearchOpen = false;
+      clearProfileSearch();
+    });
+  });
+
   let sentinel = $state<HTMLDivElement | null>(null);
 
   $effect(() => {
     const target = sentinel;
-    if (
-      !target ||
+    const searching = profileState.searchSubmitted.length > 0;
+    if (!target) return;
+    if (searching) {
+      if (
+        profileState.searchStatus !== "ready" ||
+        !profileState.searchCursor ||
+        profileState.searchLoadingMore ||
+        profileState.searchLoadMoreError
+      ) {
+        return;
+      }
+    } else if (
       profileState.status !== "ready" ||
       !profileState.cursor ||
       profileState.loadingMore ||
@@ -249,7 +306,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          void loadMoreProfile();
+          void (searching ? loadMoreProfileSearch() : loadMoreProfile());
         }
       },
       { rootMargin: "400px 0px" },
@@ -274,6 +331,18 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
           <ArrowLeft />
         </Button>
         <h1 class="text-sm font-semibold">{t("profile.title")}</h1>
+        <div class="ml-auto flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("profile.searchPosts")}
+          title={t("profile.searchPosts")}
+          aria-expanded={profileSearchOpen}
+          onclick={toggleProfileSearch}
+          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        >
+          <Search />
+        </Button>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -283,7 +352,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
             !isTauriRuntime() ||
             auth.status !== "ready"}
           onclick={() => void loadProfile(actor, true)}
-          class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
         >
           {#if profileState.status === "loading"}
             <LoaderCircle class="animate-spin" />
@@ -291,6 +360,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
             <RefreshCw />
           {/if}
         </Button>
+        </div>
       </div>
     </header>
 
@@ -356,9 +426,12 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                 >
                   <div class="min-w-0">
                     <h2
-                      class="truncate text-xl font-semibold leading-tight text-ink"
+                      class="flex min-w-0 items-center gap-1.5 text-xl font-semibold leading-tight text-ink"
                     >
-                      {displayName}
+                      <span class="truncate">{displayName}</span>
+                      {#if profile.verified}
+                        <VerifiedBadge />
+                      {/if}
                     </h2>
                     {#if hasDisplayName}
                       <p class="mt-1 truncate text-sm text-ink-muted">
@@ -622,6 +695,37 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                   </div>
                 {/if}
 
+                {#if knownFollowerPreview.length > 0}
+                  <button
+                    type="button"
+                    onclick={() => void openKnownFollowers(profile.did)}
+                    class="mt-3 flex max-w-full items-center gap-2 text-left text-xs text-ink-muted hover:underline"
+                  >
+                    <span class="flex shrink-0 items-center gap-1">
+                      {#each knownFollowerPreview as follower (follower.did)}
+                        {#if follower.avatar}
+                          <img
+                            src={follower.avatar}
+                            alt=""
+                            loading="lazy"
+                            class="size-5 rounded-full border border-canvas bg-panel-2 object-cover"
+                          />
+                        {:else}
+                          <span
+                            class="grid size-5 place-items-center rounded-full border border-canvas bg-brand-soft text-[10px] font-medium text-brand"
+                          >
+                            {[
+                              ...(follower.displayName?.trim() ||
+                                follower.handle),
+                            ][0]?.toUpperCase() || "U"}
+                          </span>
+                        {/if}
+                      {/each}
+                    </span>
+                    <span class="truncate">{knownFollowersLabel}</span>
+                  </button>
+                {/if}
+
                 <div
                   class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-line pt-4 text-sm"
                 >
@@ -658,6 +762,126 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
             </div>
           </div>
 
+          {#if profileSearchOpen}
+            <form
+              onsubmit={(event) => {
+                event.preventDefault();
+                void runProfileSearch();
+              }}
+              class="flex items-center gap-2 border-b border-line px-6 py-3"
+            >
+              <div class="relative min-w-0 flex-1">
+                <Search
+                  class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"
+                />
+                <Input
+                  type="search"
+                  bind:value={profileState.searchQuery}
+                  placeholder={t("profile.searchPlaceholder")}
+                  aria-label={t("profile.searchPlaceholder")}
+                  class="h-9 rounded-lg border-line bg-panel-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+                />
+              </div>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={!isTauriRuntime() ||
+                  auth.status !== "ready" ||
+                  profileState.searchQuery.trim().length === 0}
+                class="h-9 rounded-lg px-3 text-sm font-medium"
+              >
+                {t("nav.search")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label={t("profile.searchClear")}
+                title={t("profile.searchClear")}
+                onclick={closeProfileSearch}
+                class="h-9 w-9 shrink-0 rounded-lg border-line bg-transparent text-ink-muted hover:bg-panel-2 hover:text-ink"
+              >
+                <X />
+              </Button>
+            </form>
+          {/if}
+
+          {#if profileState.searchSubmitted}
+            {#if profileState.searchStatus === "loading"}
+              <div
+                class="flex items-center justify-center gap-2 px-6 py-8 text-xs text-ink-faint"
+              >
+                <LoaderCircle class="size-4 animate-spin" />
+                {t("search.loading")}
+              </div>
+            {:else if profileState.searchStatus === "error"}
+              <div class="flex flex-col items-center gap-2 px-6 py-8">
+                <p class="text-xs leading-relaxed text-ink-faint">
+                  {t("search.error", {
+                    detail: profileState.searchError?.detail ?? "",
+                  })}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
+                  onclick={() => void runProfileSearch()}
+                >
+                  {t("timeline.retry")}
+                </Button>
+              </div>
+            {:else if profileState.searchStatus === "ready"}
+              {#if profileState.searchPosts.length === 0}
+                <p class="px-6 py-8 text-sm text-ink-faint">
+                  {t("search.empty")}
+                </p>
+              {:else}
+                <div>
+                  {#each profileState.searchPosts as post (post.id)}
+                    <PostCard {post} />
+                  {/each}
+                </div>
+                {#if profileState.searchLoadingMore ||
+                  profileState.searchLoadMoreError ||
+                  profileState.searchCursor}
+                  <div class="flex flex-col items-center gap-2 px-6 py-4">
+                    <div
+                      bind:this={sentinel}
+                      class="h-px w-full"
+                      aria-hidden="true"
+                    ></div>
+                    {#if profileState.searchLoadingMore}
+                      <span
+                        class="flex items-center gap-2 text-xs text-ink-faint"
+                      >
+                        <LoaderCircle class="animate-spin" />
+                        {t("timeline.loadingMore")}
+                      </span>
+                    {:else if profileState.searchLoadMoreError}
+                      <p class="text-xs text-ink-faint">
+                        {t("search.error", {
+                          detail:
+                            profileState.searchLoadMoreError.detail ?? "",
+                        })}
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
+                        onclick={() => void loadMoreProfileSearch()}
+                      >
+                        {t("timeline.retry")}
+                      </Button>
+                    {/if}
+                  </div>
+                {/if}
+              {/if}
+            {:else}
+              <p class="px-6 py-8 text-sm text-ink-faint">
+                {t("search.hint")}
+              </p>
+            {/if}
+          {:else}
           <ProfileTabs
             tab={profileState.tab}
             onSelect={(tab) => void setProfileTab(tab)}
@@ -822,6 +1046,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                 {/if}
               </div>
             {/if}
+          {/if}
           {/if}
         {:else}
           <TimelineState message={t("profile.empty")} />

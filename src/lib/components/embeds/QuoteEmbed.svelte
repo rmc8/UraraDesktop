@@ -4,6 +4,7 @@
   import Users from "@lucide/svelte/icons/users";
   import EmbedMedia from "./EmbedMedia.svelte";
   import PostAvatar from "../post/PostAvatar.svelte";
+  import VerifiedBadge from "../profile/VerifiedBadge.svelte";
   import RichText from "../post/RichText.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import {
@@ -113,6 +114,9 @@
         >
           {record.author.name}
         </span>
+        {#if record.author.verified}
+          <VerifiedBadge />
+        {/if}
         <span class="min-w-0 truncate text-xs text-ink-faint">
           @{record.author.handle}
         </span>

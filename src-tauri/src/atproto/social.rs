@@ -1,4 +1,4 @@
-use atrium_api::app::bsky::actor::defs::{ProfileView, ProfileViewDetailed};
+use atrium_api::app::bsky::actor::defs::{ProfileView, ProfileViewDetailed, VerificationState};
 use atrium_api::app::bsky::actor::{get_profile, search_actors};
 use atrium_api::app::bsky::feed::defs::{ThreadViewPostParentRefs, ThreadViewPostRepliesItem};
 use atrium_api::app::bsky::feed::{
@@ -76,9 +76,21 @@ pub struct ProfileSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pinned_post: Option<String>,
     pub links: Vec<ProfileLinkSummary>,
+    #[serde(default)]
+    pub verified: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub known_followers: Option<KnownFollowersSummary>,
     pub followers: i64,
     pub follows: i64,
     pub posts: i64,
+}
+
+/// Followers of a profile that the active account also follows.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnownFollowersSummary {
+    pub count: i64,
+    pub followers: Vec<ActorSummary>,
 }
 
 /// One profile link resolved by the appview.
@@ -143,7 +155,7 @@ pub struct ReportInput {
 }
 
 /// A compact actor row for search results.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActorSummary {
     pub did: String,
@@ -154,6 +166,8 @@ pub struct ActorSummary {
     pub avatar: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(default)]
+    pub verified: bool,
 }
 
 /// One page of actor search results.
@@ -212,24 +226,50 @@ fn validate_at_uri(uri: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn is_verified(verification: Option<VerificationState>) -> bool {
+    verification.is_some_and(|verification| {
+        let Object { data, .. } = verification;
+        data.verified_status == "valid"
+    })
+}
+
 fn map_profile_author(profile: ProfileView) -> PostAuthor {
     let Object { data: profile, .. } = profile;
+    let verified = is_verified(profile.verification);
     PostAuthor {
         did: profile.did.as_ref().to_string(),
         display_name: profile.display_name,
         handle: profile.handle.as_ref().to_string(),
         avatar: profile.avatar.filter(|url| is_http_url(url)),
+        verified,
     }
 }
 
 pub(crate) fn map_actor_summary(profile: ProfileView) -> ActorSummary {
     let Object { data: profile, .. } = profile;
+    let verified = is_verified(profile.verification);
     ActorSummary {
         did: profile.did.as_ref().to_string(),
         handle: profile.handle.as_ref().to_string(),
         display_name: profile.display_name,
         avatar: profile.avatar.filter(|url| is_http_url(url)),
         description: profile.description,
+        verified,
+    }
+}
+
+fn map_basic_actor_summary(
+    profile: atrium_api::app::bsky::actor::defs::ProfileViewBasic,
+) -> ActorSummary {
+    let Object { data: profile, .. } = profile;
+    let verified = is_verified(profile.verification);
+    ActorSummary {
+        did: profile.did.as_ref().to_string(),
+        handle: profile.handle.as_ref().to_string(),
+        display_name: profile.display_name,
+        avatar: profile.avatar.filter(|url| is_http_url(url)),
+        description: None,
+        verified,
     }
 }
 
@@ -242,18 +282,31 @@ fn map_actor_list(profiles: Vec<ProfileView>, cursor: Option<String>) -> ActorLi
 
 fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
     let Object { data: profile, .. } = profile;
-    let (following, muted, blocked_by, blocking) = match profile.viewer {
+    let (following, muted, blocked_by, blocking, known_followers) = match profile.viewer {
         Some(viewer) => {
             let Object { data: viewer, .. } = viewer;
+            let known_followers = viewer.known_followers.map(|known| {
+                let Object { data, .. } = known;
+                KnownFollowersSummary {
+                    count: data.count,
+                    followers: data
+                        .followers
+                        .into_iter()
+                        .map(map_basic_actor_summary)
+                        .collect(),
+                }
+            });
             (
                 viewer.following,
                 viewer.muted,
                 viewer.blocked_by,
                 viewer.blocking,
+                known_followers,
             )
         }
-        None => (None, None, None, None),
+        None => (None, None, None, None, None),
     };
+    let verified = is_verified(profile.verification);
     ProfileSummary {
         did: profile.did.as_ref().to_string(),
         handle: profile.handle.as_ref().to_string(),
@@ -293,6 +346,8 @@ fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
                 })
             })
             .collect(),
+        verified,
+        known_followers,
         followers: profile.followers_count.unwrap_or(0),
         follows: profile.follows_count.unwrap_or(0),
         posts: profile.posts_count.unwrap_or(0),
@@ -627,6 +682,29 @@ pub async fn fetch_followers(
     };
     let output = agent
         .get_followers(params.into())
+        .await
+        .map_err(AppError::Follows)?;
+    Ok(map_actor_list(output.followers, output.cursor))
+}
+
+/// Fetch followers of an actor that the active account also follows.
+///
+/// # Errors
+///
+/// Returns [`AppError::Follows`] when the actor is invalid or the request fails.
+pub async fn fetch_known_followers(
+    agent: &ViewerAgent,
+    actor: &str,
+    cursor: Option<String>,
+) -> Result<ActorListPage, AppError> {
+    let actor = parse_actor(actor).map_err(AppError::Follows)?;
+    let params = atrium_api::app::bsky::graph::get_known_followers::ParametersData {
+        actor,
+        cursor,
+        limit: None,
+    };
+    let output = agent
+        .get_known_followers(params.into())
         .await
         .map_err(AppError::Follows)?;
     Ok(map_actor_list(output.followers, output.cursor))
@@ -1055,11 +1133,29 @@ mod tests {
             "postsCount": 56,
             "pronouns": "they/them",
             "createdAt": "2024-03-01T00:00:00.000Z",
+            "verification": {
+                "verifiedStatus": "valid",
+                "trustedVerifierStatus": "none",
+                "verifications": []
+            },
             "viewer": {
                 "following": "at://did:plc:bob/app.bsky.graph.follow/1",
                 "muted": true,
                 "blockedBy": true,
-                "blocking": "at://did:plc:bob/app.bsky.graph.block/1"
+                "blocking": "at://did:plc:bob/app.bsky.graph.block/1",
+                "knownFollowers": {
+                    "count": 2,
+                    "followers": [{
+                        "did": "did:plc:carol",
+                        "handle": "carol.test",
+                        "displayName": "Carol",
+                        "verification": {
+                            "verifiedStatus": "valid",
+                            "trustedVerifierStatus": "none",
+                            "verifications": []
+                        }
+                    }]
+                }
             }
         }))
         .unwrap();
@@ -1087,6 +1183,12 @@ mod tests {
             summary.blocking.as_deref(),
             Some("at://did:plc:bob/app.bsky.graph.block/1")
         );
+        assert!(summary.verified);
+        let known = summary.known_followers.expect("known followers");
+        assert_eq!(known.count, 2);
+        assert_eq!(known.followers.len(), 1);
+        assert_eq!(known.followers[0].handle, "carol.test");
+        assert!(known.followers[0].verified);
     }
 
     #[test]

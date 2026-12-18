@@ -902,4 +902,12 @@ export const pt = {
   "settings.local.repostMutesDescription": "Ocultar reposts destes identificadores ou DID apenas neste dispositivo.",
   "settings.local.repostPlaceholder": "@identificador ou DID",
   "settings.local.repostEmpty": "Nenhum repost silenciado",
+  "profile.verified": "Verificado",
+  "profile.knownFollowersTitle": "Seguido por",
+  "profile.followedBy": "Seguido por {name}",
+  "profile.followedByOthers": "Seguido por {name} e mais {count}",
+  "profile.knownFollowersEmpty": "Nenhum seguidor em comum",
+  "profile.searchPosts": "Pesquisar publicações deste perfil",
+  "profile.searchPlaceholder": "Pesquisar publicações neste perfil",
+  "profile.searchClear": "Limpar pesquisa",
 } as const;

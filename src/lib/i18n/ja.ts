@@ -902,4 +902,12 @@ export const ja = {
   "settings.local.repostMutesDescription": "指定したハンドルまたはDIDによるリポストをこの端末だけで非表示にします。",
   "settings.local.repostPlaceholder": "@ハンドルまたはDID",
   "settings.local.repostEmpty": "ミュートしたリポスト元はありません",
+  "profile.verified": "認証済み",
+  "profile.knownFollowersTitle": "フォロー中の人",
+  "profile.followedBy": "{name}さんがフォロー中",
+  "profile.followedByOthers": "{name}さん他{count}人がフォロー中",
+  "profile.knownFollowersEmpty": "共通のフォロワーはいません",
+  "profile.searchPosts": "このプロフィールの投稿を検索",
+  "profile.searchPlaceholder": "このプロフィール内を検索",
+  "profile.searchClear": "検索をクリア",
 } as const;

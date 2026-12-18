@@ -902,4 +902,12 @@ export const en = {
   "settings.local.repostMutesDescription": "Hide reposts made by these handles or DIDs on this device only.",
   "settings.local.repostPlaceholder": "@handle or DID",
   "settings.local.repostEmpty": "No muted reposters",
+  "profile.verified": "Verified",
+  "profile.knownFollowersTitle": "Followed by",
+  "profile.followedBy": "Followed by {name}",
+  "profile.followedByOthers": "Followed by {name} and {count} others",
+  "profile.knownFollowersEmpty": "No shared followers",
+  "profile.searchPosts": "Search posts from this profile",
+  "profile.searchPlaceholder": "Search posts in this profile",
+  "profile.searchClear": "Clear search",
 } as const;

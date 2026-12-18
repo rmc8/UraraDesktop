@@ -4,6 +4,7 @@
   import SearchIcon from "@lucide/svelte/icons/search";
   import PostCard from "../post/PostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
+  import VerifiedBadge from "../profile/VerifiedBadge.svelte";
   import SearchIdlePanel from "./SearchIdlePanel.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -98,7 +99,7 @@
   {/if}
 {/snippet}
 
-{#snippet actorRow(actor: { did: string; handle: string; displayName?: string | null; avatar?: string | null; description?: string | null })}
+{#snippet actorRow(actor: { did: string; handle: string; displayName?: string | null; avatar?: string | null; description?: string | null; verified?: boolean })}
   {@const name = actor.displayName?.trim() || actor.handle}
   <button
     type="button"
@@ -120,7 +121,12 @@
       </span>
     {/if}
     <span class="min-w-0 flex-1">
-      <span class="block truncate text-sm font-medium">{name}</span>
+      <span class="flex items-center gap-1 text-sm font-medium">
+        <span class="truncate">{name}</span>
+        {#if actor.verified}
+          <VerifiedBadge />
+        {/if}
+      </span>
       <span class="block truncate text-xs text-ink-faint">@{actor.handle}</span>
       {#if actor.description}
         <span class="mt-1 block line-clamp-2 text-sm leading-relaxed text-ink-muted">

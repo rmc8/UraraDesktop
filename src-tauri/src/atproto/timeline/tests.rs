@@ -124,7 +124,12 @@ fn maps_post_text_author_stats_and_viewer_state() {
                     "did": "did:plc:alice",
                     "handle": "alice.test",
                     "displayName": "Alice",
-                    "avatar": "https://example.com/avatar.png"
+                    "avatar": "https://example.com/avatar.png",
+                    "verification": {
+                        "verifiedStatus": "valid",
+                        "trustedVerifierStatus": "none",
+                        "verifications": []
+                    }
                 },
                 "record": {
                     "$type": "app.bsky.feed.post",
@@ -152,6 +157,7 @@ fn maps_post_text_author_stats_and_viewer_state() {
     let post = &page.posts[0];
     assert_eq!(post.text, "Hello world");
     assert_eq!(post.author.display_name.as_deref(), Some("Alice"));
+    assert!(post.author.verified);
     assert_eq!(post.stats.likes, 4);
     assert!(post.liked);
     assert!(!post.reposted);

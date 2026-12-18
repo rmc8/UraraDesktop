@@ -10,6 +10,7 @@
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
+  import VerifiedBadge from "./VerifiedBadge.svelte";
   import PostCard from "../post/PostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
   import TimelineState from "../post/TimelineState.svelte";
@@ -19,6 +20,7 @@
   import { errorText } from "$lib/state/errorText";
   import { columnWidth, type DeckProfileColumn } from "$lib/domain/deckModel";
   import { openFollowList } from "$lib/state/followList.svelte";
+  import { openKnownFollowers } from "$lib/state/knownFollowers.svelte";
   import { i18n, t } from "$lib/state/i18n.svelte";
   import { openMessagesView } from "$lib/state/navigation.svelte";
   import {
@@ -46,6 +48,22 @@
   const hasDisplayName = $derived(Boolean(profile?.displayName?.trim()));
   const isFollowing = $derived(Boolean(profile?.following));
   const initial = $derived([...displayName][0]?.toUpperCase() || "U");
+  const knownFollowers = $derived(profile?.knownFollowers ?? null);
+  const knownFollowerPreview = $derived(
+    knownFollowers && knownFollowers.followers.length > 0
+      ? knownFollowers.followers.slice(0, 3)
+      : [],
+  );
+  const knownFollowersLabel = $derived.by(() => {
+    const first = knownFollowerPreview[0];
+    if (!first) return "";
+    const name = first.displayName?.trim() || first.handle;
+    const others = knownFollowers ? knownFollowers.count - 1 : 0;
+    if (others > 0) {
+      return t("profile.followedByOthers", { name, count: others });
+    }
+    return t("profile.followedBy", { name });
+  });
   const title = $derived(displayName || t("profile.title"));
   const width = $derived(columnWidth(column));
   const scrollKey = $derived(
@@ -198,7 +216,12 @@
               </span>
             {/if}
             <div class="min-w-0 flex-1 pt-0.5">
-              <h2 class="truncate text-sm font-semibold">{displayName}</h2>
+              <h2 class="flex min-w-0 items-center gap-1 text-sm font-semibold">
+                <span class="truncate">{displayName}</span>
+                {#if profile.verified}
+                  <VerifiedBadge />
+                {/if}
+              </h2>
               {#if hasDisplayName}
                 <p class="truncate text-xs text-ink-faint">
                   @{profile.handle}
@@ -315,6 +338,36 @@
                 </span>
               {/if}
             </div>
+          {/if}
+
+          {#if knownFollowerPreview.length > 0}
+            <button
+              type="button"
+              onclick={() => void openKnownFollowers(profile.did)}
+              class="mt-2 flex max-w-full items-center gap-1.5 text-left text-xs text-ink-muted hover:underline"
+            >
+              <span class="flex shrink-0 items-center gap-0.5">
+                {#each knownFollowerPreview as follower (follower.did)}
+                  {#if follower.avatar}
+                    <img
+                      src={follower.avatar}
+                      alt=""
+                      loading="lazy"
+                      class="size-4 rounded-full border border-canvas bg-panel-2 object-cover"
+                    />
+                  {:else}
+                    <span
+                      class="grid size-4 place-items-center rounded-full border border-canvas bg-brand-soft text-[9px] font-medium text-brand"
+                    >
+                      {[
+                        ...(follower.displayName?.trim() || follower.handle),
+                      ][0]?.toUpperCase() || "U"}
+                    </span>
+                  {/if}
+                {/each}
+              </span>
+              <span class="truncate">{knownFollowersLabel}</span>
+            </button>
           {/if}
 
           <div

@@ -169,6 +169,8 @@ pub struct PostAuthor {
     pub handle: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    #[serde(default)]
+    pub verified: bool,
 }
 
 /// Engagement counts for a post.

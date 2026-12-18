@@ -18,6 +18,7 @@ export interface WireAuthor {
   displayName?: string | null;
   handle: string;
   avatar?: string | null;
+  verified?: boolean;
 }
 
 export interface WireQuotedPost {
@@ -88,6 +89,7 @@ export function mapWireAuthor(author: WireAuthor): PostAuthor {
     name,
     handle: author.handle,
     avatar: author.avatar,
+    verified: author.verified,
     initial: initialFor(name),
     tone: toneFor(author.did),
   };

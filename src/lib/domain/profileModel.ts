@@ -1,5 +1,6 @@
 import type { AppError } from "$lib/domain/errors";
 import type { ActorFeedSummary, ActorListSummary, StarterPackSummary } from "$lib/domain/discoveryModel";
+import type { ActorResult } from "$lib/domain/actorModel";
 import { mapWirePost, type WirePost } from "$lib/domain/feedWire";
 import type { TimelinePost } from "$lib/domain/post";
 import type { TimelineFeed } from "$lib/domain/timelineFeed";
@@ -38,6 +39,11 @@ export interface ProfileLinkSummary {
   icon?: string | null;
 }
 
+export interface KnownFollowersSummary {
+  count: number;
+  followers: ActorResult[];
+}
+
 export interface ProfileSummary {
   did: string;
   handle: string;
@@ -53,6 +59,8 @@ export interface ProfileSummary {
   createdAt?: string | null;
   pinnedPost?: string | null;
   links?: ProfileLinkSummary[];
+  verified?: boolean;
+  knownFollowers?: KnownFollowersSummary | null;
   followers: number;
   follows: number;
   posts: number;
@@ -88,6 +96,14 @@ export interface ProfileState {
   loadMoreError: AppError | null;
   pendingFollow: boolean;
   followError: AppError | null;
+  searchQuery: string;
+  searchSubmitted: string;
+  searchStatus: "idle" | "loading" | "ready" | "error";
+  searchPosts: TimelinePost[];
+  searchCursor: string | null;
+  searchLoadingMore: boolean;
+  searchError: AppError | null;
+  searchLoadMoreError: AppError | null;
 }
 
 export function emptyProfileState(): ProfileState {
@@ -109,6 +125,14 @@ export function emptyProfileState(): ProfileState {
     loadMoreError: null,
     pendingFollow: false,
     followError: null,
+    searchQuery: "",
+    searchSubmitted: "",
+    searchStatus: "idle",
+    searchPosts: [],
+    searchCursor: null,
+    searchLoadingMore: false,
+    searchError: null,
+    searchLoadMoreError: null,
   };
 }
 
@@ -130,6 +154,14 @@ export function resetProfileState(state: ProfileState): void {
   state.loadMoreError = null;
   state.pendingFollow = false;
   state.followError = null;
+  state.searchQuery = "";
+  state.searchSubmitted = "";
+  state.searchStatus = "idle";
+  state.searchPosts = [];
+  state.searchCursor = null;
+  state.searchLoadingMore = false;
+  state.searchError = null;
+  state.searchLoadMoreError = null;
 }
 
 export function uniquePosts(posts: WirePost[]): TimelinePost[] {

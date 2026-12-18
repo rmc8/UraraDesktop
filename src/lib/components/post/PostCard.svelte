@@ -29,6 +29,7 @@
   import ReportDialog from "../moderation/ReportDialog.svelte";
   import PostInspectorDialog from "./PostInspectorDialog.svelte";
   import RichText from "./RichText.svelte";
+  import VerifiedBadge from "../profile/VerifiedBadge.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
@@ -245,6 +246,9 @@
           class="flex min-w-0 items-baseline gap-2 text-left hover:underline disabled:cursor-default disabled:no-underline"
         >
           <span class="truncate text-sm font-medium">{post.author.name}</span>
+          {#if post.author.verified}
+            <VerifiedBadge />
+          {/if}
           <span class="truncate text-xs text-ink-faint">
             @{post.author.handle}
           </span>

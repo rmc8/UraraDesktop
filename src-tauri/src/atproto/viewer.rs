@@ -13,9 +13,9 @@ use atrium_api::app::bsky::feed::{
     get_suggested_feeds, get_timeline, search_posts, search_posts_v2,
 };
 use atrium_api::app::bsky::graph::{
-    get_actor_starter_packs, get_blocks, get_followers, get_follows, get_list, get_lists,
-    get_mutes, get_starter_pack, mute_actor, mute_thread, search_starter_packs, unmute_actor,
-    unmute_thread,
+    get_actor_starter_packs, get_blocks, get_followers, get_follows, get_known_followers, get_list,
+    get_lists, get_mutes, get_starter_pack, mute_actor, mute_thread, search_starter_packs,
+    unmute_actor, unmute_thread,
 };
 use atrium_api::app::bsky::labeler::get_services as labeler_get_services;
 use atrium_api::app::bsky::notification::{
@@ -386,6 +386,16 @@ impl ViewerAgent {
         params: get_followers::Parameters,
     ) -> Result<get_followers::OutputData, String> {
         viewer_call!(self, params, graph, get_followers)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_known_followers(
+        &self,
+        params: get_known_followers::Parameters,
+    ) -> Result<get_known_followers::OutputData, String> {
+        viewer_call!(self, params, graph, get_known_followers)
     }
 
     /// # Errors

@@ -3,6 +3,7 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import * as Tabs from "$lib/components/ui/tabs";
   import { Button } from "$lib/components/ui/button";
+  import VerifiedBadge from "./VerifiedBadge.svelte";
   import {
     closeFollowList,
     followListState,
@@ -26,6 +27,7 @@
   displayName?: string | null;
   avatar?: string | null;
   description?: string | null;
+  verified?: boolean;
 })}
   {@const name = actor.displayName?.trim() || actor.handle}
   <button
@@ -48,7 +50,12 @@
       </span>
     {/if}
     <span class="min-w-0 flex-1">
-      <span class="block truncate text-sm font-medium">{name}</span>
+      <span class="flex items-center gap-1 text-sm font-medium">
+        <span class="truncate">{name}</span>
+        {#if actor.verified}
+          <VerifiedBadge />
+        {/if}
+      </span>
       <span class="block truncate text-xs text-ink-faint">@{actor.handle}</span>
       {#if actor.description}
         <span class="mt-1 block line-clamp-2 text-sm leading-relaxed text-ink-muted">

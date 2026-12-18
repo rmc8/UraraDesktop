@@ -902,4 +902,12 @@ export const ko = {
   "settings.local.repostMutesDescription": "지정한 핸들 또는 DID의 리포스트를 이 기기에서만 숨깁니다.",
   "settings.local.repostPlaceholder": "@핸들 또는 DID",
   "settings.local.repostEmpty": "뮤트된 리포스터가 없습니다",
+  "profile.verified": "인증됨",
+  "profile.knownFollowersTitle": "팔로우 중인 사람",
+  "profile.followedBy": "{name}님이 팔로우 중",
+  "profile.followedByOthers": "{name}님 외 {count}명이 팔로우 중",
+  "profile.knownFollowersEmpty": "공통 팔로워가 없습니다",
+  "profile.searchPosts": "이 프로필의 게시물 검색",
+  "profile.searchPlaceholder": "이 프로필에서 게시물 검색",
+  "profile.searchClear": "검색 지우기",
 } as const;

@@ -902,4 +902,12 @@ export const de = {
   "settings.local.repostMutesDescription": "Reposts dieser Handles oder DIDs nur auf diesem Gerät ausblenden.",
   "settings.local.repostPlaceholder": "@Handle oder DID",
   "settings.local.repostEmpty": "Keine stummgeschalteten Reposter",
+  "profile.verified": "Verifiziert",
+  "profile.knownFollowersTitle": "Gefolgt von",
+  "profile.followedBy": "Gefolgt von {name}",
+  "profile.followedByOthers": "Gefolgt von {name} und {count} weiteren",
+  "profile.knownFollowersEmpty": "Keine gemeinsamen Follower",
+  "profile.searchPosts": "Beiträge dieses Profils suchen",
+  "profile.searchPlaceholder": "Beiträge in diesem Profil suchen",
+  "profile.searchClear": "Suche löschen",
 } as const;

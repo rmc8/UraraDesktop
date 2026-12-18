@@ -5,6 +5,7 @@ export interface PostAuthor {
   name: string;
   handle: string;
   avatar?: string | null;
+  verified?: boolean;
   initial: string;
   tone: AuthorTone;
 }

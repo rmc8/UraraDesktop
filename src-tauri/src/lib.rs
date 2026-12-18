@@ -371,6 +371,17 @@ async fn get_followers(
 }
 
 #[tauri::command]
+async fn get_known_followers(
+    actor: String,
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ActorListPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_known_followers(&agent, &actor, cursor).await
+}
+
+#[tauri::command]
 async fn get_unread_count(state: State<'_, AppState>) -> Result<i64, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -1432,6 +1443,7 @@ pub fn run() {
             search_actors,
             get_follows,
             get_followers,
+            get_known_followers,
             get_unread_count,
             update_notifications_seen,
             list_convos,

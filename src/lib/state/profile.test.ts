@@ -6,11 +6,14 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 import { auth } from "$lib/state/auth.svelte";
 import {
   clearProfile,
+  clearProfileSearch,
   loadMoreProfile,
+  loadMoreProfileSearch,
   loadProfile,
   loadProfileColumn,
   profileColumnState,
   profileState,
+  runProfileSearch,
   setProfileTab,
   toggleFollow,
   toggleFollowColumn,
@@ -125,6 +128,64 @@ describe("profile state", () => {
 
     expect(profileState.posts.map((post) => post.id)).toEqual(["p1", "p2"]);
     expect(profileState.cursor).toBeNull();
+  });
+
+  it("searches within the profile and paginates results", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      return Promise.resolve({ posts: [wirePost("p1")], cursor: null });
+    });
+    await loadProfile("did:plc:alice");
+
+    invokeMock.mockResolvedValueOnce({
+      posts: [wirePost("s1")],
+      cursor: "next",
+    });
+    await runProfileSearch("hello");
+
+    expect(invokeMock).toHaveBeenLastCalledWith("search_posts", {
+      query: "hello",
+      cursor: null,
+      filters: { author: "did:plc:alice" },
+    });
+    expect(profileState.searchStatus).toBe("ready");
+    expect(profileState.searchSubmitted).toBe("hello");
+    expect(profileState.searchPosts.map((post) => post.id)).toEqual(["s1"]);
+
+    invokeMock.mockResolvedValueOnce({
+      posts: [wirePost("s1"), wirePost("s2")],
+      cursor: null,
+    });
+    await loadMoreProfileSearch();
+
+    expect(invokeMock).toHaveBeenLastCalledWith("search_posts", {
+      query: "hello",
+      cursor: "next",
+      filters: { author: "did:plc:alice" },
+    });
+    expect(profileState.searchPosts.map((post) => post.id)).toEqual([
+      "s1",
+      "s2",
+    ]);
+
+    clearProfileSearch();
+    expect(profileState.searchSubmitted).toBe("");
+    expect(profileState.searchStatus).toBe("idle");
+    expect(profileState.searchPosts).toEqual([]);
+  });
+
+  it("does not search within the profile for a blank query", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      return Promise.resolve({ posts: [], cursor: null });
+    });
+    await loadProfile("did:plc:alice");
+    invokeMock.mockClear();
+
+    await runProfileSearch("   ");
+
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(profileState.searchStatus).toBe("idle");
   });
 
   it("loads and paginates profile tabs through get_timeline", async () => {
