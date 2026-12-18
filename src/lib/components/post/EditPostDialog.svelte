@@ -43,6 +43,12 @@
       ? [{ id: lang, labelKey: lang }, ...LANGUAGE_OPTIONS]
       : LANGUAGE_OPTIONS,
   );
+  const langItems = $derived(
+    langOptions.map((option) => ({
+      value: option.id || "auto",
+      label: t(option.labelKey),
+    })),
+  );
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -77,6 +83,7 @@
             <Select.Root
               type="single"
               value={lang || "auto"}
+              items={langItems}
               onValueChange={(value) => (lang = value === "auto" ? "" : value)}
               disabled={postEditUi.saving}
             >

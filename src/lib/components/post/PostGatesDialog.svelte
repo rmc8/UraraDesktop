@@ -33,6 +33,20 @@
   });
 
   const hasListRestriction = $derived(postGatesUi.replyRestriction === "list");
+  const replyRestrictionItems = $derived([
+    ...REPLY_RESTRICTIONS.map((option) => ({
+      value: option.id,
+      label: t(option.labelKey),
+    })),
+    ...(hasListRestriction
+      ? [
+          {
+            value: "list",
+            label: t("post.gatesListRestriction"),
+          },
+        ]
+      : []),
+  ]);
   const saving = $derived(postGatesUi.saving);
   const ready = $derived(postGatesUi.status === "ready");
 
@@ -84,6 +98,7 @@
             <Select.Root
               type="single"
               value={replyRestriction}
+              items={replyRestrictionItems}
               onValueChange={(value) => (replyRestriction = value)}
               disabled={saving}
             >

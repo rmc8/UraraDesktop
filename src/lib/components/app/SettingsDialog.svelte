@@ -169,6 +169,38 @@
     },
     { key: "autoTranslate", labelKey: "settings.local.autoTranslate" },
   ];
+  const notificationIncludeItems = $derived([
+    { value: "all", label: t("settings.fromEveryone") },
+    { value: "follows", label: t("settings.fromFollows") },
+  ]);
+  const threadSortItems = $derived(
+    THREAD_SORTS.map((sort) => ({
+      value: sort,
+      label: t(`settings.display.sort.${sort}`),
+    })),
+  );
+  const contentVisibilityItems = $derived(
+    CONTENT_VISIBILITIES.map((visibility) => ({
+      value: visibility,
+      label: t(`settings.visibility.${visibility}`),
+    })),
+  );
+  const translationLanguageItems = $derived(
+    LANGUAGE_OPTIONS.filter((option) => option.id).map((option) => ({
+      value: option.id,
+      label: t(option.labelKey),
+    })),
+  );
+  const imageLayoutItems = $derived([
+    { value: "grid", label: t("settings.local.imageLayoutGrid") },
+    { value: "horizontal", label: t("settings.local.imageLayoutHorizontal") },
+  ]);
+  const defaultPostLanguageItems = $derived(
+    LANGUAGE_OPTIONS.map((option) => ({
+      value: option.id || "auto",
+      label: t(option.labelKey),
+    })),
+  );
   let createdPassword = $state<CreatedAppPassword | null>(null);
   let copied = $state(false);
   let cacheCleared = $state(false);
@@ -679,6 +711,7 @@
                       <Select.Root
                         type="single"
                         value={include}
+                        items={notificationIncludeItems}
                         onValueChange={(value) =>
                           void updateNotificationPref(name, {
                             include: value === "follows" ? "follows" : "all",
@@ -974,6 +1007,7 @@
             <Select.Root
               type="single"
               value={settingsState.display.threadView.sort}
+              items={threadSortItems}
               onValueChange={(value) => void setThreadSort(value)}
             >
               <Select.Trigger
@@ -1031,6 +1065,7 @@
                 <Select.Root
                   type="single"
                   value={labelVisibility(settingsState.content, label)}
+                  items={contentVisibilityItems}
                   onValueChange={(value) =>
                     void setContentLabelVisibility(label, value)}
                 >
@@ -1129,6 +1164,7 @@
             <Select.Root
               type="single"
               value={localPrefs.translationLanguage}
+              items={translationLanguageItems}
               onValueChange={(value) =>
                 setLocalPref("translationLanguage", value)}
             >
@@ -1156,6 +1192,7 @@
             <Select.Root
               type="single"
               value={localPrefs.imageLayoutMode}
+              items={imageLayoutItems}
               onValueChange={(value) =>
                 setLocalPref(
                   "imageLayoutMode",
@@ -1193,6 +1230,7 @@
             <Select.Root
               type="single"
               value={localPrefs.defaultPostLanguage || "auto"}
+              items={defaultPostLanguageItems}
               onValueChange={(value) =>
                 setLocalPref("defaultPostLanguage", value === "auto" ? "" : value)}
             >

@@ -124,6 +124,31 @@
     { value: 120, labelKey: "deck.autoScroll120" },
   ];
 
+  const refreshItems = $derived(
+    refreshOptions.map((option) => ({
+      value: String(option),
+      label: refreshLabel(option),
+    })),
+  );
+  const autoScrollItems = $derived(
+    autoScrollOptions.map((option) => ({
+      value: String(option.value),
+      label: t(option.labelKey),
+    })),
+  );
+  const repostItems = $derived(
+    REPOST_HIDE_LEVELS.map((option) => ({
+      value: option,
+      label: t(repostLabels[option]),
+    })),
+  );
+  const replyItems = $derived(
+    REPLY_HIDE_LEVELS.map((option) => ({
+      value: option,
+      label: t(replyLabels[option]),
+    })),
+  );
+
   const refreshValue = $derived(
     String(
       column?.settings?.autoRefreshSeconds ??
@@ -356,6 +381,7 @@
                 <Select.Root
                   type="single"
                   value={refreshValue}
+                  items={refreshItems}
                   onValueChange={(value) => setRefreshSeconds(Number(value))}
                 >
                   <Select.Trigger
@@ -422,6 +448,7 @@
               <Select.Root
                 type="single"
                 value={autoScrollValue}
+                items={autoScrollItems}
                 onValueChange={(value) => setAutoScroll(Number(value))}
               >
                 <Select.Trigger
@@ -457,6 +484,7 @@
                 <Select.Root
                   type="single"
                   value={repostLevel}
+                  items={repostItems}
                   onValueChange={(value) =>
                     setHideRepost(value as RepostHideLevel)}
                 >
@@ -485,6 +513,7 @@
                 <Select.Root
                   type="single"
                   value={replyLevel}
+                  items={replyItems}
                   onValueChange={(value) =>
                     setHideReply(value as ReplyHideLevel)}
                 >

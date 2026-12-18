@@ -15,6 +15,14 @@
     localFeedsState,
     openLocalFeedBuilder,
   } from "$lib/state/localFeeds.svelte";
+
+  const localFeedItems = $derived([
+    { value: "none", label: t("localFeeds.select") },
+    ...localFeedsState.items.map((feed) => ({
+      value: feed.id,
+      label: feed.name,
+    })),
+  ]);
 </script>
 
 <div
@@ -47,6 +55,7 @@
     <Select.Root
       type="single"
       value={quickFilterState.activeLocalFeedId ?? "none"}
+      items={localFeedItems}
       onValueChange={(value) => {
         if (value && value !== "none") applyLocalFeed(value);
         else clearQuickFilters();

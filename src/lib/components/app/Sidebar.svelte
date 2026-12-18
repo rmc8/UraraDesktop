@@ -63,6 +63,13 @@ import { deck } from "$lib/state/deck.svelte";
   import { cn } from "$lib/domain/utils";
   import { viewport } from "$lib/state/viewport.svelte";
 
+  const languageItems = $derived(
+    SUPPORTED_LOCALES.map((locale) => ({
+      value: locale,
+      label: localeNames[locale],
+    })),
+  );
+
   function isColumnActive(column: DeckColumn): boolean {
     if (layout.mode === "deck") return deckUi.activeColumnId === column.id;
     if (column.kind === "following" || column.kind === "discover") {
@@ -485,6 +492,7 @@ import { deck } from "$lib/state/deck.svelte";
         <Select.Root
           type="single"
           value={i18n.locale}
+          items={languageItems}
           onValueChange={(value) => setLocale(value as Locale)}
         >
           <Select.Trigger

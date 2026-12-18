@@ -28,6 +28,18 @@
     { id: "latest", labelKey: "search.sortLatest" },
     { id: "top", labelKey: "search.sortTop" },
   ];
+  const languageItems = $derived(
+    LANGUAGE_OPTIONS.map((option) => ({
+      value: option.id || "auto",
+      label: t(option.labelKey),
+    })),
+  );
+  const sortItems = $derived(
+    sortOptions.map((option) => ({
+      value: option.id || "default",
+      label: t(option.labelKey),
+    })),
+  );
 
   let filtersOpen = $state(false);
 
@@ -212,6 +224,7 @@
               <Select.Root
                 type="single"
                 value={searchState.filters.lang || "auto"}
+                items={languageItems}
                 onValueChange={(value) =>
                   (searchState.filters.lang = value === "auto" ? "" : value)}
               >
@@ -273,6 +286,7 @@
               <Select.Root
                 type="single"
                 value={searchState.filters.sort || "default"}
+                items={sortItems}
                 onValueChange={(value) =>
                   (searchState.filters.sort =
                     value === "default" ? "" : (value as SearchPostSort))}

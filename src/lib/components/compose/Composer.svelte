@@ -135,6 +135,30 @@
   let allowQuotes = $state(true);
   let selfLabels = $state<string[]>([]);
   let postLang = $state("");
+  const pollDurationItems = $derived(
+    POLL_DURATIONS.map((duration) => ({
+      value: duration.id,
+      label: t(duration.labelKey),
+    })),
+  );
+  const replyRestrictionItems = $derived(
+    REPLY_RESTRICTIONS.map((option) => ({
+      value: option.id,
+      label: t(option.labelKey),
+    })),
+  );
+  const quoteRestrictionItems = $derived(
+    QUOTE_RESTRICTIONS.map((option) => ({
+      value: String(option.id),
+      label: t(option.labelKey),
+    })),
+  );
+  const postLanguageItems = $derived(
+    LANGUAGE_OPTIONS.map((option) => ({
+      value: option.id || "auto",
+      label: t(option.labelKey),
+    })),
+  );
   let emojiOpen = $state(false);
   let gifOpen = $state(false);
   let appliedPostDefaults = false;
@@ -971,6 +995,7 @@
               <Select.Root
                 type="single"
                 value={pollDuration}
+                items={pollDurationItems}
                 onValueChange={(value) =>
                   (pollDuration = value as PollDuration)}
                 disabled={submitting}
@@ -1214,6 +1239,7 @@
             <Select.Root
               type="single"
               value={replyRestriction}
+              items={replyRestrictionItems}
               onValueChange={(value) =>
                 (replyRestriction = value as ReplyRestriction)}
               disabled={submitting}
@@ -1240,6 +1266,7 @@
             <Select.Root
               type="single"
               value={allowQuotes ? "true" : "false"}
+              items={quoteRestrictionItems}
               onValueChange={(value) => (allowQuotes = value === "true")}
               disabled={submitting}
             >
@@ -1265,6 +1292,7 @@
             <Select.Root
               type="single"
               value={postLang || "auto"}
+              items={postLanguageItems}
               onValueChange={(value) =>
                 (postLang = value === "auto" ? "" : value)}
               disabled={submitting}
