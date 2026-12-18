@@ -3,6 +3,7 @@
   import Bell from "@lucide/svelte/icons/bell";
   import CommandIcon from "@lucide/svelte/icons/command";
   import Compass from "@lucide/svelte/icons/compass";
+  import EyeOff from "@lucide/svelte/icons/eye-off";
   import History from "@lucide/svelte/icons/history";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
@@ -25,6 +26,7 @@
   import { openComposer } from "$lib/state/compose.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import { layout, setLayout } from "$lib/state/layout.svelte";
+  import { localPrefs, setLocalPref } from "$lib/state/localPrefs.svelte";
   import {
     navigate,
     openMessagesView,
@@ -65,6 +67,7 @@
     { id: "content", labelKey: "settings.tabs.content" },
     { id: "moderation", labelKey: "settings.tabs.moderation" },
     { id: "muted", labelKey: "settings.tabs.muted" },
+    { id: "shortcuts", labelKey: "settings.tabs.shortcuts" },
     { id: "account", labelKey: "settings.tabs.account" },
   ];
 
@@ -164,6 +167,14 @@
         icon: LayoutGrid,
         keywords: "layout single deck columns",
         run: () => setLayout(layout.mode === "deck" ? "single" : "deck"),
+      },
+      {
+        id: "action-zen",
+        label: t("zen.toggle"),
+        group: actionsGroup,
+        icon: EyeOff,
+        keywords: "zen focus hide sidebar",
+        run: () => setLocalPref("zenMode", !localPrefs.zenMode),
       },
       {
         id: "action-shortcuts",

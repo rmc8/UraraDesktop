@@ -2,13 +2,16 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
+  import { Input } from "$lib/components/ui/input";
   import { toAppError } from "$lib/domain/errors";
   import { t } from "$lib/state/i18n.svelte";
   import {
     loadModerationLists,
     moderationUi,
+    subscribeLabeler,
     unblockActor,
     unmuteActor,
+    unsubscribeLabeler,
   } from "$lib/state/moderation.svelte";
   import type {
     BlockedActor,
@@ -17,6 +20,39 @@
 
   let pendingKey = $state<string | null>(null);
   let actionError = $state("");
+  let labelerDraft = $state("");
+
+  async function subscribe() {
+    const value = labelerDraft.trim();
+    if (!value || pendingKey) return;
+    pendingKey = "labeler:add";
+    actionError = "";
+    try {
+      await subscribeLabeler(value);
+      labelerDraft = "";
+    } catch (error) {
+      actionError = t("moderation.actionError", {
+        detail: toAppError(error, "moderation").detail ?? "",
+      });
+    } finally {
+      pendingKey = null;
+    }
+  }
+
+  async function unsubscribe(did: string) {
+    if (pendingKey) return;
+    pendingKey = `labeler:${did}`;
+    actionError = "";
+    try {
+      await unsubscribeLabeler(did);
+    } catch (error) {
+      actionError = t("moderation.actionError", {
+        detail: toAppError(error, "moderation").detail ?? "",
+      });
+    } finally {
+      pendingKey = null;
+    }
+  }
 
   function label(actor: ModerationActor): string {
     return actor.displayName?.trim() || actor.handle;
@@ -89,6 +125,79 @@
     {#if actionError}
       <p class="text-xs leading-relaxed text-danger">{actionError}</p>
     {/if}
+
+    <section class="flex flex-col gap-2">
+      <h2 class="text-xs font-medium text-ink-muted">
+        {t("moderation.labelersTitle")}
+        <span class="ml-1 font-mono tabular-nums text-ink-faint">
+          {moderationUi.labelers.length}
+        </span>
+      </h2>
+      <p class="text-xs leading-relaxed text-ink-faint">
+        {t("moderation.labelersDescription")}
+      </p>
+      <form
+        onsubmit={(event) => {
+          event.preventDefault();
+          void subscribe();
+        }}
+        class="flex items-center gap-2"
+      >
+        <Input
+          bind:value={labelerDraft}
+          placeholder={t("moderation.labelerPlaceholder")}
+          aria-label={t("moderation.labelerPlaceholder")}
+          class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+        />
+        <Button
+          type="submit"
+          size="sm"
+          disabled={pendingKey !== null || !labelerDraft.trim()}
+          class="h-9 shrink-0 rounded-lg px-3 text-sm"
+        >
+          {t("moderation.subscribe")}
+        </Button>
+      </form>
+      {#if moderationUi.labelers.length === 0}
+        <p class="text-xs text-ink-faint">{t("moderation.labelerEmpty")}</p>
+      {:else}
+        <div class="flex flex-col gap-1">
+          {#each moderationUi.labelers as labeler (labeler.did)}
+            <div
+              class="flex items-center gap-3 rounded-lg border border-line px-3 py-2"
+            >
+              <Avatar class="size-8">
+                {#if labeler.avatar}
+                  <AvatarImage src={labeler.avatar} alt="" />
+                {/if}
+                <AvatarFallback
+                  class="bg-brand-soft text-xs font-medium text-brand"
+                >
+                  {initial(labeler)}
+                </AvatarFallback>
+              </Avatar>
+              <div class="min-w-0 flex-1 leading-tight">
+                <div class="truncate text-sm font-medium">
+                  {label(labeler)}
+                </div>
+                <div class="truncate text-xs text-ink-faint">
+                  @{labeler.handle}
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pendingKey !== null}
+                onclick={() => void unsubscribe(labeler.did)}
+                class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
+              >
+                {t("moderation.unsubscribe")}
+              </Button>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </section>
 
     <section class="flex flex-col gap-2">
       <h2 class="text-xs font-medium text-ink-muted">

@@ -7,6 +7,10 @@ export interface LocalPrefs {
   reduceMotion: boolean;
   /** Hide like/repost/reply counts in post cards. */
   hideReactionCounts: boolean;
+  /** Hide the sidebar and right rail for a distraction-free timeline. */
+  zenMode: boolean;
+  /** Show the timeline quick filter bar. */
+  showQuickFilterBar: boolean;
   /** Translate timeline posts whose language differs from the target. */
   autoTranslate: boolean;
   /** Target language tag for post translation. */
@@ -20,6 +24,8 @@ export const DEFAULT_LOCAL_PREFS: LocalPrefs = {
   autoplayVideos: false,
   reduceMotion: false,
   hideReactionCounts: false,
+  zenMode: false,
+  showQuickFilterBar: false,
   autoTranslate: false,
   translationLanguage: "en",
   localMutedKeywords: [],
@@ -73,6 +79,14 @@ export function parseLocalPrefs(raw: string | null): LocalPrefs {
         typeof data.hideReactionCounts === "boolean"
           ? data.hideReactionCounts
           : DEFAULT_LOCAL_PREFS.hideReactionCounts,
+      zenMode:
+        typeof data.zenMode === "boolean"
+          ? data.zenMode
+          : DEFAULT_LOCAL_PREFS.zenMode,
+      showQuickFilterBar:
+        typeof data.showQuickFilterBar === "boolean"
+          ? data.showQuickFilterBar
+          : DEFAULT_LOCAL_PREFS.showQuickFilterBar,
       autoTranslate:
         typeof data.autoTranslate === "boolean"
           ? data.autoTranslate

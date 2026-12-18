@@ -9,3 +9,11 @@ export interface ModerationActor {
 export interface BlockedActor extends ModerationActor {
   blockUri: string;
 }
+
+export interface LabelerSummary {
+  did: string;
+  handle: string;
+  displayName?: string | null;
+  description?: string | null;
+  avatar?: string | null;
+}

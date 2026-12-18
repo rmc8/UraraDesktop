@@ -8,7 +8,8 @@ export type ShortcutId =
   | "messages"
   | "postNext"
   | "postPrev"
-  | "shortcutsHelp";
+  | "shortcutsHelp"
+  | "toggleZen";
 
 export interface KeybindingItem {
   id: ShortcutId;
@@ -36,6 +37,11 @@ export const KEYBINDING_ITEMS: KeybindingItem[] = [
   { id: "postNext", labelKey: "shortcuts.postNav", defaultBinding: "j" },
   { id: "postPrev", labelKey: "shortcuts.postNav", defaultBinding: "k" },
   { id: "shortcutsHelp", labelKey: "shortcuts.list", defaultBinding: "?" },
+  {
+    id: "toggleZen",
+    labelKey: "shortcuts.zen",
+    defaultBinding: "mod+shift+z",
+  },
 ];
 
 export const DEFAULT_KEYBINDINGS: Record<ShortcutId, string> = Object.fromEntries(

@@ -58,14 +58,17 @@ and a translation language setting in local preferences.
 - [ ] Deck extras (column catalog, icon picker, auto-scroll, tiling) — reference:
   tokimeki `column/catalog/*`, `ColumnIconPicker.svelte`,
   `ColumnAutoScrolling.svelte`, `classes/tilingDragState.svelte.ts`.
-- [ ] Zen mode, quick filter bar, post inspector, media gallery mode — reference:
-  Urara `settings/AdvancedSettingsScreen.kt`.
+- [x] Zen mode and quick filter bar — zen mode hides the sidebar, right rail, and
+  reaction counts (toggle from settings, palette, or shortcut); the quick filter
+  bar supports media-only, hide reposts, hide replies, and Japanese-only filters.
+  Post inspector and media gallery mode remain open.
 - [ ] Onboarding wizard — reference: tokimeki `lib/onboarding/OnboardingWizard.svelte`.
-- [ ] Settings search, backup/export, custom keybindings — backup/export and a
-  keybinding editor (single keys and two-key sequences) are implemented; full
-  settings search remains open.
-- [ ] Labeler subscription and label management — reference: tokimeki
-  `lib/components/labeler/*`, Urara `ModerationScreen.kt`.
+- [x] Settings search, backup/export, custom keybindings — cross-tab settings
+  search, JSON backup export/import, and a keybinding editor (single keys and
+  two-key sequences) are implemented.
+- [x] Labeler subscription — subscribed labelers are listed in the moderation
+  settings with subscribe (handle/DID) and unsubscribe controls; per-label
+  visibility rules remain handled by the content label settings.
 - [ ] ATProto repo/lexicon explorer and live event stream — reference: tokimeki
   `lib/components/explorer/*`.
 - [ ] Realtime follows/listeners, support prompts, AI alt-text, theme builder —

@@ -16,6 +16,7 @@ use atrium_api::app::bsky::graph::{
     get_actor_starter_packs, get_blocks, get_followers, get_follows, get_list, get_lists,
     get_mutes, get_starter_pack, mute_actor, mute_thread, unmute_actor, unmute_thread,
 };
+use atrium_api::app::bsky::labeler::get_services as labeler_get_services;
 use atrium_api::app::bsky::notification::{
     get_preferences as notification_get_preferences,
     get_unread_count as notification_get_unread_count, list_notifications,
@@ -279,6 +280,19 @@ impl ViewerAgent {
             Self::Password { agent, .. } => agent.api.app.bsky.actor.put_preferences(input).await,
         };
         result.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_labeler_services(
+        &self,
+        params: labeler_get_services::Parameters,
+    ) -> Result<labeler_get_services::OutputData, String> {
+        viewer_call!(self, params, labeler, get_services)
     }
 
     /// # Errors

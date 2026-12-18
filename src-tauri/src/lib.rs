@@ -1071,6 +1071,35 @@ async fn update_content_label_pref(
 }
 
 #[tauri::command]
+async fn list_subscribed_labelers(
+    state: State<'_, AppState>,
+) -> Result<Vec<settings::LabelerSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_subscribed_labelers(&agent).await
+}
+
+#[tauri::command]
+async fn subscribe_labeler(
+    input: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<settings::LabelerSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::subscribe_labeler(&agent, &input).await
+}
+
+#[tauri::command]
+async fn unsubscribe_labeler(
+    did: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<settings::LabelerSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::unsubscribe_labeler(&agent, &did).await
+}
+
+#[tauri::command]
 async fn get_account_email_info(
     state: State<'_, AppState>,
 ) -> Result<settings::AccountEmailInfo, AppError> {
@@ -1258,6 +1287,9 @@ pub fn run() {
             get_account_email_info,
             update_email_auth_factor,
             export_repo_car,
+            list_subscribed_labelers,
+            subscribe_labeler,
+            unsubscribe_labeler,
             update_tray_unread,
             show_desktop_notification,
             create_post,

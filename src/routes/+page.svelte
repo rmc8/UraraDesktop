@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import X from "@lucide/svelte/icons/x";
   import CommandPalette from "$lib/components/app/CommandPalette.svelte";
   import Composer from "$lib/components/compose/Composer.svelte";
   import ComposerDialog from "$lib/components/compose/ComposerDialog.svelte";
@@ -12,6 +13,7 @@
   import MessagesView from "$lib/components/messages/MessagesView.svelte";
   import NotificationsView from "$lib/components/notifications/NotificationsView.svelte";
   import PostCard from "$lib/components/post/PostCard.svelte";
+  import QuickFilterBar from "$lib/components/feed/QuickFilterBar.svelte";
   import PostReactionsDialog from "$lib/components/post/PostReactionsDialog.svelte";
   import SingleFeedView from "$lib/components/feed/SingleFeedView.svelte";
   import ProfileView from "$lib/components/profile/ProfileView.svelte";
@@ -37,6 +39,9 @@
   import { initTimelineLifecycle } from "$lib/state/timelineLifecycle.svelte";
   import { type FeedKind } from "$lib/domain/timelineFeed";
 import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/timeline.svelte";
+  import { passesQuickFilters } from "$lib/domain/quickFilter";
+  import { quickFilterState } from "$lib/state/quickFilter.svelte";
+  import { localPrefs, setLocalPref } from "$lib/state/localPrefs.svelte";
 
   const activeTab = $derived(singleView.feed);
 
@@ -44,6 +49,9 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
   const demoPosts = $derived(preview ? getDemoPosts() : []);
   const posts = $derived(
     preview ? demoPosts : timelineFor(activeTab).posts,
+  );
+  const visiblePosts = $derived(
+    posts.filter((post) => passesQuickFilters(post, quickFilterState.active)),
   );
   const pendingCount = $derived(
     preview ? 0 : timelineFor(activeTab).pending.length,
@@ -110,7 +118,22 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 </script>
 
 <div class="flex h-screen overflow-hidden">
-  <Sidebar onCompose={openComposer} />
+  {#if !localPrefs.zenMode}
+    <Sidebar onCompose={openComposer} />
+  {/if}
+
+  {#if localPrefs.zenMode}
+    <button
+      type="button"
+      onclick={() => setLocalPref("zenMode", false)}
+      aria-label={t("zen.exit")}
+      title={t("zen.exit")}
+      class="fixed right-4 top-4 z-40 flex h-8 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-xs text-ink-muted transition-colors hover:bg-panel-2 hover:text-ink"
+    >
+      <X />
+      {t("zen.exit")}
+    </button>
+  {/if}
 
   {#if nav.view.kind === "notifications"}
     <NotificationsView />
@@ -170,6 +193,10 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
           </div>
         </div>
 
+        {#if localPrefs.showQuickFilterBar || quickFilterState.active.length > 0}
+          <QuickFilterBar />
+        {/if}
+
         <div
           bind:this={feedScroller}
           use:scrollMemory={timelineScrollKey}
@@ -193,11 +220,15 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
             </div>
 
             {#if feedState === "preview" || feedState === "ready"}
-              <div>
-                {#each posts as post (post.id)}
-                  <PostCard {post} />
-                {/each}
-              </div>
+              {#if visiblePosts.length === 0 && posts.length > 0}
+                <TimelineState message={t("timeline.filteredEmpty")} />
+              {:else}
+                <div>
+                  {#each visiblePosts as post (post.id)}
+                    <PostCard {post} />
+                  {/each}
+                </div>
+              {/if}
               <TimelineLoadMore feed={activeTab} />
             {:else if feedState === "loading"}
               <TimelineState loading message={t("timeline.loading")} />
@@ -215,7 +246,9 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
         </div>
       </section>
 
-      <RightRail />
+      {#if !localPrefs.zenMode}
+        <RightRail />
+      {/if}
     </main>
   {/if}
 </div>

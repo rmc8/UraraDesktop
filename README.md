@@ -152,6 +152,7 @@ src-tauri/                    Tauri + Rust backend
 - [x] Profile videos tab and exact-phrase search filter
 - [x] Media viewer zoom/swipe gestures, video PiP/volume/fullscreen controls
 - [x] Local scheduled posts and settings backup with custom keyboard shortcuts
+- [x] Cross-tab settings search, zen mode, timeline quick filters, and labeler subscriptions
 - [x] Repost menu with quote posting
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)

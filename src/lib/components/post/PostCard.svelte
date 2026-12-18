@@ -131,7 +131,9 @@
   );
   const translateTarget = $derived(localPrefs.translationLanguage);
   const translation = $derived(translationFor(post.id, translateTarget));
-  const hideCounts = $derived(localPrefs.hideReactionCounts);
+  const hideCounts = $derived(
+    localPrefs.hideReactionCounts || localPrefs.zenMode,
+  );
   let showOriginal = $state(false);
 
   $effect(() => {

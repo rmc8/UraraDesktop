@@ -10,6 +10,7 @@ import { openComposer } from "$lib/state/compose.svelte";
 import { deck } from "$lib/state/deck.svelte";
 import { deckUi } from "$lib/state/deckUi.svelte";
 import { bindingFor } from "$lib/state/keybindings.svelte";
+import { localPrefs, setLocalPref } from "$lib/state/localPrefs.svelte";
 import { layout } from "$lib/state/layout.svelte";
 import { postFocus, setPostFocus } from "$lib/state/postFocus.svelte";
 import { openSettings } from "$lib/state/settings.svelte";
@@ -174,6 +175,9 @@ function runShortcut(id: ShortcutId): void {
       break;
     case "shortcutsHelp":
       openShortcutsDialog();
+      break;
+    case "toggleZen":
+      setLocalPref("zenMode", !localPrefs.zenMode);
       break;
   }
 }

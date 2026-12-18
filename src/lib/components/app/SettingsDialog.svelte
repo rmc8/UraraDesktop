@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import SearchIcon from "@lucide/svelte/icons/search";
   import ModerationSettingsPanel from "./ModerationSettingsPanel.svelte";
   import ThemeSettingsPanel from "./ThemeSettingsPanel.svelte";
   import { Button } from "$lib/components/ui/button";
@@ -129,6 +130,8 @@
       | "autoplayVideos"
       | "reduceMotion"
       | "hideReactionCounts"
+      | "zenMode"
+      | "showQuickFilterBar"
       | "autoTranslate";
     labelKey: string;
   }[] = [
@@ -139,6 +142,11 @@
       key: "hideReactionCounts",
       labelKey: "settings.local.hideReactionCounts",
     },
+    { key: "zenMode", labelKey: "settings.local.zenMode" },
+    {
+      key: "showQuickFilterBar",
+      labelKey: "settings.local.quickFilterBar",
+    },
     { key: "autoTranslate", labelKey: "settings.local.autoTranslate" },
   ];
   let createdPassword = $state<CreatedAppPassword | null>(null);
@@ -147,8 +155,76 @@
   let exportError = $state<string | null>(null);
   let backupError = $state<string | null>(null);
   let importInput = $state<HTMLInputElement | null>(null);
+  let settingsQuery = $state("");
   let recordingId = $state<string | null>(null);
   let recordedChords = $state<string[]>([]);
+
+  const settingsSearchEntries: { tab: SettingsTab; labelKey: string }[] = [
+    ...tabs.map((tab) => ({ tab: tab.id, labelKey: tab.labelKey })),
+    { tab: "notifications", labelKey: "settings.desktop.enable" },
+    { tab: "notifications", labelKey: "settings.notifications.types" },
+    { tab: "notifications", labelKey: "settings.notificationType.like" },
+    { tab: "notifications", labelKey: "settings.notificationType.reply" },
+    { tab: "notifications", labelKey: "settings.notificationType.repost" },
+    { tab: "notifications", labelKey: "settings.notificationType.mention" },
+    { tab: "notifications", labelKey: "settings.notificationType.follow" },
+    { tab: "chat", labelKey: "settings.chat.allowIncoming" },
+    { tab: "chat", labelKey: "settings.chat.allowGroupInvites" },
+    { tab: "chat", labelKey: "settings.chat.chatNotifications" },
+    { tab: "chat", labelKey: "settings.chat.requestNotifications" },
+    { tab: "post", labelKey: "settings.post.defaultReply" },
+    { tab: "display", labelKey: "settings.display.hideReplies" },
+    { tab: "display", labelKey: "settings.display.hideReposts" },
+    { tab: "display", labelKey: "settings.display.hideQuotes" },
+    { tab: "display", labelKey: "settings.display.threadSort" },
+    { tab: "content", labelKey: "settings.content.adult" },
+    { tab: "content", labelKey: "settings.content.labels" },
+    { tab: "content", labelKey: "settings.local.requireAltText" },
+    { tab: "content", labelKey: "settings.local.autoplayVideos" },
+    { tab: "content", labelKey: "settings.local.reduceMotion" },
+    { tab: "content", labelKey: "settings.local.hideReactionCounts" },
+    { tab: "content", labelKey: "settings.local.zenMode" },
+    { tab: "content", labelKey: "settings.local.quickFilterBar" },
+    { tab: "content", labelKey: "settings.local.autoTranslate" },
+    { tab: "content", labelKey: "settings.local.translationLanguage" },
+    { tab: "content", labelKey: "settings.local.keywordMutes" },
+    { tab: "moderation", labelKey: "moderation.labelersTitle" },
+    { tab: "moderation", labelKey: "moderation.muted" },
+    { tab: "moderation", labelKey: "moderation.blocked" },
+    { tab: "muted", labelKey: "settings.muted.description" },
+    { tab: "muted", labelKey: "settings.local.keywordMutes" },
+    { tab: "shortcuts", labelKey: "settings.shortcuts.heading" },
+    { tab: "account", labelKey: "settings.account.email" },
+    { tab: "account", labelKey: "settings.account.email2fa" },
+    { tab: "account", labelKey: "settings.account.appPasswords" },
+    { tab: "account", labelKey: "settings.account.exportRepo" },
+    { tab: "account", labelKey: "settings.account.backupTitle" },
+    { tab: "account", labelKey: "settings.account.exportSettings" },
+    { tab: "account", labelKey: "settings.account.importSettings" },
+  ];
+
+  const settingsSearchResults = $derived.by(() => {
+    const query = settingsQuery.trim().toLocaleLowerCase();
+    if (!query) return [];
+    const seen = new Set<string>();
+    const results: { tab: SettingsTab; labelKey: string; tabKey: string }[] =
+      [];
+    for (const entry of settingsSearchEntries) {
+      const text = t(entry.labelKey).toLocaleLowerCase();
+      if (!text.includes(query)) continue;
+      const key = `${entry.tab}:${entry.labelKey}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const tab = tabs.find((item) => item.id === entry.tab);
+      results.push({
+        tab: entry.tab,
+        labelKey: entry.labelKey,
+        tabKey: tab?.labelKey ?? "",
+      });
+      if (results.length >= 30) break;
+    }
+    return results;
+  });
   let recordTimer: ReturnType<typeof setTimeout> | undefined;
   let keybindingError = $state<string | null>(null);
 
@@ -415,8 +491,46 @@
       {/each}
     </div>
 
+    <div class="relative shrink-0 pb-1">
+      <SearchIcon
+        class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-faint"
+      />
+      <Input
+        bind:value={settingsQuery}
+        placeholder={t("settings.searchPlaceholder")}
+        aria-label={t("settings.searchPlaceholder")}
+        class="h-9 rounded-lg border-line bg-panel-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+      />
+    </div>
+
     <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
-      {#if auth.status === "ready" &&
+      {#if settingsQuery.trim()}
+        {#if settingsSearchResults.length === 0}
+          <p class="py-6 text-center text-sm text-ink-faint">
+            {t("settings.searchEmpty")}
+          </p>
+        {:else}
+          <div class="flex flex-col gap-1">
+            {#each settingsSearchResults as result (`${result.tab}:${result.labelKey}`)}
+              <button
+                type="button"
+                onclick={() => {
+                  settingsUi.tab = result.tab;
+                  settingsQuery = "";
+                }}
+                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-left transition-colors hover:bg-panel-2"
+              >
+                <span class="min-w-0 truncate text-sm text-ink">
+                  {t(result.labelKey)}
+                </span>
+                <span class="shrink-0 text-xs text-ink-faint">
+                  {result.tabKey ? t(result.tabKey) : ""}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      {:else if auth.status === "ready" &&
         settingsUi.tab !== "appearance" &&
         settingsUi.tab !== "moderation" &&
         settingsUi.tab !== "shortcuts" &&

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   BlockedActor,
+  LabelerSummary,
   ModerationActor,
 } from "$lib/domain/moderationModel";
 
@@ -26,6 +27,20 @@ export function blockActor(did: string): Promise<string> {
 
 export function unblockActor(blockUri: string): Promise<void> {
   return invoke("unblock_actor", { blockUri });
+}
+
+export function listSubscribedLabelers(): Promise<LabelerSummary[]> {
+  return invoke<LabelerSummary[]>("list_subscribed_labelers");
+}
+
+export function subscribeLabeler(
+  input: string,
+): Promise<LabelerSummary[]> {
+  return invoke<LabelerSummary[]>("subscribe_labeler", { input });
+}
+
+export function unsubscribeLabeler(did: string): Promise<LabelerSummary[]> {
+  return invoke<LabelerSummary[]>("unsubscribe_labeler", { did });
 }
 
 export interface ReportInput {

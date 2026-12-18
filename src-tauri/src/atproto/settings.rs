@@ -1,9 +1,11 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::atproto::timeline::is_http_url;
 use atrium_api::app::bsky::actor::defs::{
     AdultContentPrefData, ContentLabelPrefData, FeedViewPrefData, HiddenPostsPrefData,
-    MutedWordData, MutedWordsPrefData, PostInteractionSettingsPrefData,
-    PostInteractionSettingsPrefThreadgateAllowRulesItem, PreferencesItem, ThreadViewPrefData,
+    LabelerPrefItemData, LabelersPrefData, MutedWordData, MutedWordsPrefData,
+    PostInteractionSettingsPrefData, PostInteractionSettingsPrefThreadgateAllowRulesItem,
+    PreferencesItem, ThreadViewPrefData,
 };
 use atrium_api::app::bsky::actor::get_preferences;
 use atrium_api::app::bsky::feed::threadgate::{FollowingRuleData, MentionRuleData};
@@ -132,6 +134,16 @@ pub struct ContentLabelVisibility {
 pub struct ContentSettings {
     pub adult_content_enabled: bool,
     pub labels: Vec<ContentLabelVisibility>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LabelerSummary {
+    pub did: String,
+    pub handle: String,
+    pub display_name: Option<String>,
+    pub description: Option<String>,
+    pub avatar: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1110,6 +1122,146 @@ pub async fn export_repo_car(agent: &ViewerAgent) -> Result<String, AppError> {
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
+fn validate_labeler_did(did: &str) -> Result<Did, AppError> {
+    Did::new(did.trim().to_string()).map_err(|_| AppError::Settings("invalid labeler DID".into()))
+}
+
+fn labeler_dids_from_preferences(preferences: &[Union<PreferencesItem>]) -> Vec<Did> {
+    let mut dids: Vec<Did> = Vec::new();
+    for preference in preferences {
+        if let Union::Refs(PreferencesItem::LabelersPref(pref)) = preference {
+            for item in &pref.data.labelers {
+                if !dids.iter().any(|did| did == &item.data.did) {
+                    dids.push(item.data.did.clone());
+                }
+            }
+        }
+    }
+    dids
+}
+
+async fn save_labeler_dids(
+    agent: &ViewerAgent,
+    preferences: Vec<Union<PreferencesItem>>,
+    dids: Vec<Did>,
+) -> Result<(), AppError> {
+    let labelers = dids
+        .into_iter()
+        .map(|did| LabelerPrefItemData { did }.into())
+        .collect();
+    let replacement = Union::Refs(PreferencesItem::LabelersPref(Box::new(
+        LabelersPrefData { labelers }.into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| matches!(preference, Union::Refs(PreferencesItem::LabelersPref(_))),
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)
+}
+
+fn map_labeler_view(
+    view: Union<atrium_api::app::bsky::labeler::get_services::OutputViewsItem>,
+) -> Option<LabelerSummary> {
+    use atrium_api::app::bsky::labeler::get_services::OutputViewsItem;
+    let creator = match view {
+        Union::Refs(OutputViewsItem::AppBskyLabelerDefsLabelerView(view)) => view.data.creator.data,
+        Union::Refs(OutputViewsItem::AppBskyLabelerDefsLabelerViewDetailed(view)) => {
+            view.data.creator.data
+        }
+        _ => return None,
+    };
+    Some(LabelerSummary {
+        did: creator.did.as_ref().to_string(),
+        handle: creator.handle.as_ref().to_string(),
+        display_name: creator.display_name,
+        description: creator.description,
+        avatar: creator.avatar.filter(|url| is_http_url(url)),
+    })
+}
+
+/// Fetch the labeler services subscribed by the active account.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the requests fail.
+pub async fn fetch_subscribed_labelers(
+    agent: &ViewerAgent,
+) -> Result<Vec<LabelerSummary>, AppError> {
+    let preferences = load_preferences(agent).await?;
+    let dids = labeler_dids_from_preferences(&preferences);
+    if dids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let params = atrium_api::app::bsky::labeler::get_services::ParametersData {
+        detailed: Some(false),
+        dids,
+    };
+    let output = agent
+        .get_labeler_services(params.into())
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(output
+        .views
+        .into_iter()
+        .filter_map(map_labeler_view)
+        .collect())
+}
+
+/// Subscribe to a labeler by DID or handle and return the updated list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the labeler cannot be resolved or saved.
+pub async fn subscribe_labeler(
+    agent: &ViewerAgent,
+    input: &str,
+) -> Result<Vec<LabelerSummary>, AppError> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::Settings("invalid labeler".into()));
+    }
+    let did = if trimmed.starts_with("did:") {
+        validate_labeler_did(trimmed)?
+    } else {
+        agent
+            .resolve_handle(trimmed.trim_start_matches('@'))
+            .await
+            .map_err(AppError::Settings)?
+    };
+    let preferences = load_preferences(agent).await?;
+    let mut dids = labeler_dids_from_preferences(&preferences);
+    if !dids.iter().any(|item| item == &did) {
+        dids.push(did);
+    }
+    save_labeler_dids(agent, preferences, dids).await?;
+    fetch_subscribed_labelers(agent).await
+}
+
+/// Unsubscribe from a labeler DID and return the updated list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the labeler DID is invalid or saving fails.
+pub async fn unsubscribe_labeler(
+    agent: &ViewerAgent,
+    did: &str,
+) -> Result<Vec<LabelerSummary>, AppError> {
+    let target = validate_labeler_did(did)?;
+    let preferences = load_preferences(agent).await?;
+    let dids: Vec<Did> = labeler_dids_from_preferences(&preferences)
+        .into_iter()
+        .filter(|item| item != &target)
+        .collect();
+    save_labeler_dids(agent, preferences, dids).await?;
+    fetch_subscribed_labelers(agent).await
+}
+
 /// List app passwords for the active account.
 ///
 /// # Errors
@@ -1201,6 +1353,26 @@ mod tests {
         assert!(validate_muted_word("  ").is_err());
         assert!(validate_muted_word(&"a".repeat(101)).is_err());
         assert_eq!(validate_muted_word(" spoil ").unwrap(), "spoil");
+    }
+
+    #[test]
+    fn parses_labeler_preferences() {
+        let preferences: Vec<Union<PreferencesItem>> =
+            vec![Union::Refs(PreferencesItem::LabelersPref(Box::new(
+                LabelersPrefData {
+                    labelers: vec![
+                        LabelerPrefItemData {
+                            did: Did::new("did:plc:labeler".into()).unwrap(),
+                        }
+                        .into(),
+                    ],
+                }
+                .into(),
+            )))];
+        let dids = labeler_dids_from_preferences(&preferences);
+        assert_eq!(dids.len(), 1);
+        assert_eq!(dids[0].as_ref(), "did:plc:labeler");
+        assert!(validate_labeler_did("not-a-did").is_err());
     }
 
     #[test]
