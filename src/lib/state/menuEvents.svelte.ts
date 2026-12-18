@@ -1,6 +1,8 @@
 import { listenMenuEvent, type UnlistenFn } from "$lib/api/menuEvents";
 import { isTauriRuntime } from "$lib/state/auth.svelte";
 import { openComposer } from "$lib/state/compose.svelte";
+import { openPrimaryView } from "$lib/state/navigation.svelte";
+import { selectMessagesTab } from "$lib/state/messagesUi.svelte";
 import { openSettings } from "$lib/state/settings.svelte";
 import { openShortcutsDialog } from "$lib/state/shortcuts.svelte";
 import { refreshAllTimelines } from "$lib/state/timeline.svelte";
@@ -18,6 +20,16 @@ export function initMenuEvents(): () => void {
         listenMenuEvent("menu://shortcuts", () => openShortcutsDialog()),
         listenMenuEvent("menu://appearance", () => openSettings("appearance")),
         listenMenuEvent("menu://settings", () => openSettings()),
+        listenMenuEvent("menu://notifications", () =>
+          openPrimaryView({ kind: "notifications" }),
+        ),
+        listenMenuEvent("menu://messages", () =>
+          openPrimaryView({ kind: "messages" }),
+        ),
+        listenMenuEvent("menu://message-requests", () => {
+          selectMessagesTab("requests");
+          openPrimaryView({ kind: "messages" });
+        }),
       ]);
       if (disposed) {
         for (const unlisten of listeners) unlisten();

@@ -65,6 +65,8 @@ pub struct ProfileSummary {
     pub pronouns: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pinned_post: Option<String>,
     pub followers: i64,
     pub follows: i64,
     pub posts: i64,
@@ -195,6 +197,7 @@ fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
         blocking,
         pronouns: profile.pronouns,
         created_at: profile.created_at.map(|date| date.as_str().to_string()),
+        pinned_post: profile.pinned_post.map(|reference| reference.data.uri),
         followers: profile.followers_count.unwrap_or(0),
         follows: profile.follows_count.unwrap_or(0),
         posts: profile.posts_count.unwrap_or(0),

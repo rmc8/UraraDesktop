@@ -680,7 +680,10 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
           {:else}
             <div>
               {#each profileState.posts as post (post.id)}
-                <PostCard {post} />
+                <PostCard
+                  {post}
+                  pinned={profileState.profile?.pinnedPost === post.id}
+                />
               {/each}
             </div>
             {#if profileState.tabStatus === "ready" &&

@@ -619,6 +619,16 @@ async fn update_profile(
 }
 
 #[tauri::command]
+async fn set_pinned_post(
+    uri: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::set_pinned_post(&agent, uri.as_deref()).await
+}
+
+#[tauri::command]
 async fn mute_actor(actor: String, state: State<'_, AppState>) -> Result<(), AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -973,9 +983,10 @@ fn show_desktop_notification(
     title: String,
     body: String,
     target: String,
+    subject: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
-    desktop::show_desktop_notification(&app, id, &title, &body, &target)
+    desktop::show_desktop_notification(&app, id, &title, &body, &target, subject.as_deref())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1049,6 +1060,7 @@ pub fn run() {
             unbookmark_post,
             toggle_standard_site_reaction,
             update_profile,
+            set_pinned_post,
             mute_actor,
             unmute_actor,
             block_actor,

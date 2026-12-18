@@ -81,7 +81,8 @@ src/                          SvelteKit frontend
                               notificationGroups, deckPresentation, scrollMemory, clipboard,
                               errors, time, utils, demo, dialogSize)
   lib/components/app/         Sidebar, RightRail, LayoutToggle, ShortcutsDialog, LoginPanel,
-                              SettingsDialog, ThemeSettingsPanel, ModerationSettingsPanel
+                              SettingsDialog, ThemeSettingsPanel, ModerationSettingsPanel,
+                              CommandPalette
   lib/components/compose/     Composer, ComposerDialog, DraftsDialog
   lib/components/deck/        DeckView, DeckColumn variants, add/manage/settings dialogs
   lib/components/embeds/      PostEmbed, EmbedMedia/Video/Poll/Loop, QuoteEmbed
@@ -137,10 +138,16 @@ src-tauri/                    Tauri + Rust backend
 - [x] Explore feeds, recent/saved searches, and single-layout feed views
 - [x] Chat mute/leave actions, chat notification preferences, request notification routing, and tray unread breakdown
 - [x] Unified settings dialog with appearance and moderation tabs plus the Cmd+, shortcut
+- [x] Pin and unpin own posts on the profile
+- [x] Command palette (Cmd+Shift+P) for navigation, settings, appearance, accounts, and recent searches
+- [x] Route desktop notifications to the subject post and open chat requests, notifications, or messages from the tray
+- [x] Instant startup from cached feed pages and offscreen rendering for timeline posts
 - [x] Repost menu with quote posting
 - [ ] Replace remaining demo data in the UI with live backend data
 - [ ] Release workflows (macOS notarization, Windows signing, Linux packages)
 - [ ] Tablet-responsive layouts (Tauri mobile targets later)
+
+Feature gap inventory against the reference clients: `docs/feature-gaps.md`.
 
 ## License
 

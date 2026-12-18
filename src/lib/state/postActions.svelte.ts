@@ -11,12 +11,18 @@ import {
   unlikePost,
   unrepostPost,
 } from "$lib/api/postActions";
+import { setPinnedPost } from "$lib/api/profile";
 import { hidePost as requestHidePost } from "$lib/api/settings";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import { settingsState } from "$lib/state/settings.svelte";
 import type { TimelinePost } from "$lib/domain/post";
-import { removeActorFromProfile, removePostFromProfile } from "$lib/state/profile.svelte";
+import {
+  profileState,
+  removeActorFromProfile,
+  removePostFromProfile,
+  retryProfileTab,
+} from "$lib/state/profile.svelte";
 import { removeActorFromThread, removePostFromThread } from "$lib/state/thread.svelte";
 import {
   removeActorFromTimelines,
@@ -33,6 +39,7 @@ interface PostActionOverlay {
   pendingRepost?: boolean;
   pendingBookmark?: boolean;
   pendingDelete?: boolean;
+  pendingPin?: boolean;
   hidden?: boolean;
   error?: AppError | null;
 }
@@ -47,6 +54,7 @@ export interface PostActionState {
   pendingRepost: boolean;
   pendingBookmark: boolean;
   pendingDelete: boolean;
+  pendingPin: boolean;
   hidden: boolean;
   error: AppError | null;
 }
@@ -73,6 +81,7 @@ export function actionFor(post: TimelinePost): PostActionState {
     pendingRepost: overlay?.pendingRepost ?? false,
     pendingBookmark: overlay?.pendingBookmark ?? false,
     pendingDelete: overlay?.pendingDelete ?? false,
+    pendingPin: overlay?.pendingPin ?? false,
     hidden: overlay?.hidden ?? false,
     error: overlay?.error ?? null,
   };
@@ -290,6 +299,43 @@ export async function blockPostAuthor(post: TimelinePost): Promise<void> {
     removeActorFromProfile(did);
   } catch (error) {
     update(post.id, { error: toAppError(error, "moderation") });
+  }
+}
+
+/** Pin or unpin the active account's post on its profile. */
+export async function togglePinPost(post: TimelinePost): Promise<void> {
+  if (
+    !isTauriRuntime() ||
+    auth.status !== "ready" ||
+    !post.cid ||
+    !post.author.did
+  ) {
+    return;
+  }
+  const myDid = auth.account?.did;
+  if (!myDid || post.author.did !== myDid) return;
+  const current = actionFor(post);
+  if (current.pendingPin) return;
+  const selection = auth.selection;
+  const currentlyPinned =
+    profileState.profile?.did === post.author.did &&
+    profileState.profile.pinnedPost === post.id;
+  update(post.id, { pendingPin: true, error: null });
+  try {
+    const pinned = await setPinnedPost(currentlyPinned ? null : post.id);
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    if (profileState.profile?.did === post.author.did) {
+      profileState.profile = { ...profileState.profile, pinnedPost: pinned };
+    }
+    if (profileState.actor === post.author.did) {
+      void retryProfileTab();
+    }
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      update(post.id, { error: toAppError(error, "profile") });
+    }
+  } finally {
+    update(post.id, { pendingPin: false });
   }
 }
 

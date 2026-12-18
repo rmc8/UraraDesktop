@@ -13,6 +13,7 @@ export function showDesktopNotification(input: {
   title: string;
   body: string;
   target: DesktopNotificationTarget;
+  subject?: string | null;
 }): Promise<void> {
   return invoke("show_desktop_notification", input);
 }
@@ -22,9 +23,14 @@ export function updateTrayUnread(count: number, tooltip: string): Promise<void> 
 }
 
 export function listenNotificationOpen(
-  handler: (target: string) => void,
+  handler: (target: string, subject: string | null) => void,
 ): Promise<UnlistenFn> {
-  return listen<{ target?: string }>("notification://open", (event) =>
-    handler(event.payload?.target ?? "notifications"),
+  return listen<{ target?: string; subject?: string | null }>(
+    "notification://open",
+    (event) =>
+      handler(
+        event.payload?.target ?? "notifications",
+        event.payload?.subject ?? null,
+      ),
   );
 }

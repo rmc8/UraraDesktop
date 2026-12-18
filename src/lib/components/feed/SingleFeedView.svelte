@@ -100,7 +100,7 @@
           <TimelineState message={t("timeline.signedOut")} />
         {:else if auth.status !== "ready"}
           <TimelineState loading message={t("timeline.loading")} />
-        {:else if feedState.status === "loading"}
+        {:else if feedState.status === "loading" && posts.length === 0}
           <TimelineState loading message={t("timeline.loading")} />
         {:else if feedState.status === "error"}
           <TimelineState
@@ -109,17 +109,15 @@
             })}
             onRetry={() => void loadSingleFeed(feed)}
           />
-        {:else if feedState.status === "ready" && posts.length === 0}
+        {:else if posts.length === 0}
           <TimelineState message={t("timeline.empty")} />
-        {:else if feedState.status === "ready"}
+        {:else}
           <div>
             {#each posts as post (post.id)}
               <PostCard {post} />
             {/each}
           </div>
           <TimelineLoadMore singleFeed={feed} />
-        {:else}
-          <TimelineState loading message={t("timeline.loading")} />
         {/if}
       </div>
     </div>

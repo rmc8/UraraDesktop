@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import CommandPalette from "$lib/components/app/CommandPalette.svelte";
   import Composer from "$lib/components/compose/Composer.svelte";
   import ComposerDialog from "$lib/components/compose/ComposerDialog.svelte";
   import DeckAddColumnDialog from "$lib/components/deck/DeckAddColumnDialog.svelte";
@@ -93,7 +94,10 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     if (auth.status !== "ready") return "signed-out";
     const status = timelineFor(activeTab).status;
     if (status === "error") return "error";
-    if (status === "ready") {
+    if (
+      status === "ready" ||
+      (status === "loading" && timelineFor(activeTab).posts.length > 0)
+    ) {
       return timelineFor(activeTab).posts.length === 0 ? "empty" : "ready";
     }
     return "loading";
@@ -220,3 +224,5 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 <FollowListDialog />
 
 <ShortcutsDialog />
+
+<CommandPalette />

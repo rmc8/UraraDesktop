@@ -5,14 +5,18 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/state/auth.svelte";
 import { addColumn, deck, initDeck } from "$lib/state/deck.svelte";
+import { serializeFeedEntry } from "$lib/domain/feedCache";
+import { mapWirePost } from "$lib/domain/feedWire";
 import {
   clearTimeline,
   applyPendingColumn,
+  hydrateCachedTimelines,
   insertOptimisticPost,
   loadColumnTimeline,
   loadTimeline,
   refreshColumnTimeline,
   refreshTimeline,
+  setTimelineCacheAccount,
   syncDeckColumns,
   timelineFor,
   timelineForColumn,
@@ -56,6 +60,7 @@ describe("timeline loading", () => {
     Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
     auth.status = "idle";
     auth.selection = 0;
+    setTimelineCacheAccount(null);
     clearTimeline();
   });
 
@@ -266,5 +271,25 @@ describe("timeline loading", () => {
   it("ignores column ids that are not feed columns", async () => {
     await loadColumnTimeline("not-a-column");
     expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it("hydrates cached feeds before the network responds", async () => {
+    const cachedPost = mapWirePost(wirePage("cached").posts[0]);
+    localStorage.setItem(
+      "urara-desktop.feed-cache.did:plc:me.feed:following",
+      serializeFeedEntry([cachedPost], "cached-cursor"),
+    );
+    setTimelineCacheAccount("did:plc:me");
+    hydrateCachedTimelines();
+
+    const state = timelineFor("following");
+    expect(state.status).toBe("ready");
+    expect(state.posts[0]?.text).toBe("cached");
+    expect(state.cursor).toBe("cached-cursor");
+
+    invokeMock.mockResolvedValueOnce(wirePage("fresh"));
+    await loadTimeline("following");
+    expect(state.status).toBe("ready");
+    expect(state.posts.map((post) => post.text)).toEqual(["fresh"]);
   });
 });

@@ -189,6 +189,7 @@
             src={giphy.imageUrl}
             alt=""
             loading="lazy"
+            decoding="async"
             class={compact
               ? "mx-auto block max-h-64 w-full object-contain"
               : "mx-auto block max-h-[420px] w-full object-contain"}
@@ -241,6 +242,7 @@
             src={external.thumb}
             alt=""
             loading="lazy"
+            decoding="async"
             class={cn(
               "block w-full object-cover",
               compact ? "aspect-[2/1]" : "aspect-[1.91/1]",
@@ -276,6 +278,7 @@
           src={external.thumb}
           alt=""
           loading="lazy"
+            decoding="async"
           class={cn(
             "block w-full object-cover",
             compact ? "aspect-[2/1]" : "aspect-[1.91/1]",
@@ -431,6 +434,7 @@
           src={image.url}
           alt={image.alt}
           loading="lazy"
+            decoding="async"
           class="block size-full object-cover transition-opacity group-hover:opacity-95"
         />
       </button>

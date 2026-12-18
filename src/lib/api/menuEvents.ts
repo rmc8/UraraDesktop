@@ -7,7 +7,10 @@ export type MenuEvent =
   | "menu://refresh"
   | "menu://shortcuts"
   | "menu://appearance"
-  | "menu://settings";
+  | "menu://settings"
+  | "menu://notifications"
+  | "menu://messages"
+  | "menu://message-requests";
 
 export function listenMenuEvent(
   event: MenuEvent,

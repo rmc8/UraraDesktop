@@ -23,19 +23,22 @@ struct WindowGeometry {
 }
 
 static GEOMETRY: OnceLock<Mutex<Option<WindowGeometry>>> = OnceLock::new();
-static NOTIFICATION_TARGETS: OnceLock<Mutex<HashMap<i32, String>>> = OnceLock::new();
+type NotificationTarget = (String, Option<String>);
+static NOTIFICATION_TARGETS: OnceLock<Mutex<HashMap<i32, NotificationTarget>>> = OnceLock::new();
 
 fn geometry_cell() -> &'static Mutex<Option<WindowGeometry>> {
     GEOMETRY.get_or_init(|| Mutex::new(None))
 }
 
-fn notification_targets() -> &'static Mutex<HashMap<i32, String>> {
+fn notification_targets() -> &'static Mutex<HashMap<i32, NotificationTarget>> {
     NOTIFICATION_TARGETS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 #[derive(Clone, Serialize)]
 struct NotificationOpenPayload {
     target: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    subject: Option<String>,
 }
 
 fn state_path(app: &AppHandle) -> Option<PathBuf> {
@@ -218,11 +221,30 @@ fn setup_menu(app: &mut App) -> tauri::Result<()> {
 fn setup_tray(app: &mut App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "tray-show", "Show Urara", true, None::<&str>)?;
     let new_post = MenuItem::with_id(app, "tray-new-post", "New post", true, None::<&str>)?;
+    let notifications = MenuItem::with_id(
+        app,
+        "tray-notifications",
+        "Notifications",
+        true,
+        None::<&str>,
+    )?;
+    let messages = MenuItem::with_id(app, "tray-messages", "Messages", true, None::<&str>)?;
+    let requests = MenuItem::with_id(
+        app,
+        "tray-message-requests",
+        "Message requests",
+        true,
+        None::<&str>,
+    )?;
     let menu = Menu::with_items(
         app,
         &[
             &show,
             &new_post,
+            &PredefinedMenuItem::separator(app)?,
+            &notifications,
+            &messages,
+            &requests,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::quit(app, None)?,
         ],
@@ -240,6 +262,18 @@ fn setup_tray(app: &mut App) -> tauri::Result<()> {
             "tray-new-post" => {
                 show_main_window(app);
                 let _ = app.emit("menu://compose", ());
+            }
+            "tray-notifications" => {
+                show_main_window(app);
+                let _ = app.emit("menu://notifications", ());
+            }
+            "tray-messages" => {
+                show_main_window(app);
+                let _ = app.emit("menu://messages", ());
+            }
+            "tray-message-requests" => {
+                show_main_window(app);
+                let _ = app.emit("menu://message-requests", ());
             }
             _ => {}
         })
@@ -283,12 +317,13 @@ pub fn show_desktop_notification(
     title: &str,
     body: &str,
     target: &str,
+    subject: Option<&str>,
 ) -> Result<(), String> {
     if let Ok(mut targets) = notification_targets().lock() {
         if targets.len() >= 64 {
             targets.clear();
         }
-        targets.insert(id, target.to_string());
+        targets.insert(id, (target.to_string(), subject.map(str::to_string)));
     }
     app.notification()
         .builder()
@@ -308,13 +343,16 @@ fn setup_notifications(app: &mut App) {
         let Some(notification) = action.notification() else {
             return;
         };
-        let target = notification_targets()
+        let (target, subject) = notification_targets()
             .lock()
             .ok()
             .and_then(|targets| targets.get(&notification.id()).cloned())
-            .unwrap_or_else(|| "notifications".to_string());
+            .unwrap_or_else(|| ("notifications".to_string(), None));
         show_main_window(&app_handle);
-        let _ = app_handle.emit("notification://open", NotificationOpenPayload { target });
+        let _ = app_handle.emit(
+            "notification://open",
+            NotificationOpenPayload { target, subject },
+        );
     });
     if let Err(error) = result {
         eprintln!("failed to register notification actions: {error}");

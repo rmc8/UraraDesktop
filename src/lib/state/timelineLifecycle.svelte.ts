@@ -35,10 +35,12 @@ import {
 import { clearThread } from "$lib/state/thread.svelte";
 import {
   clearTimeline,
+  hydrateCachedTimelines,
   loadColumnTimeline,
   loadColumnTimelinesIfIdle,
   loadTimeline,
   refreshAllTimelines,
+  setTimelineCacheAccount,
   syncDeckColumns,
 } from "$lib/state/timeline.svelte";
 import {
@@ -94,6 +96,8 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearSettings();
           resetDesktopNotifications();
           clearTimeline();
+          setTimelineCacheAccount(auth.account?.did ?? null);
+          hydrateCachedTimelines();
           loadAllFeeds();
           void loadNotificationPrefs();
           void loadFilterSettings();
@@ -123,6 +127,7 @@ export function initTimelineLifecycle(preview: boolean): void {
         clearSettings();
         resetDesktopNotifications();
         clearTimeline();
+        setTimelineCacheAccount(null);
       });
     }
   });

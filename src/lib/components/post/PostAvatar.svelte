@@ -17,6 +17,7 @@
       src={author.avatar}
       alt=""
       loading="lazy"
+            decoding="async"
       class="block size-full object-cover"
     />
   {:else}

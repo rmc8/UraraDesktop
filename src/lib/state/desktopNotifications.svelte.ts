@@ -9,7 +9,7 @@ import { normalizeNotificationReason } from "$lib/domain/notificationGroups";
 import type { WireNotification } from "$lib/domain/notificationModel";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { t } from "$lib/state/i18n.svelte";
-import { selectView } from "$lib/state/navigation.svelte";
+import { openThreadView, selectView } from "$lib/state/navigation.svelte";
 import { selectMessagesTab } from "$lib/state/messagesUi.svelte";
 import { settingsState } from "$lib/state/settings.svelte";
 
@@ -101,6 +101,7 @@ async function notify(
   title: string,
   body: string,
   target: DesktopNotificationTarget,
+  subject: string | null = null,
 ): Promise<void> {
   if (!isTauriRuntime()) return;
   try {
@@ -109,6 +110,7 @@ async function notify(
       title,
       body,
       target,
+      subject,
     });
   } catch {
     // Desktop notifications are best-effort.
@@ -150,6 +152,7 @@ export async function pollDesktopNotifications(): Promise<void> {
         t("notifications.desktop.activeTitle"),
         notificationBody(item),
         "notifications",
+        item.reasonSubject ?? null,
       );
     }
   } catch {
@@ -191,13 +194,15 @@ export function initDesktopNotificationEvents(): () => void {
   if (!isTauriRuntime()) return () => {};
   let disposed = false;
   let unlisten: UnlistenFn | null = null;
-  void listenNotificationOpen((target) => {
+  void listenNotificationOpen((target, subject) => {
     if (target === "messages-requests") {
       selectMessagesTab("requests");
       selectView({ kind: "messages" });
     } else if (target === "messages") {
       selectMessagesTab("chats");
       selectView({ kind: "messages" });
+    } else if (subject && subject.includes("/app.bsky.feed.post/")) {
+      openThreadView(subject);
     } else {
       selectView({ kind: "notifications" });
     }

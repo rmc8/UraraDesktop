@@ -49,3 +49,7 @@ export interface UpdateProfileInput {
 export function updateProfile(input: UpdateProfileInput): Promise<void> {
   return invoke("update_profile", { input });
 }
+
+export function setPinnedPost(uri: string | null): Promise<string | null> {
+  return invoke<string | null>("set_pinned_post", { uri });
+}

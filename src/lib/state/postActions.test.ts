@@ -4,6 +4,7 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/state/auth.svelte";
+import { clearProfile, profileState } from "$lib/state/profile.svelte";
 import type { TimelinePost } from "$lib/domain/post";
 import {
   actionFor,
@@ -13,6 +14,7 @@ import {
   mutePostAuthor,
   toggleBookmark,
   toggleLike,
+  togglePinPost,
   toggleRepost,
 } from "$lib/state/postActions.svelte";
 
@@ -47,6 +49,8 @@ describe("post actions", () => {
     Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
     auth.status = "idle";
     auth.selection = 0;
+    auth.account = null;
+    clearProfile();
     clearPostActions();
   });
 
@@ -130,6 +134,28 @@ describe("post actions", () => {
     invokeMock.mockRejectedValueOnce({ code: "moderation", detail: "denied" });
     await blockPostAuthor(post);
     expect(actionFor(post).error?.detail).toBe("denied");
+  });
+
+  it("pins and unpins own posts on the profile", async () => {
+    auth.account = { did: post.author.did!, handle: post.author.handle };
+    invokeMock.mockResolvedValueOnce(post.id);
+    await togglePinPost(post);
+    expect(invokeMock).toHaveBeenLastCalledWith("set_pinned_post", {
+      uri: post.id,
+    });
+    expect(actionFor(post).pendingPin).toBe(false);
+
+    profileState.profile = {
+      did: post.author.did!,
+      handle: post.author.handle,
+      pinnedPost: post.id,
+      followers: 0,
+      follows: 0,
+      posts: 1,
+    };
+    invokeMock.mockResolvedValueOnce(null);
+    await togglePinPost(post);
+    expect(invokeMock).toHaveBeenLastCalledWith("set_pinned_post", { uri: null });
   });
 
   it("toggles locally in the browser preview", async () => {

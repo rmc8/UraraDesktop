@@ -36,10 +36,12 @@ import { deck } from "$lib/state/deck.svelte";
   } from "$lib/state/deckDrag.svelte";
   import { deckColumnTitle } from "$lib/domain/deckPresentation";
   import { layout } from "$lib/state/layout.svelte";
+  import { selectMessagesTab } from "$lib/state/messagesUi.svelte";
   import { openSettings } from "$lib/state/settings.svelte";
   import {
     focusDeckColumn,
     nav,
+    openPrimaryView,
     selectView,
   } from "$lib/state/navigation.svelte";
   import { notificationUnread } from "$lib/state/notifications.svelte";
@@ -301,15 +303,27 @@ import { deck } from "$lib/state/deck.svelte";
                     ? "99+"
                     : notificationUnread.count}
                 </span>
-              {:else if column.kind === "messages" && chatUnread.accepted + chatUnread.requests > 0}
+              {:else if column.kind === "messages" && chatUnread.accepted > 0}
                 <span class="font-mono text-xs tabular-nums text-ink-muted">
-                  {chatUnread.accepted + chatUnread.requests > 99
-                    ? "99+"
-                    : chatUnread.accepted + chatUnread.requests}
+                  {chatUnread.accepted > 99 ? "99+" : chatUnread.accepted}
                 </span>
               {/if}
             {/if}
           </button>
+          {#if column.kind === "messages" && chatUnread.requests > 0 && !collapsed}
+            <button
+              type="button"
+              aria-label={t("messages.tabRequests")}
+              title={t("messages.tabRequests")}
+              onclick={() => {
+                selectMessagesTab("requests");
+                openPrimaryView({ kind: "messages" });
+              }}
+              class="mr-1 grid h-5 min-w-5 shrink-0 place-items-center rounded-md bg-brand-soft px-1 font-mono text-[11px] tabular-nums text-brand transition-colors hover:bg-panel hover:text-ink"
+            >
+              {chatUnread.requests > 99 ? "99+" : chatUnread.requests}
+            </button>
+          {/if}
         </div>
       {/each}
 

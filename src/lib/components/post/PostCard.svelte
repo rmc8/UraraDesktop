@@ -10,6 +10,8 @@
   import Heart from "@lucide/svelte/icons/heart";
   import Link from "@lucide/svelte/icons/link";
   import MessageSquare from "@lucide/svelte/icons/message-square";
+  import Pin from "@lucide/svelte/icons/pin";
+  import PinOff from "@lucide/svelte/icons/pin-off";
   import Quote from "@lucide/svelte/icons/quote";
   import Repeat2 from "@lucide/svelte/icons/repeat-2";
   import Reply from "@lucide/svelte/icons/reply";
@@ -32,6 +34,7 @@
     openThreadView,
   } from "$lib/state/navigation.svelte";
   import { postWebUrl, type TimelinePost } from "$lib/domain/post";
+  import { profileState } from "$lib/state/profile.svelte";
   import {
     contentWarningLabel,
     isPostHidden,
@@ -45,14 +48,18 @@
     mutePostAuthor,
     toggleBookmark,
     toggleLike,
+    togglePinPost,
     toggleRepost,
   } from "$lib/state/postActions.svelte";
   import { formatRelativeTime } from "$lib/domain/time";
   import { cn } from "$lib/domain/utils";
   import { postFocus } from "$lib/state/postFocus.svelte";
 
-  let { post, compact = false }: { post: TimelinePost; compact?: boolean } =
-    $props();
+  let {
+    post,
+    compact = false,
+    pinned = false,
+  }: { post: TimelinePost; compact?: boolean; pinned?: boolean } = $props();
 
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -90,6 +97,14 @@
 
   const isOwn = $derived(
     Boolean(post.author.did && post.author.did === auth.account?.did),
+  );
+  const isPinned = $derived(
+    pinned ||
+      Boolean(
+        isOwn &&
+          profileState.profile?.did === post.author.did &&
+          profileState.profile?.pinnedPost === post.id,
+      ),
   );
   const action = $derived(actionFor(post));
   const hidden = $derived(
@@ -137,6 +152,7 @@
 {#if !hidden}
 <article
   data-post-id={post.id}
+  style="content-visibility:auto;contain-intrinsic-size:auto 180px;"
   class={cn(
     "group border-b border-line transition-colors hover:bg-panel-2/60",
     compact ? "px-4 py-4" : "px-6 py-5",
@@ -193,6 +209,15 @@
         {#if post.via}
           <span class="min-w-0 truncate text-xs text-ink-faint">
             {t("post.via", { client: post.via })}
+          </span>
+        {/if}
+        {#if pinned}
+          <span
+            class="flex shrink-0 items-center gap-1 text-xs text-ink-faint"
+            title={t("post.pinned")}
+          >
+            <Pin class="size-3.5" aria-hidden="true" />
+            {t("post.pinned")}
           </span>
         {/if}
         <DropdownMenu.Root>
@@ -255,6 +280,17 @@
             {/if}
             {#if isOwn}
               <DropdownMenu.Separator />
+              <DropdownMenu.Item
+                disabled={action.pendingPin || !post.cid}
+                onSelect={() => void togglePinPost(post)}
+              >
+                {#if isPinned}
+                  <PinOff data-icon="inline-start" />
+                {:else}
+                  <Pin data-icon="inline-start" />
+                {/if}
+                {isPinned ? t("post.unpin") : t("post.pin")}
+              </DropdownMenu.Item>
               <DropdownMenu.Item
                 disabled={action.pendingDelete}
                 onSelect={() => void deletePost(post)}

@@ -5,6 +5,7 @@ import {
   type DeckColumn,
 } from "$lib/domain/deckModel";
 import { toAppError } from "$lib/domain/errors";
+import { parseFeedEntry, serializeFeedEntry } from "$lib/domain/feedCache";
 import type { WirePost } from "$lib/domain/feedWire";
 import type { TimelinePost } from "$lib/domain/post";
 import {
@@ -41,6 +42,58 @@ interface ColumnFeedConfig {
 
 const IDLE_STATE: FeedState = emptyFeedState();
 const columnConfigs = new Map<string, ColumnFeedConfig>();
+let cacheDid: string | null = null;
+
+function slotCacheKey(key: string): string {
+  return `urara-desktop.feed-cache.${cacheDid ?? "guest"}.${key}`;
+}
+
+function persistSlotCache(key: string, state: FeedState): void {
+  if (key.startsWith("column:")) return;
+  try {
+    localStorage.setItem(
+      slotCacheKey(key),
+      serializeFeedEntry(state.posts, state.cursor),
+    );
+  } catch {
+    // storage may be unavailable in private contexts
+  }
+}
+
+function readSlotCache(key: string) {
+  try {
+    return parseFeedEntry(localStorage.getItem(slotCacheKey(key)));
+  } catch {
+    return null;
+  }
+}
+
+/** Choose the account whose cached feeds are hydrated and persisted. */
+export function setTimelineCacheAccount(did: string | null): void {
+  cacheDid = did?.trim() || null;
+}
+
+/** Fill idle slots from the last session so posts appear before the network returns. */
+function applyCachedSlot(key: string, slot: FeedSlot): void {
+  if (slot.state.status !== "idle") return;
+  const entry = readSlotCache(key);
+  if (!entry) return;
+  slot.state.posts = entry.posts;
+  slot.state.pending = [];
+  slot.state.cursor = entry.cursor;
+  slot.state.loadingMore = false;
+  slot.state.error = null;
+  slot.state.loadMoreError = null;
+  slot.state.status = "ready";
+}
+
+/** Fill idle slots from the last session so posts appear before the network returns. */
+export function hydrateCachedTimelines(): void {
+  for (const [key, slot] of Object.entries(slots)) {
+    if (key.startsWith("column:")) continue;
+    applyCachedSlot(key, slot);
+  }
+}
 
 const slots = $state<Record<string, FeedSlot>>({
   "feed:following": {
@@ -135,7 +188,8 @@ export function timelineForSingle(feed: TimelineFeed): FeedState {
 
 export function loadSingleFeed(feed: TimelineFeed): Promise<void> {
   const key = singleFeedKey(feed);
-  slotFor(key, feed);
+  const slot = slotFor(key, feed);
+  applyCachedSlot(key, slot);
   return loadSlot(key);
 }
 
@@ -181,6 +235,7 @@ async function loadSlot(key: string): Promise<void> {
     state.pending = [];
     state.cursor = page.cursor ?? null;
     state.status = "ready";
+    persistSlotCache(key, state);
   } catch (error) {
     if (
       token !== slot.request ||

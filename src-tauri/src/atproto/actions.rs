@@ -29,7 +29,7 @@ pub use lists::{
     add_list_member, create_list, delete_list, fetch_list_members, remove_list_member, update_list,
 };
 pub use post::{CreatedPost, PollInput, PostImageInput, PostReference, create_post, delete_post};
-pub use profile::{ProfileUpdateInput, update_profile};
+pub use profile::{ProfileUpdateInput, set_pinned_post, update_profile};
 pub use standard_site::toggle_standard_site_reaction;
 
 pub(crate) fn parse_at_uri(uri: &str) -> Result<(AtIdentifier, Nsid, RecordKey), String> {

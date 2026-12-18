@@ -26,6 +26,7 @@ export interface ProfileSummary {
   blocking?: string | null;
   pronouns?: string | null;
   createdAt?: string | null;
+  pinnedPost?: string | null;
   followers: number;
   follows: number;
   posts: number;

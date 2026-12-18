@@ -1,4 +1,5 @@
 import { tick } from "svelte";
+import { openCommandPalette } from "$lib/state/commandPalette.svelte";
 import { openComposer } from "$lib/state/compose.svelte";
 import { deck } from "$lib/state/deck.svelte";
 import { deckUi } from "$lib/state/deckUi.svelte";
@@ -19,6 +20,7 @@ export interface ShortcutItem {
 
 export const shortcutItems: ShortcutItem[] = [
   { keys: ["⌘", "K"], labelKey: "shortcuts.search" },
+  { keys: ["⌘", "⇧", "P"], labelKey: "shortcuts.commandPalette" },
   { keys: ["⌘", ","], labelKey: "shortcuts.settings" },
   { keys: ["C"], labelKey: "shortcuts.compose" },
   { keys: ["G", "H"], labelKey: "shortcuts.home" },
@@ -169,6 +171,17 @@ function handleKeydown(event: KeyboardEvent): void {
     event.preventDefault();
     clearPendingG();
     openSettings();
+    return;
+  }
+  if (
+    mod &&
+    !event.altKey &&
+    event.shiftKey &&
+    event.key.toLowerCase() === "p"
+  ) {
+    event.preventDefault();
+    clearPendingG();
+    openCommandPalette();
     return;
   }
   if (mod || event.altKey) {
