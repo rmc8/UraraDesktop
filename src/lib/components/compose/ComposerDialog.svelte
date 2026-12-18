@@ -14,7 +14,7 @@
 </script>
 
 <Dialog.Root bind:open={composeState.open}>
-  <Dialog.Content class="sm:max-w-lg">
+  <Dialog.Content class="sm:max-w-2xl max-h-[90dvh] overflow-y-auto">
     <Dialog.Header>
       <Dialog.Title>{title}</Dialog.Title>
     </Dialog.Header>

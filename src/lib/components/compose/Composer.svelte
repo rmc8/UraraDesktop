@@ -1233,7 +1233,9 @@
         </p>
       {/if}
       {#if showPostSettings}
-        <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+        <div
+          class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-panel-2/40 px-3 py-2 text-xs text-ink-muted"
+        >
           <label class="flex items-center gap-2">
             <span>{t("compose.replyRestriction")}</span>
             <Select.Root
@@ -1315,8 +1317,8 @@
             </Select.Root>
           </label>
         </div>
-        <div class="mt-2 flex flex-wrap items-center gap-1.5">
-          <span class="mr-1 text-xs text-ink-muted">
+        <div class="mt-2 flex flex-col gap-1.5">
+          <span class="text-xs text-ink-muted">
             {t("compose.selfLabels")}
           </span>
           <ToggleGroup.Root
@@ -1331,6 +1333,7 @@
             }}
             variant="outline"
             size="sm"
+            spacing={4}
             class="flex-wrap"
             disabled={submitting}
             aria-label={t("compose.selfLabels")}
@@ -1343,7 +1346,7 @@
           </ToggleGroup.Root>
         </div>
       {/if}
-      <div class="mt-2 flex items-center gap-2">
+      <div class="mt-3 flex flex-wrap items-center gap-1.5">
         <input
           bind:this={fileInput}
           type="file"
@@ -1554,10 +1557,10 @@
             <Tooltip.Content>{t("compose.schedule")}</Tooltip.Content>
           </Tooltip.Root>
         {/if}
-        <span class="font-mono text-xs tabular-nums text-ink-faint">
+        <span class="shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-ink-faint">
           {images.length} / {maxImages}
         </span>
-        <div class="ml-auto flex items-center gap-3">
+        <div class="ml-auto flex shrink-0 items-center gap-2.5">
           {#if mode === "new" && length > maxLength}
             <Button
               type="button"
@@ -1576,7 +1579,7 @@
           {/if}
           <span
             class={cn(
-              "font-mono text-xs tabular-nums",
+              "shrink-0 whitespace-nowrap font-mono text-xs tabular-nums",
               length > maxLength ? "text-danger" : "text-ink-faint",
             )}
           >
