@@ -131,6 +131,7 @@ export interface TimelinePost {
   bookmarked?: boolean;
   isReply?: boolean;
   isRepost?: boolean;
+  repostedBy?: string | null;
   likeUri?: string | null;
   repostUri?: string | null;
   /** Locally inserted post waiting to be replaced by the server copy. */

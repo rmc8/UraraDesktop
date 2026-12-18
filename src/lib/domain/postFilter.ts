@@ -10,6 +10,12 @@ export interface PostFilterOptions {
   hiddenPosts?: readonly string[] | null;
   /** Device-local keyword rules layered on top of server muted words. */
   localMutedKeywords?: readonly string[] | null;
+  /** Device-local regular expression mute rules. */
+  localMutedRegexes?: readonly string[] | null;
+  /** Actor handles or DIDs whose reposts are hidden. */
+  repostMutedActors?: readonly string[] | null;
+  /** Allowed post languages; empty means no filtering. */
+  contentLanguages?: readonly string[] | null;
   /** Optimistic flag from the post action overlay. */
   hidden?: boolean;
 }
@@ -69,6 +75,59 @@ export function matchesLocalKeyword(
   return false;
 }
 
+/** Whether the post text matches any local regular expression rule. */
+export function matchesLocalRegex(
+  post: TimelinePost,
+  patterns: readonly string[] | null | undefined,
+): boolean {
+  if (!patterns || patterns.length === 0) return false;
+  const haystack = postSearchText(post);
+  for (const raw of patterns) {
+    const value = raw.trim();
+    if (!value) continue;
+    try {
+      if (new RegExp(value, "iu").test(haystack)) return true;
+    } catch {
+      // Ignore patterns that no longer compile.
+    }
+  }
+  return false;
+}
+
+/** Whether a repost was made by one of the muted reposter actors. */
+export function isRepostMuted(
+  post: TimelinePost,
+  actors: readonly string[] | null | undefined,
+): boolean {
+  if (!post.isRepost || !actors || actors.length === 0) return false;
+  const reposter = post.repostedBy
+    ?.trim()
+    .replace(/^@/, "")
+    .toLocaleLowerCase();
+  if (!reposter) return false;
+  return actors.some(
+    (actor) =>
+      actor.trim().replace(/^@/, "").toLocaleLowerCase() === reposter,
+  );
+}
+
+/** Whether a post passes the selected content language filter. */
+export function passesContentLanguages(
+  post: TimelinePost,
+  languages: readonly string[] | null | undefined,
+): boolean {
+  if (!languages || languages.length === 0) return true;
+  if (!post.langs || post.langs.length === 0) return true;
+  const normalized = languages.map((lang) => lang.toLocaleLowerCase());
+  return post.langs.some((lang) => {
+    const value = lang.toLocaleLowerCase();
+    const base = value.split("-")[0] ?? value;
+    return normalized.some(
+      (allowed) => value === allowed || base === allowed.split("-")[0],
+    );
+  });
+}
+
 function labelVisibility(
   settings: ContentSettings | null | undefined,
   label: string,
@@ -100,6 +159,9 @@ export function isPostHidden(
   if (options.hiddenPosts?.includes(post.id)) return true;
   if (matchesMutedWord(post, options.mutedWords)) return true;
   if (matchesLocalKeyword(post, options.localMutedKeywords)) return true;
+  if (matchesLocalRegex(post, options.localMutedRegexes)) return true;
+  if (isRepostMuted(post, options.repostMutedActors)) return true;
+  if (!passesContentLanguages(post, options.contentLanguages)) return true;
   if (
     post.labels?.some(
       (label) => labelVisibility(options.contentSettings, label) === "hide",

@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   contentWarningLabel,
   isPostHidden,
+  isRepostMuted,
   matchesLocalKeyword,
+  matchesLocalRegex,
   matchesMutedWord,
+  passesContentLanguages,
 } from "$lib/domain/postFilter";
 import type { TimelinePost } from "$lib/domain/post";
 
@@ -113,7 +116,7 @@ describe("label visibility", () => {
     ).toBe(true);
   });
 
-  it("hides posts matching local keyword rules", () => {
+  it("hides posts matching local keyword rules and regexes", () => {
     const post = makePost({ text: "Spoilers inside" });
     expect(matchesLocalKeyword(post, [" spoilers "])).toBe(true);
     expect(matchesLocalKeyword(post, [""])).toBe(false);
@@ -121,5 +124,28 @@ describe("label visibility", () => {
     expect(
       isPostHidden(post, { localMutedKeywords: ["spoilers"] }),
     ).toBe(true);
+    expect(matchesLocalRegex(post, ["^spoilers\\s+ins"])).toBe(true);
+    expect(matchesLocalRegex(post, ["["])).toBe(false);
+    expect(isPostHidden(post, { localMutedRegexes: ["spoilers\\s+"] })).toBe(
+      true,
+    );
+  });
+
+  it("hides reposts from muted actors and filters by content languages", () => {
+    const repost = makePost({
+      isRepost: true,
+      repostedBy: "Bob.Test",
+      langs: ["en"],
+    });
+    expect(isRepostMuted(repost, ["@bob.test"])).toBe(true);
+    expect(isRepostMuted(repost, ["alice.test"])).toBe(false);
+    expect(isRepostMuted(makePost({ repostedBy: "bob.test" }), ["bob.test"])).toBe(false);
+    expect(passesContentLanguages(repost, ["ja"])).toBe(false);
+    expect(passesContentLanguages(repost, ["en"])).toBe(true);
+    expect(passesContentLanguages(makePost(), ["ja"])).toBe(true);
+    expect(isPostHidden(repost, { repostMutedActors: ["bob.test"] })).toBe(
+      true,
+    );
+    expect(isPostHidden(repost, { contentLanguages: ["ja"] })).toBe(true);
   });
 });

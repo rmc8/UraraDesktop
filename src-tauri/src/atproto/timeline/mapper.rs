@@ -39,14 +39,19 @@ pub(super) fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
     let Object {
         data: feed_item, ..
     } = item;
-    let is_repost = matches!(
-        feed_item.reason,
-        Some(Union::Refs(FeedViewPostReasonRefs::ReasonRepost(_)))
-    );
+    let (is_repost, reposted_by) = match feed_item.reason {
+        Some(Union::Refs(FeedViewPostReasonRefs::ReasonRepost(reason))) => {
+            let Object { data: reason, .. } = *reason;
+            let Object { data: by, .. } = reason.by;
+            (true, Some(by.handle.as_str().to_string()))
+        }
+        _ => (false, None),
+    };
     let is_reply = feed_item.reply.is_some();
     let mut post = map_post_view(feed_item.post)?;
     post.is_reply = post.is_reply || is_reply;
     post.is_repost = is_repost;
+    post.reposted_by = reposted_by;
     Some(post)
 }
 
@@ -141,6 +146,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         bookmarked,
         is_reply,
         is_repost: false,
+        reposted_by: None,
         like_uri,
         repost_uri,
     })

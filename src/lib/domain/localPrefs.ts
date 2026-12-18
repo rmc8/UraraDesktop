@@ -19,6 +19,12 @@ export interface LocalPrefs {
   defaultPostLanguage: string;
   /** Device-local keyword mute rules applied on top of server muted words. */
   localMutedKeywords: string[];
+  /** Device-local regular expression mute rules. */
+  localMutedRegexes: string[];
+  /** Actor handles or DIDs whose reposts are hidden. */
+  repostMutedActors: string[];
+  /** Allowed post languages; empty means no language filtering. */
+  contentLanguages: string[];
 }
 
 export const DEFAULT_LOCAL_PREFS: LocalPrefs = {
@@ -32,23 +38,50 @@ export const DEFAULT_LOCAL_PREFS: LocalPrefs = {
   translationLanguage: "en",
   defaultPostLanguage: "",
   localMutedKeywords: [],
+  localMutedRegexes: [],
+  repostMutedActors: [],
+  contentLanguages: [],
 };
 
 const MAX_LOCAL_KEYWORDS = 100;
 const MAX_KEYWORD_CHARS = 100;
+const MAX_LOCAL_REGEXES = 50;
+const MAX_REGEX_CHARS = 200;
+const MAX_REPOST_MUTED_ACTORS = 100;
+const MAX_CONTENT_LANGUAGES = 20;
 
-function cleanKeywords(value: unknown): string[] {
+function cleanList(
+  value: unknown,
+  maxItems: number,
+  maxChars: number,
+): string[] {
   if (!Array.isArray(value)) return [];
   const cleaned: string[] = [];
   for (const item of value) {
     if (typeof item !== "string") continue;
-    const keyword = item.trim().slice(0, MAX_KEYWORD_CHARS);
+    const keyword = item.trim().slice(0, maxChars);
     if (!keyword) continue;
     if (cleaned.some((existing) => existing === keyword)) continue;
     cleaned.push(keyword);
-    if (cleaned.length >= MAX_LOCAL_KEYWORDS) break;
+    if (cleaned.length >= maxItems) break;
   }
   return cleaned;
+}
+
+function cleanKeywords(value: unknown): string[] {
+  return cleanList(value, MAX_LOCAL_KEYWORDS, MAX_KEYWORD_CHARS);
+}
+
+function cleanActors(value: unknown): string[] {
+  return cleanList(value, MAX_REPOST_MUTED_ACTORS, MAX_KEYWORD_CHARS).map(
+    (value) => value.replace(/^@/, "").toLocaleLowerCase(),
+  );
+}
+
+function cleanContentLanguages(value: unknown): string[] {
+  return cleanList(value, MAX_CONTENT_LANGUAGES, 35).filter((language) =>
+    /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(language),
+  );
 }
 
 /** Parse persisted local preferences, falling back to defaults per field. */
@@ -106,6 +139,13 @@ export function parseLocalPrefs(raw: string | null): LocalPrefs {
       translationLanguage: language,
       defaultPostLanguage,
       localMutedKeywords: cleanKeywords(data.localMutedKeywords),
+      localMutedRegexes: cleanList(
+        data.localMutedRegexes,
+        MAX_LOCAL_REGEXES,
+        MAX_REGEX_CHARS,
+      ),
+      repostMutedActors: cleanActors(data.repostMutedActors),
+      contentLanguages: cleanContentLanguages(data.contentLanguages),
     };
   } catch {
     return { ...DEFAULT_LOCAL_PREFS, localMutedKeywords: [] };

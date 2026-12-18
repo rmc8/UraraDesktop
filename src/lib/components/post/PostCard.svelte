@@ -137,6 +137,9 @@
       contentSettings: settingsState.content,
       hiddenPosts: settingsState.hiddenPosts,
       localMutedKeywords: localPrefs.localMutedKeywords,
+      localMutedRegexes: localPrefs.localMutedRegexes,
+      repostMutedActors: localPrefs.repostMutedActors,
+      contentLanguages: localPrefs.contentLanguages,
       hidden: action.hidden,
     }),
   );

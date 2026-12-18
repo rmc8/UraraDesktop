@@ -71,6 +71,7 @@ export interface WirePost {
   bookmarked: boolean;
   isReply?: boolean;
   isRepost?: boolean;
+  repostedBy?: string | null;
   likeUri?: string | null;
   repostUri?: string | null;
 }
@@ -155,6 +156,7 @@ export function mapWirePost(post: WirePost): TimelinePost {
     bookmarked: post.bookmarked,
     isReply: post.isReply,
     isRepost: post.isRepost,
+    repostedBy: post.repostedBy ?? null,
     likeUri: post.likeUri,
     repostUri: post.repostUri,
   };

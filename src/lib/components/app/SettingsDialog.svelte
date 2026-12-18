@@ -54,9 +54,14 @@
   import { clearFeedCache } from "$lib/state/timeline.svelte";
   import {
     addLocalMutedKeyword,
+    addLocalMutedRegex,
+    addRepostMutedActor,
     localPrefs,
     removeLocalMutedKeyword,
+    removeLocalMutedRegex,
+    removeRepostMutedActor,
     setLocalPref,
+    toggleContentLanguage,
   } from "$lib/state/localPrefs.svelte";
   import {
     addMutedWord,
@@ -124,6 +129,9 @@
 
   let mutedDraft = $state("");
   let localKeywordDraft = $state("");
+  let regexDraft = $state("");
+  let regexError = $state(false);
+  let repostActorDraft = $state("");
   let appPasswordName = $state("");
 
   const localToggleRows: {
@@ -191,6 +199,9 @@
     { tab: "content", labelKey: "settings.local.autoTranslate" },
     { tab: "content", labelKey: "settings.local.translationLanguage" },
     { tab: "content", labelKey: "settings.local.defaultPostLanguage" },
+    { tab: "content", labelKey: "settings.local.contentLanguages" },
+    { tab: "content", labelKey: "settings.local.regexMutes" },
+    { tab: "content", labelKey: "settings.local.repostMutes" },
     { tab: "content", labelKey: "settings.local.keywordMutes" },
     { tab: "moderation", labelKey: "moderation.labelersTitle" },
     { tab: "moderation", labelKey: "moderation.muted" },
@@ -390,6 +401,26 @@
     if (!value) return;
     addLocalMutedKeyword(value);
     localKeywordDraft = "";
+  }
+
+  function submitLocalRegex(event: SubmitEvent) {
+    event.preventDefault();
+    const value = regexDraft.trim();
+    if (!value) return;
+    if (!addLocalMutedRegex(value)) {
+      regexError = true;
+      return;
+    }
+    regexError = false;
+    regexDraft = "";
+  }
+
+  function submitRepostActor(event: SubmitEvent) {
+    event.preventDefault();
+    const value = repostActorDraft.trim();
+    if (!value) return;
+    addRepostMutedActor(value);
+    repostActorDraft = "";
   }
 
   async function submitAppPassword(event: SubmitEvent) {
@@ -1031,6 +1062,136 @@
               {/each}
             </select>
           </div>
+          <div
+            class="flex flex-col gap-1.5 rounded-lg border border-line px-3 py-2"
+          >
+            <span class="text-sm text-ink">
+              {t("settings.local.contentLanguages")}
+            </span>
+            <span class="text-xs leading-relaxed text-ink-faint">
+              {t("settings.local.contentLanguagesDescription")}
+            </span>
+            <div class="flex flex-wrap gap-1.5">
+              {#each LANGUAGE_OPTIONS.filter((option) => option.id) as option (option.id)}
+                <button
+                  type="button"
+                  aria-pressed={localPrefs.contentLanguages.includes(option.id)}
+                  onclick={() => toggleContentLanguage(option.id)}
+                  class={cn(
+                    "h-7 rounded-md border px-2 text-xs transition-colors",
+                    localPrefs.contentLanguages.includes(option.id)
+                      ? "border-brand bg-brand-soft text-brand"
+                      : "border-line bg-panel text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {t(option.labelKey)}
+                </button>
+              {/each}
+            </div>
+          </div>
+        </section>
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.local.regexMutes")}
+          </h2>
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.local.regexMutesDescription")}
+          </p>
+          <form onsubmit={submitLocalRegex} class="flex items-center gap-2">
+            <Input
+              bind:value={regexDraft}
+              placeholder={t("settings.local.regexPlaceholder")}
+              aria-label={t("settings.local.regexPlaceholder")}
+              class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!regexDraft.trim()}
+              class="h-9 shrink-0 rounded-lg px-3 text-sm"
+            >
+              {t("settings.muted.add")}
+            </Button>
+          </form>
+          {#if regexError}
+            <p class="text-xs leading-relaxed text-danger">
+              {t("settings.local.regexInvalid")}
+            </p>
+          {/if}
+          {#if localPrefs.localMutedRegexes.length === 0}
+            <p class="text-xs text-ink-faint">
+              {t("settings.local.regexEmpty")}
+            </p>
+          {:else}
+            <div class="flex flex-col gap-1">
+              {#each localPrefs.localMutedRegexes as pattern (pattern)}
+                <div
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                >
+                  <span class="min-w-0 flex-1 truncate font-mono text-xs text-ink">
+                    {pattern}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => removeLocalMutedRegex(pattern)}
+                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
+                  >
+                    {t("settings.muted.remove")}
+                  </Button>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </section>
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.local.repostMutes")}
+          </h2>
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.local.repostMutesDescription")}
+          </p>
+          <form onsubmit={submitRepostActor} class="flex items-center gap-2">
+            <Input
+              bind:value={repostActorDraft}
+              placeholder={t("settings.local.repostPlaceholder")}
+              aria-label={t("settings.local.repostPlaceholder")}
+              class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!repostActorDraft.trim()}
+              class="h-9 shrink-0 rounded-lg px-3 text-sm"
+            >
+              {t("settings.muted.add")}
+            </Button>
+          </form>
+          {#if localPrefs.repostMutedActors.length === 0}
+            <p class="text-xs text-ink-faint">
+              {t("settings.local.repostEmpty")}
+            </p>
+          {:else}
+            <div class="flex flex-col gap-1">
+              {#each localPrefs.repostMutedActors as actor (actor)}
+                <div
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                >
+                  <span class="min-w-0 flex-1 truncate text-sm text-ink">
+                    @{actor}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => removeRepostMutedActor(actor)}
+                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
+                  >
+                    {t("settings.muted.remove")}
+                  </Button>
+                </div>
+              {/each}
+            </div>
+          {/if}
         </section>
       {:else if settingsUi.tab === "shortcuts"}
         <section class="flex flex-col gap-2">

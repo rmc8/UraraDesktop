@@ -63,3 +63,50 @@ export function removeLocalMutedKeyword(keyword: string): void {
   );
   persistPrefs();
 }
+
+export function addLocalMutedRegex(raw: string): boolean {
+  const pattern = raw.trim();
+  if (!pattern || pattern.length > 200) return false;
+  try {
+    new RegExp(pattern, "iu");
+  } catch {
+    return false;
+  }
+  if (localPrefs.localMutedRegexes.includes(pattern)) return false;
+  if (localPrefs.localMutedRegexes.length >= 50) return false;
+  localPrefs.localMutedRegexes = [...localPrefs.localMutedRegexes, pattern];
+  persistPrefs();
+  return true;
+}
+
+export function removeLocalMutedRegex(pattern: string): void {
+  localPrefs.localMutedRegexes = localPrefs.localMutedRegexes.filter(
+    (item) => item !== pattern,
+  );
+  persistPrefs();
+}
+
+export function addRepostMutedActor(raw: string): boolean {
+  const actor = raw.trim().replace(/^@/, "").toLocaleLowerCase();
+  if (!actor || actor.length > 100) return false;
+  if (localPrefs.repostMutedActors.includes(actor)) return false;
+  if (localPrefs.repostMutedActors.length >= 100) return false;
+  localPrefs.repostMutedActors = [...localPrefs.repostMutedActors, actor];
+  persistPrefs();
+  return true;
+}
+
+export function removeRepostMutedActor(actor: string): void {
+  localPrefs.repostMutedActors = localPrefs.repostMutedActors.filter(
+    (item) => item !== actor,
+  );
+  persistPrefs();
+}
+
+export function toggleContentLanguage(language: string): void {
+  const selected = localPrefs.contentLanguages.includes(language);
+  localPrefs.contentLanguages = selected
+    ? localPrefs.contentLanguages.filter((item) => item !== language)
+    : [...localPrefs.contentLanguages, language].slice(0, 20);
+  persistPrefs();
+}

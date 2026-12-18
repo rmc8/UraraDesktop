@@ -152,6 +152,8 @@ pub struct TimelinePost {
     pub is_reply: bool,
     pub is_repost: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub reposted_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub like_uri: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repost_uri: Option<String>,
