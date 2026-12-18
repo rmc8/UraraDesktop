@@ -10,13 +10,16 @@ import type {
   FeedViewSettings,
   MutedWord,
   NotificationPrefName,
+  PostInteractionSettings,
 } from "$lib/domain/settingsModel";
+import type { ReplyRestriction } from "$lib/domain/composeModel";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { errorText } from "$lib/state/errorText";
 
 export type SettingsTab =
   | "notifications"
   | "chat"
+  | "post"
   | "muted"
   | "display"
   | "content"
@@ -38,6 +41,7 @@ export const settingsState = $state<{
   pending: string | null;
   notificationPrefs: AppNotificationPrefs | null;
   chat: ChatSettings | null;
+  postInteraction: PostInteractionSettings | null;
   mutedWords: MutedWord[] | null;
   display: DisplaySettings | null;
   content: ContentSettings | null;
@@ -50,6 +54,7 @@ export const settingsState = $state<{
   pending: null,
   notificationPrefs: null,
   chat: null,
+  postInteraction: null,
   mutedWords: null,
   display: null,
   content: null,
@@ -68,6 +73,7 @@ export function clearSettings(): void {
   settingsState.pending = null;
   settingsState.notificationPrefs = null;
   settingsState.chat = null;
+  settingsState.postInteraction = null;
   settingsState.mutedWords = null;
   settingsState.display = null;
   settingsState.content = null;
@@ -89,9 +95,11 @@ export async function loadSettings(): Promise<void> {
     api.getContentSettings(),
     api.listAppPasswords(),
     api.getHiddenPosts(),
+    api.getPostInteractionPrefs(),
   ]);
   if (auth.status !== "ready" || auth.selection !== selection) return;
-  const [notif, chat, muted, display, content, passwords, hidden] = results;
+  const [notif, chat, muted, display, content, passwords, hidden, post] =
+    results;
   if (notif.status === "fulfilled") settingsState.notificationPrefs = notif.value;
   else
     settingsState.errors.notifications = formatError(
@@ -122,6 +130,9 @@ export async function loadSettings(): Promise<void> {
       "settings.loadError",
     );
   if (hidden.status === "fulfilled") settingsState.hiddenPosts = hidden.value;
+  if (post.status === "fulfilled") settingsState.postInteraction = post.value;
+  else
+    settingsState.errors.post = formatError(post.reason, "settings.loadError");
   settingsState.loaded = true;
   settingsState.loading = false;
 }
@@ -130,15 +141,17 @@ export async function loadSettings(): Promise<void> {
 export async function loadFilterSettings(): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
   const selection = auth.selection;
-  const [muted, content, hidden] = await Promise.allSettled([
+  const [muted, content, hidden, post] = await Promise.allSettled([
     api.getMutedWords(),
     api.getContentSettings(),
     api.getHiddenPosts(),
+    api.getPostInteractionPrefs(),
   ]);
   if (auth.status !== "ready" || auth.selection !== selection) return;
   if (muted.status === "fulfilled") settingsState.mutedWords = muted.value;
   if (content.status === "fulfilled") settingsState.content = content.value;
   if (hidden.status === "fulfilled") settingsState.hiddenPosts = hidden.value;
+  if (post.status === "fulfilled") settingsState.postInteraction = post.value;
 }
 
 /** Background load for notification preferences used by desktop notifications. */
@@ -208,6 +221,15 @@ export function addMutedWord(value: string): Promise<boolean> {
 export function removeMutedWord(word: MutedWord): Promise<boolean> {
   return runAction(`muted:${word.id || word.value}`, "muted", async () => {
     settingsState.mutedWords = await api.removeMutedWord(word.id || word.value);
+  });
+}
+
+export function setPostInteractionReplyRestriction(
+  replyRestriction: ReplyRestriction,
+): Promise<boolean> {
+  return runAction("post:reply", "post", async () => {
+    settingsState.postInteraction =
+      await api.updatePostInteractionPrefs(replyRestriction);
   });
 }
 

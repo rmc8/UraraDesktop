@@ -4,6 +4,7 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
   import { copyToClipboard } from "$lib/domain/clipboard";
+  import { REPLY_RESTRICTIONS } from "$lib/domain/composeModel";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import {
     CONTENT_LABELS,
@@ -33,6 +34,7 @@
     setAdultContentEnabled,
     setChatSettings,
     setContentLabelVisibility,
+    setPostInteractionReplyRestriction,
     setThreadSort,
     settingsState,
     settingsUi,
@@ -44,6 +46,7 @@
   const tabs: { id: SettingsTab; labelKey: string }[] = [
     { id: "notifications", labelKey: "settings.tabs.notifications" },
     { id: "chat", labelKey: "settings.tabs.chat" },
+    { id: "post", labelKey: "settings.tabs.post" },
     { id: "muted", labelKey: "settings.tabs.muted" },
     { id: "display", labelKey: "settings.tabs.display" },
     { id: "content", labelKey: "settings.tabs.content" },
@@ -304,6 +307,45 @@
               </div>
             </section>
           {/each}
+        {/if}
+      {:else if settingsUi.tab === "post"}
+        {#if settingsState.errors.post}
+          <p class="text-xs leading-relaxed text-danger">
+            {settingsState.errors.post}
+          </p>
+        {/if}
+        {#if settingsState.postInteraction}
+          {@const postPref = settingsState.postInteraction}
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.post.description")}
+          </p>
+          <section class="flex flex-col gap-2">
+            <h2 class="text-xs font-medium text-ink-muted">
+              {t("settings.post.defaultReply")}
+            </h2>
+            <div
+              class="grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel-2 p-1"
+              role="group"
+              aria-label={t("settings.post.defaultReply")}
+            >
+              {#each REPLY_RESTRICTIONS as option (option.id)}
+                <button
+                  type="button"
+                  aria-pressed={postPref.replyRestriction === option.id}
+                  onclick={() =>
+                    void setPostInteractionReplyRestriction(option.id)}
+                  class={cn(
+                    "h-8 rounded-md px-2 text-xs transition-colors",
+                    postPref.replyRestriction === option.id
+                      ? "bg-brand-soft font-medium text-brand"
+                      : "text-ink-muted hover:bg-canvas hover:text-ink",
+                  )}
+                >
+                  {t(option.labelKey)}
+                </button>
+              {/each}
+            </div>
+          </section>
         {/if}
       {:else if settingsUi.tab === "muted"}
         {#if settingsState.errors.muted}

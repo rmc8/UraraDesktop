@@ -4,6 +4,8 @@ use atrium_api::types::{TryIntoUnknown, Unknown};
 use serde::{Deserialize, Serialize};
 
 const POLL_COLLECTION: &str = "tech.tokimeki.poll.poll";
+const THREADGATE_COLLECTION: &str = "app.bsky.feed.threadgate";
+const REPLY_RESTRICTIONS: [&str; 4] = ["everyone", "following", "mentioned", "nobody"];
 const POLL_OPTIONS_MIN: usize = 2;
 const POLL_OPTIONS_MAX: usize = 4;
 const POLL_OPTION_MAX_CHARS: usize = 80;
@@ -319,6 +321,60 @@ pub(super) fn build_post_record(
     build_post_record_with_poll(text, reply_root, reply_parent, quote, facets, images, None)
 }
 
+pub(super) fn validate_langs(langs: Option<&[String]>) -> Result<Vec<String>, String> {
+    let mut cleaned = Vec::new();
+    for raw in langs.unwrap_or(&[]) {
+        let lang = raw.trim();
+        if lang.is_empty() {
+            continue;
+        }
+        if lang.len() > 35
+            || !lang
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+        {
+            return Err("invalid post language".into());
+        }
+        if !cleaned.iter().any(|item| item == lang) {
+            cleaned.push(lang.to_string());
+        }
+    }
+    Ok(cleaned)
+}
+
+pub(super) fn build_threadgate_record(
+    post_uri: &str,
+    reply_restriction: &str,
+) -> Result<Unknown, String> {
+    validate_post_uri(post_uri)?;
+    if !REPLY_RESTRICTIONS.contains(&reply_restriction) {
+        return Err("invalid reply restriction".into());
+    }
+    let mut record = serde_json::json!({
+        "$type": THREADGATE_COLLECTION,
+        "post": post_uri,
+        "createdAt": Datetime::now().as_str(),
+    });
+    match reply_restriction {
+        "nobody" => {
+            record["allow"] = serde_json::json!([]);
+        }
+        "following" => {
+            record["allow"] = serde_json::json!([{
+                "$type": "app.bsky.feed.threadgate#followingRule",
+            }]);
+        }
+        "mentioned" => {
+            record["allow"] = serde_json::json!([{
+                "$type": "app.bsky.feed.threadgate#mentionRule",
+            }]);
+        }
+        _ => {}
+    }
+    record.try_into_unknown().map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
 pub(super) fn build_post_record_with_poll(
     text: &str,
     reply_root: Option<&PostReference>,
@@ -327,6 +383,29 @@ pub(super) fn build_post_record_with_poll(
     facets: Vec<serde_json::Value>,
     images: &[UploadedImage],
     poll_embed: Option<serde_json::Value>,
+) -> Result<Unknown, String> {
+    build_post_record_with_options(
+        text,
+        reply_root,
+        reply_parent,
+        quote,
+        facets,
+        images,
+        poll_embed,
+        &[],
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn build_post_record_with_options(
+    text: &str,
+    reply_root: Option<&PostReference>,
+    reply_parent: Option<&PostReference>,
+    quote: Option<&PostReference>,
+    facets: Vec<serde_json::Value>,
+    images: &[UploadedImage],
+    poll_embed: Option<serde_json::Value>,
+    langs: &[String],
 ) -> Result<Unknown, String> {
     if images.len() > MAX_POST_IMAGES {
         return Err("too many images".into());
@@ -348,6 +427,9 @@ pub(super) fn build_post_record_with_poll(
     });
     if !facets.is_empty() {
         record["facets"] = serde_json::Value::Array(facets);
+    }
+    if !langs.is_empty() {
+        record["langs"] = serde_json::json!(langs);
     }
     match (reply_root, reply_parent) {
         (Some(root), Some(parent)) => {
@@ -482,6 +564,7 @@ pub(super) fn build_poll_record(
 }
 
 /// Create a new post, reply, or quote for the active account.
+#[allow(clippy::too_many_arguments)]
 ///
 /// # Errors
 ///
@@ -495,11 +578,23 @@ pub async fn create_post(
     quote: Option<&PostReference>,
     images: &[PostImageInput],
     poll: Option<&PollInput>,
+    langs: Option<&[String]>,
+    reply_restriction: Option<&str>,
 ) -> Result<CreatedPost, AppError> {
     let text = text.trim();
     if images.len() > MAX_POST_IMAGES {
         return Err(AppError::Compose("too many images".into()));
     }
+    let langs = validate_langs(langs).map_err(AppError::Compose)?;
+    let reply_restriction = reply_restriction.map(str::trim).unwrap_or("everyone");
+    if !REPLY_RESTRICTIONS.contains(&reply_restriction) {
+        return Err(AppError::Compose("invalid reply restriction".into()));
+    }
+    let gate_restriction = if reply_root.is_none() && reply_restriction != "everyone" {
+        Some(reply_restriction)
+    } else {
+        None
+    };
     if text.is_empty() && quote.is_none() && images.is_empty() && poll.is_none() {
         return Err(AppError::Compose("post text is empty".into()));
     }
@@ -531,7 +626,7 @@ pub async fn create_post(
     let poll_embed = poll_plan
         .as_ref()
         .map(|(_, url, options, _)| build_poll_embed(url, options));
-    let record = build_post_record_with_poll(
+    let record = build_post_record_with_options(
         text,
         reply_root,
         reply_parent,
@@ -539,6 +634,7 @@ pub async fn create_post(
         facets,
         &uploaded,
         poll_embed,
+        &langs,
     )
     .map_err(AppError::Compose)?;
     let collection =
@@ -557,6 +653,36 @@ pub async fn create_post(
         .map_err(AppError::Compose)?;
     let post_uri = output.uri;
     let post_cid = output.cid.as_ref().to_string();
+    if let Some(restriction) = gate_restriction {
+        let gate_result = (|| -> Result<create_record::InputData, String> {
+            let collection = Nsid::new(THREADGATE_COLLECTION.into()).map_err(|e| e.to_string())?;
+            let record = build_threadgate_record(&post_uri, restriction)?;
+            let rkey = post_uri
+                .rsplit('/')
+                .next()
+                .ok_or_else(|| "missing post rkey".to_string())?;
+            let rkey = RecordKey::new(rkey.to_string()).map_err(|e| e.to_string())?;
+            Ok(create_record::InputData {
+                collection,
+                record,
+                repo: did.clone().into(),
+                rkey: Some(rkey),
+                swap_commit: None,
+                validate: None,
+            })
+        })();
+        let gate_input = match gate_result {
+            Ok(input) => input,
+            Err(error) => {
+                let _ = super::delete_own_record(agent, &post_uri, POST_COLLECTION).await;
+                return Err(AppError::Compose(error));
+            }
+        };
+        if let Err(error) = agent.create_record(gate_input.into()).await {
+            let _ = super::delete_own_record(agent, &post_uri, POST_COLLECTION).await;
+            return Err(AppError::Compose(error));
+        }
+    }
     if let Some((poll_rkey, poll_url, options, ends_at)) = poll_plan {
         let poll_result = (|| -> Result<create_record::InputData, String> {
             let collection = Nsid::new(POLL_COLLECTION.into()).map_err(|e| e.to_string())?;

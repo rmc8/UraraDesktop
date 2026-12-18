@@ -1,7 +1,8 @@
 use super::follow::build_follow_record;
 use super::post::{
     FacetCandidate, UploadedImage, build_poll_record, build_post_record,
-    build_post_record_with_poll, decode_image, find_facets,
+    build_post_record_with_poll, build_threadgate_record, decode_image, find_facets,
+    validate_langs,
 };
 use super::standard_site::build_standard_site_record;
 use super::*;
@@ -308,4 +309,37 @@ fn only_deletes_own_records_from_expected_collection() {
 
     let other = Did::new("did:plc:bob".into()).unwrap();
     assert!(own_record_target(POST_URI, "app.bsky.feed.post", &other).is_err());
+}
+
+#[test]
+fn builds_threadgate_records_for_reply_restrictions() {
+    let following =
+        serde_json::to_value(build_threadgate_record(POST_URI, "following").unwrap()).unwrap();
+    assert_eq!(following["$type"], "app.bsky.feed.threadgate");
+    assert_eq!(following["post"], POST_URI);
+    assert_eq!(
+        following["allow"][0]["$type"],
+        "app.bsky.feed.threadgate#followingRule"
+    );
+    let mentioned =
+        serde_json::to_value(build_threadgate_record(POST_URI, "mentioned").unwrap()).unwrap();
+    assert_eq!(
+        mentioned["allow"][0]["$type"],
+        "app.bsky.feed.threadgate#mentionRule"
+    );
+    let nobody =
+        serde_json::to_value(build_threadgate_record(POST_URI, "nobody").unwrap()).unwrap();
+    assert_eq!(nobody["allow"], serde_json::json!([]));
+    let everyone =
+        serde_json::to_value(build_threadgate_record(POST_URI, "everyone").unwrap()).unwrap();
+    assert!(everyone.get("allow").is_none());
+    assert!(build_threadgate_record(POST_URI, "invalid").is_err());
+}
+
+#[test]
+fn validates_post_languages() {
+    let langs = validate_langs(Some(&["ja".into(), "en".into(), "ja".into()])).unwrap();
+    assert_eq!(langs, vec!["ja".to_string(), "en".to_string()]);
+    assert_eq!(validate_langs(None).unwrap(), Vec::<String>::new());
+    assert!(validate_langs(Some(&["bad lang".into()])).is_err());
 }

@@ -661,6 +661,7 @@ async fn toggle_standard_site_reaction(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn create_post(
     text: String,
     reply_root: Option<actions::PostReference>,
@@ -668,6 +669,8 @@ async fn create_post(
     quote: Option<actions::PostReference>,
     images: Option<Vec<actions::PostImageInput>>,
     poll: Option<actions::PollInput>,
+    langs: Option<Vec<String>>,
+    reply_restriction: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<actions::CreatedPost, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
@@ -680,6 +683,8 @@ async fn create_post(
         quote.as_ref(),
         images.as_deref().unwrap_or(&[]),
         poll.as_ref(),
+        langs.as_deref(),
+        reply_restriction.as_deref(),
     )
     .await
 }
@@ -786,6 +791,25 @@ async fn remove_muted_word(
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     settings::remove_muted_word(&agent, &id_or_value).await
+}
+
+#[tauri::command]
+async fn get_post_interaction_prefs(
+    state: State<'_, AppState>,
+) -> Result<settings::PostInteractionSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_post_interaction_settings(&agent).await
+}
+
+#[tauri::command]
+async fn update_post_interaction_prefs(
+    reply_restriction: String,
+    state: State<'_, AppState>,
+) -> Result<settings::PostInteractionSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_post_interaction_settings(&agent, &reply_restriction).await
 }
 
 #[tauri::command]
@@ -997,6 +1021,8 @@ pub fn run() {
             get_muted_words,
             add_muted_word,
             remove_muted_word,
+            get_post_interaction_prefs,
+            update_post_interaction_prefs,
             get_hidden_posts,
             hide_post,
             unhide_post,

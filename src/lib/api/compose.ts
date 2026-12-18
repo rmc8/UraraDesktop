@@ -4,6 +4,7 @@ import type {
   ComposePollPayload,
   CreatedPost,
   PostRef,
+  ReplyRestriction,
 } from "$lib/domain/composeModel";
 
 export interface CreatePostInput {
@@ -13,6 +14,8 @@ export interface CreatePostInput {
   quote: PostRef | null;
   images: ComposeImage[];
   poll?: ComposePollPayload | null;
+  langs?: string[];
+  replyRestriction?: ReplyRestriction;
 }
 
 export function createPost(input: CreatePostInput): Promise<CreatedPost> {
@@ -23,6 +26,12 @@ export function createPost(input: CreatePostInput): Promise<CreatedPost> {
     quote: input.quote,
     images: input.images,
   };
+  if (input.langs && input.langs.length > 0) {
+    args.langs = input.langs;
+  }
+  if (input.replyRestriction) {
+    args.replyRestriction = input.replyRestriction;
+  }
   if (input.poll) {
     args.poll = { options: input.poll.options, endsAt: input.poll.endsAt };
   }

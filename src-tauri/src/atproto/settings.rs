@@ -2,9 +2,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atrium_api::app::bsky::actor::defs::{
     AdultContentPrefData, ContentLabelPrefData, FeedViewPrefData, HiddenPostsPrefData,
-    MutedWordData, MutedWordsPrefData, PreferencesItem, ThreadViewPrefData,
+    MutedWordData, MutedWordsPrefData, PostInteractionSettingsPrefData,
+    PostInteractionSettingsPrefThreadgateAllowRulesItem, PreferencesItem, ThreadViewPrefData,
 };
 use atrium_api::app::bsky::actor::get_preferences;
+use atrium_api::app::bsky::feed::threadgate::{FollowingRuleData, MentionRuleData};
 use atrium_api::app::bsky::notification::defs::{
     FilterablePreference, FilterablePreferenceData, Preferences as NotificationPreferences,
 };
@@ -781,6 +783,116 @@ pub async fn update_content_label_pref(
         .await
         .map_err(AppError::Settings)?;
     fetch_content_settings(agent).await
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostInteractionSettings {
+    pub reply_restriction: String,
+}
+
+const REPLY_RESTRICTIONS: [&str; 4] = ["everyone", "following", "mentioned", "nobody"];
+
+fn reply_restriction_from_rules(
+    rules: Option<&Vec<Union<PostInteractionSettingsPrefThreadgateAllowRulesItem>>>,
+) -> String {
+    let Some(rules) = rules else {
+        return "everyone".to_string();
+    };
+    if rules.is_empty() {
+        return "nobody".to_string();
+    }
+    for rule in rules {
+        if let Union::Refs(item) = rule {
+            match item {
+                PostInteractionSettingsPrefThreadgateAllowRulesItem::AppBskyFeedThreadgateFollowingRule(_) => {
+                    return "following".to_string();
+                }
+                PostInteractionSettingsPrefThreadgateAllowRulesItem::AppBskyFeedThreadgateMentionRule(_) => {
+                    return "mentioned".to_string();
+                }
+                _ => {}
+            }
+        }
+    }
+    "everyone".to_string()
+}
+
+/// Fetch the default post interaction settings.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_post_interaction_settings(
+    agent: &ViewerAgent,
+) -> Result<PostInteractionSettings, AppError> {
+    let preferences = load_preferences(agent).await?;
+    let mut reply_restriction = "everyone".to_string();
+    for preference in &preferences {
+        if let Union::Refs(PreferencesItem::PostInteractionSettingsPref(pref)) = preference {
+            reply_restriction =
+                reply_restriction_from_rules(pref.data.threadgate_allow_rules.as_ref());
+        }
+    }
+    Ok(PostInteractionSettings { reply_restriction })
+}
+
+/// Update the default reply restriction for new posts.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the restriction is invalid or the request fails.
+pub async fn update_post_interaction_settings(
+    agent: &ViewerAgent,
+    reply_restriction: &str,
+) -> Result<PostInteractionSettings, AppError> {
+    let reply_restriction =
+        validate_choice(reply_restriction, &REPLY_RESTRICTIONS, "reply restriction")?;
+    let preferences = load_preferences(agent).await?;
+    let mut postgate_embedding_rules = None;
+    for preference in &preferences {
+        if let Union::Refs(PreferencesItem::PostInteractionSettingsPref(pref)) = preference {
+            postgate_embedding_rules = pref.data.postgate_embedding_rules.clone();
+        }
+    }
+    let threadgate_allow_rules = match reply_restriction {
+        "nobody" => Some(Vec::new()),
+        "following" => Some(vec![Union::Refs(
+            PostInteractionSettingsPrefThreadgateAllowRulesItem::AppBskyFeedThreadgateFollowingRule(
+                Box::new(FollowingRuleData {}.into()),
+            ),
+        )]),
+        "mentioned" => Some(vec![Union::Refs(
+            PostInteractionSettingsPrefThreadgateAllowRulesItem::AppBskyFeedThreadgateMentionRule(
+                Box::new(MentionRuleData {}.into()),
+            ),
+        )]),
+        _ => None,
+    };
+    let replacement = Union::Refs(PreferencesItem::PostInteractionSettingsPref(Box::new(
+        PostInteractionSettingsPrefData {
+            postgate_embedding_rules,
+            threadgate_allow_rules,
+        }
+        .into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| {
+            matches!(
+                preference,
+                Union::Refs(PreferencesItem::PostInteractionSettingsPref(_))
+            )
+        },
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    fetch_post_interaction_settings(agent).await
 }
 
 /// List app passwords for the active account.

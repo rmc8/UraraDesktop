@@ -1,5 +1,29 @@
 export type ComposeMode = "new" | "reply" | "quote";
 
+export type ReplyRestriction = "everyone" | "following" | "mentioned" | "nobody";
+
+export const REPLY_RESTRICTIONS: {
+  id: ReplyRestriction;
+  labelKey: string;
+}[] = [
+  { id: "everyone", labelKey: "compose.replyRestriction.everyone" },
+  { id: "following", labelKey: "compose.replyRestriction.following" },
+  { id: "mentioned", labelKey: "compose.replyRestriction.mentioned" },
+  { id: "nobody", labelKey: "compose.replyRestriction.nobody" },
+];
+
+export const LANGUAGE_OPTIONS: { id: string; labelKey: string }[] = [
+  { id: "", labelKey: "compose.lang.auto" },
+  { id: "ja", labelKey: "compose.lang.ja" },
+  { id: "en", labelKey: "compose.lang.en" },
+  { id: "ko", labelKey: "compose.lang.ko" },
+  { id: "zh", labelKey: "compose.lang.zh" },
+  { id: "de", labelKey: "compose.lang.de" },
+  { id: "es", labelKey: "compose.lang.es" },
+  { id: "fr", labelKey: "compose.lang.fr" },
+  { id: "pt", labelKey: "compose.lang.pt" },
+];
+
 export interface PostRef {
   uri: string;
   cid: string;
@@ -35,6 +59,8 @@ export interface PublishOptions {
   replyRoot?: PostRef;
   replyParent?: PostRef;
   poll?: ComposePoll;
+  langs?: string[];
+  replyRestriction?: ReplyRestriction;
 }
 
 export const POLL_MAX_OPTIONS = 4;
@@ -76,6 +102,8 @@ export interface StoredDraft {
   threadParent?: PostRef | null;
   threadActive?: boolean;
   poll?: ComposePoll | null;
+  langs?: string[];
+  replyRestriction?: ReplyRestriction;
 }
 
 function storedImage(value: unknown): StoredDraftImage | null {
@@ -118,6 +146,14 @@ export function parseStoredDraft(raw: string | null): StoredDraft {
       data.poll && typeof data.poll === "object"
         ? (data.poll as ComposePoll)
         : null;
+    const langs = Array.isArray(data.langs)
+      ? data.langs.filter((item): item is string => typeof item === "string")
+      : undefined;
+    const replyRestriction = (["everyone", "following", "mentioned", "nobody"] as const).includes(
+      data.replyRestriction as ReplyRestriction,
+    )
+      ? (data.replyRestriction as ReplyRestriction)
+      : undefined;
     return {
       text: typeof data.text === "string" ? data.text : "",
       images,
@@ -125,6 +161,8 @@ export function parseStoredDraft(raw: string | null): StoredDraft {
       threadParent: storedRef(data.threadParent),
       threadActive: Boolean(data.threadActive),
       poll,
+      langs,
+      replyRestriction,
     };
   } catch {
     return { text: raw };

@@ -8,7 +8,9 @@ import type {
   DisplaySettings,
   MutedWord,
   NotificationPrefName,
+  PostInteractionSettings,
 } from "$lib/domain/settingsModel";
+import type { ReplyRestriction } from "$lib/domain/composeModel";
 
 export function getChatSettings(): Promise<ChatSettings> {
   return invoke<ChatSettings>("get_chat_settings");
@@ -47,6 +49,18 @@ export function addMutedWord(value: string): Promise<MutedWord[]> {
 
 export function removeMutedWord(idOrValue: string): Promise<MutedWord[]> {
   return invoke<MutedWord[]>("remove_muted_word", { idOrValue });
+}
+
+export function getPostInteractionPrefs(): Promise<PostInteractionSettings> {
+  return invoke<PostInteractionSettings>("get_post_interaction_prefs");
+}
+
+export function updatePostInteractionPrefs(
+  replyRestriction: ReplyRestriction,
+): Promise<PostInteractionSettings> {
+  return invoke<PostInteractionSettings>("update_post_interaction_prefs", {
+    replyRestriction,
+  });
 }
 
 export function getHiddenPosts(): Promise<string[]> {

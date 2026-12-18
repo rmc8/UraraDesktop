@@ -1,4 +1,10 @@
+import type { ReplyRestriction } from "$lib/domain/composeModel";
+
 export type AllowIncoming = "all" | "following" | "none";
+
+export interface PostInteractionSettings {
+  replyRestriction: ReplyRestriction;
+}
 
 export interface ChatSettings {
   allowIncoming: AllowIncoming;

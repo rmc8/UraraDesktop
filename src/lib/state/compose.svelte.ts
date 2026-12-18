@@ -227,6 +227,8 @@ export async function publishPost(
       quote: quote ?? null,
       images,
       poll,
+      langs: options.langs && options.langs.length > 0 ? options.langs : undefined,
+      replyRestriction: options.replyRestriction,
     });
     if (auth.status !== "ready" || auth.selection !== selection) {
       return created;

@@ -16,15 +16,19 @@
   import { auth } from "$lib/state/auth.svelte";
   import { publishPost } from "$lib/state/compose.svelte";
   import {
+    LANGUAGE_OPTIONS,
     POLL_DURATIONS,
     POLL_MAX_OPTIONS,
+    REPLY_RESTRICTIONS,
     type ComposeImage,
     type ComposeMode,
     type PollDuration,
     type PostRef,
+    type ReplyRestriction,
     type StoredDraft,
     type StoredDraftImage,
   } from "$lib/domain/composeModel";
+  import { settingsState } from "$lib/state/settings.svelte";
   import {
     draftsState,
     loadDrafts,
@@ -78,6 +82,9 @@
   let pollActive = $state(false);
   let pollOptions = $state<string[]>(["", ""]);
   let pollDuration = $state<PollDuration>("1d");
+  let replyRestriction = $state<ReplyRestriction>("everyone");
+  let postLang = $state("");
+  let appliedPostDefaults = false;
   let restoring = $state(false);
   let draftId = $state("");
   let draftsOpen = $state(false);
@@ -98,6 +105,14 @@
   const altMissing = $derived(
     images.length > 0 && images.some((image) => !image.alt.trim()),
   );
+  const showPostSettings = $derived(mode !== "reply" && !threadRoot);
+
+  $effect(() => {
+    const pref = settingsState.postInteraction?.replyRestriction;
+    if (!pref || appliedPostDefaults) return;
+    appliedPostDefaults = true;
+    replyRestriction = pref;
+  });
   const canSubmit = $derived(
     !submitting &&
       length <= maxLength &&
@@ -179,6 +194,8 @@
       poll: pollActive
         ? { options: [...pollOptions], duration: pollDuration }
         : null,
+      langs: postLang ? [postLang] : [],
+      replyRestriction,
     };
   }
 
@@ -210,6 +227,11 @@
         ? stored.poll.options.slice(0, POLL_MAX_OPTIONS)
         : ["", ""];
     pollDuration = stored.poll?.duration ?? "1d";
+    replyRestriction =
+      stored.replyRestriction ??
+      settingsState.postInteraction?.replyRestriction ??
+      "everyone";
+    postLang = stored.langs?.[0] ?? "";
     error = null;
     imageError = null;
     clearImages();
@@ -381,6 +403,9 @@
     threadRoot = null;
     threadParent = null;
     threadActive = false;
+    replyRestriction =
+      settingsState.postInteraction?.replyRestriction ?? "everyone";
+    postLang = "";
     draftId = newDraftId();
     onSubmitted?.();
   }
@@ -411,6 +436,12 @@
         images: payloadImages,
         ...thread,
         poll,
+        ...(showPostSettings
+          ? {
+              langs: postLang ? [postLang] : undefined,
+              replyRestriction,
+            }
+          : {}),
       });
       draft = "";
       clearImages();
@@ -612,6 +643,40 @@
         <p class="mt-1 text-xs leading-relaxed text-danger">
           {t("compose.error", { detail: error.detail ?? "" })}
         </p>
+      {/if}
+      {#if showPostSettings}
+        <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+          <label class="flex items-center gap-2">
+            <span>{t("compose.replyRestriction")}</span>
+            <select
+              value={replyRestriction}
+              disabled={submitting}
+              aria-label={t("compose.replyRestriction")}
+              onchange={(event) =>
+                (replyRestriction = event.currentTarget
+                  .value as ReplyRestriction)}
+              class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+            >
+              {#each REPLY_RESTRICTIONS as option (option.id)}
+                <option value={option.id}>{t(option.labelKey)}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="flex items-center gap-2">
+            <span>{t("compose.language")}</span>
+            <select
+              value={postLang}
+              disabled={submitting}
+              aria-label={t("compose.language")}
+              onchange={(event) => (postLang = event.currentTarget.value)}
+              class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+            >
+              {#each LANGUAGE_OPTIONS as option (option.id)}
+                <option value={option.id}>{t(option.labelKey)}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
       {/if}
       <div class="mt-2 flex items-center gap-2">
         <input
