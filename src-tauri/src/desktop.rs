@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
@@ -8,6 +9,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{
     App, AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Window, WindowEvent,
 };
+use tauri_plugin_notification::NotificationExt;
 
 const MIN_WIDTH: u32 = 760;
 const MIN_HEIGHT: u32 = 560;
@@ -21,9 +23,19 @@ struct WindowGeometry {
 }
 
 static GEOMETRY: OnceLock<Mutex<Option<WindowGeometry>>> = OnceLock::new();
+static NOTIFICATION_TARGETS: OnceLock<Mutex<HashMap<i32, String>>> = OnceLock::new();
 
 fn geometry_cell() -> &'static Mutex<Option<WindowGeometry>> {
     GEOMETRY.get_or_init(|| Mutex::new(None))
+}
+
+fn notification_targets() -> &'static Mutex<HashMap<i32, String>> {
+    NOTIFICATION_TARGETS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[derive(Clone, Serialize)]
+struct NotificationOpenPayload {
+    target: String,
 }
 
 fn state_path(app: &AppHandle) -> Option<PathBuf> {
@@ -246,6 +258,74 @@ fn setup_tray(app: &mut App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Update the tray title and tooltip with the total unread count.
+pub fn set_tray_unread(app: &AppHandle, count: u32) {
+    let Some(tray) = app.tray_by_id("main-tray") else {
+        return;
+    };
+    let title = if count > 0 {
+        Some(if count > 99 {
+            " 99+".to_string()
+        } else {
+            format!(" {count}")
+        })
+    } else {
+        None
+    };
+    let _ = tray.set_title(title);
+    let tooltip = if count > 0 {
+        format!("Urara ({count})")
+    } else {
+        "Urara".to_string()
+    };
+    let _ = tray.set_tooltip(Some(tooltip));
+}
+
+/// Show a desktop notification and remember where a click should navigate.
+pub fn show_desktop_notification(
+    app: &AppHandle,
+    id: i32,
+    title: &str,
+    body: &str,
+    target: &str,
+) -> Result<(), String> {
+    if let Ok(mut targets) = notification_targets().lock() {
+        if targets.len() >= 64 {
+            targets.clear();
+        }
+        targets.insert(id, target.to_string());
+    }
+    app.notification()
+        .builder()
+        .id(id)
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|error| error.to_string())
+}
+
+fn setup_notifications(app: &mut App) {
+    let app_handle = app.app_handle().clone();
+    let result = app_handle.clone().notification().on_action(move |action| {
+        if action.action_id() != "tap" {
+            return;
+        }
+        let Some(notification) = action.notification() else {
+            return;
+        };
+        let target = notification_targets()
+            .lock()
+            .ok()
+            .and_then(|targets| targets.get(&notification.id()).cloned())
+            .unwrap_or_else(|| "notifications".to_string());
+        show_main_window(&app_handle);
+        let _ = app_handle.emit("notification://open", NotificationOpenPayload { target });
+    });
+    if let Err(error) = result {
+        eprintln!("failed to register notification actions: {error}");
+    }
+}
+
 pub fn init(app: &mut App) -> tauri::Result<()> {
     let saved = state_path(app.app_handle()).and_then(|path| {
         fs::read_to_string(path)
@@ -260,6 +340,7 @@ pub fn init(app: &mut App) -> tauri::Result<()> {
     }
     setup_menu(app)?;
     setup_tray(app)?;
+    setup_notifications(app);
     Ok(())
 }
 

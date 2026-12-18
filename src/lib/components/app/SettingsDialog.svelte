@@ -1,0 +1,576 @@
+<script lang="ts">
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import { Input } from "$lib/components/ui/input";
+  import { copyToClipboard } from "$lib/domain/clipboard";
+  import { settingsDialogClass } from "$lib/domain/dialogSize";
+  import {
+    CONTENT_LABELS,
+    CONTENT_VISIBILITIES,
+    NOTIFICATION_PREF_NAMES,
+    THREAD_SORTS,
+    labelVisibility,
+    type AllowIncoming,
+    type CreatedAppPassword,
+    type FeedViewSettings,
+  } from "$lib/domain/settingsModel";
+  import { formatRelativeTime } from "$lib/domain/time";
+  import { cn } from "$lib/domain/utils";
+  import { auth } from "$lib/state/auth.svelte";
+  import {
+    desktopNotifications,
+    sendTestDesktopNotification,
+    setDesktopNotificationsEnabled,
+  } from "$lib/state/desktopNotifications.svelte";
+  import { t } from "$lib/state/i18n.svelte";
+  import {
+    addMutedWord,
+    createAppPassword,
+    loadSettings,
+    removeMutedWord,
+    revokeAppPassword,
+    setAdultContentEnabled,
+    setChatSettings,
+    setContentLabelVisibility,
+    setThreadSort,
+    settingsState,
+    settingsUi,
+    updateFeedViewPref,
+    updateNotificationPref,
+    type SettingsTab,
+  } from "$lib/state/settings.svelte";
+
+  const tabs: { id: SettingsTab; labelKey: string }[] = [
+    { id: "notifications", labelKey: "settings.tabs.notifications" },
+    { id: "chat", labelKey: "settings.tabs.chat" },
+    { id: "muted", labelKey: "settings.tabs.muted" },
+    { id: "display", labelKey: "settings.tabs.display" },
+    { id: "content", labelKey: "settings.tabs.content" },
+    { id: "account", labelKey: "settings.tabs.account" },
+  ];
+
+  const allowOptions: { id: AllowIncoming; labelKey: string }[] = [
+    { id: "all", labelKey: "settings.chat.everyone" },
+    { id: "following", labelKey: "settings.chat.following" },
+    { id: "none", labelKey: "settings.chat.none" },
+  ];
+
+  const feedDisplayRows: {
+    key: keyof FeedViewSettings;
+    labelKey: string;
+  }[] = [
+    { key: "hideReplies", labelKey: "settings.display.hideReplies" },
+    { key: "hideReposts", labelKey: "settings.display.hideReposts" },
+    { key: "hideQuotePosts", labelKey: "settings.display.hideQuotes" },
+  ];
+
+  let mutedDraft = $state("");
+  let appPasswordName = $state("");
+  let createdPassword = $state<CreatedAppPassword | null>(null);
+  let copied = $state(false);
+
+  $effect(() => {
+    if (settingsUi.open && auth.status === "ready") {
+      void loadSettings();
+    }
+  });
+
+  async function submitMuted(event: SubmitEvent) {
+    event.preventDefault();
+    const value = mutedDraft.trim();
+    if (!value || settingsState.pending) return;
+    if (await addMutedWord(value)) mutedDraft = "";
+  }
+
+  async function submitAppPassword(event: SubmitEvent) {
+    event.preventDefault();
+    const name = appPasswordName.trim();
+    if (!name || settingsState.pending) return;
+    const created = await createAppPassword(name);
+    if (created) {
+      createdPassword = created;
+      appPasswordName = "";
+      copied = false;
+    }
+  }
+
+  async function copyPassword() {
+    if (!createdPassword) return;
+    copied = await copyToClipboard(createdPassword.password);
+  }
+</script>
+
+{#snippet toggle(
+  checked: boolean,
+  onToggle: () => void,
+  label: string,
+)}
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    onclick={onToggle}
+    class={cn(
+      "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors",
+      checked ? "border-brand bg-brand" : "border-line bg-panel-2",
+    )}
+  >
+    <span
+      class={cn(
+        "block size-3.5 rounded-full bg-canvas transition-transform",
+        checked ? "translate-x-[18px]" : "translate-x-[2px]",
+      )}
+    ></span>
+  </button>
+{/snippet}
+
+<Dialog.Root bind:open={settingsUi.open}>
+  <Dialog.Content class={settingsDialogClass("large")}>
+    <Dialog.Header>
+      <Dialog.Title>{t("settings.title")}</Dialog.Title>
+    </Dialog.Header>
+
+    <div
+      class="flex shrink-0 flex-wrap gap-1 border-b border-line pb-2"
+      role="tablist"
+      aria-label={t("settings.title")}
+    >
+      {#each tabs as tab (tab.id)}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={settingsUi.tab === tab.id}
+          onclick={() => (settingsUi.tab = tab.id)}
+          class={cn(
+            "h-8 rounded-lg px-3 text-xs transition-colors",
+            settingsUi.tab === tab.id
+              ? "bg-panel-2 font-medium text-ink"
+              : "text-ink-muted hover:bg-panel-2 hover:text-ink",
+          )}
+        >
+          {t(tab.labelKey)}
+        </button>
+      {/each}
+    </div>
+
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+      {#if auth.status === "ready" &&
+        (!settingsState.loaded || settingsState.loading)}
+        <div class="flex items-center gap-2 py-8 text-xs text-ink-faint">
+          <LoaderCircle class="size-4 animate-spin" />
+          {t("settings.loading")}
+        </div>
+      {:else if settingsUi.tab === "notifications"}
+        {#if settingsState.errors.notifications}
+          <p class="text-xs leading-relaxed text-danger">
+            {settingsState.errors.notifications}
+          </p>
+        {/if}
+
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.desktop.heading")}
+          </h2>
+          <div
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+          >
+            <div class="min-w-0">
+              <div class="text-sm text-ink">
+                {t("settings.desktop.enable")}
+              </div>
+              <div class="text-xs text-ink-faint">
+                {t("settings.desktop.description")}
+              </div>
+            </div>
+            {@render toggle(
+              desktopNotifications.enabled,
+              () =>
+                setDesktopNotificationsEnabled(!desktopNotifications.enabled),
+              t("settings.desktop.enable"),
+            )}
+          </div>
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              onclick={() => void sendTestDesktopNotification()}
+              class="h-8 rounded-lg border-line px-3 text-xs"
+            >
+              {t("settings.desktop.test")}
+            </Button>
+          </div>
+        </section>
+
+        <section class="flex flex-col gap-2">
+          <div>
+            <h2 class="text-xs font-medium text-ink-muted">
+              {t("settings.notifications.types")}
+            </h2>
+            <p class="text-xs text-ink-faint">
+              {t("settings.notifications.typesDescription")}
+            </p>
+          </div>
+          {#if settingsState.notificationPrefs}
+            <div class="flex flex-col gap-1">
+              {#each NOTIFICATION_PREF_NAMES as name (name)}
+                {@const pref = settingsState.notificationPrefs[name]}
+                <div
+                  class="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2"
+                >
+                  <span class="min-w-28 flex-1 text-sm text-ink">
+                    {t(`settings.notificationType.${name}`)}
+                  </span>
+                  <label class="flex items-center gap-2 text-xs text-ink-muted">
+                    <span>{t("settings.notifications.receive")}</span>
+                    {@render toggle(
+                      pref.list || pref.push,
+                      () =>
+                        void updateNotificationPref(name, {
+                          list: !(pref.list || pref.push),
+                          push: !(pref.list || pref.push),
+                        }),
+                      t("settings.notifications.receive"),
+                    )}
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-ink-muted">
+                    <span>{t("settings.notifications.from")}</span>
+                    <select
+                      value={pref.include}
+                      aria-label={t("settings.notifications.from")}
+                      onchange={(event) =>
+                        void updateNotificationPref(name, {
+                          include:
+                            event.currentTarget.value === "follows"
+                              ? "follows"
+                              : "all",
+                        })}
+                      class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+                    >
+                      <option value="all">{t("settings.fromEveryone")}</option>
+                      <option value="follows">
+                        {t("settings.fromFollows")}
+                      </option>
+                    </select>
+                  </label>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </section>
+      {:else if settingsUi.tab === "chat"}
+        {#if settingsState.errors.chat}
+          <p class="text-xs leading-relaxed text-danger">
+            {settingsState.errors.chat}
+          </p>
+        {/if}
+        <p class="text-xs leading-relaxed text-ink-faint">
+          {t("settings.chat.description")}
+        </p>
+        {#if settingsState.chat}
+          {#each [{ key: "allowIncoming", labelKey: "settings.chat.allowIncoming" }, { key: "allowGroupInvites", labelKey: "settings.chat.allowGroupInvites" }] as row (row.key)}
+            {@const current =
+              row.key === "allowIncoming"
+                ? settingsState.chat.allowIncoming
+                : settingsState.chat.allowGroupInvites}
+            <section class="flex flex-col gap-2">
+              <h2 class="text-xs font-medium text-ink-muted">
+                {t(row.labelKey)}
+              </h2>
+              <div
+                class="grid grid-cols-3 gap-1 rounded-lg border border-line bg-panel-2 p-1"
+                role="group"
+                aria-label={t(row.labelKey)}
+              >
+                {#each allowOptions as option (option.id)}
+                  <button
+                    type="button"
+                    aria-pressed={current === option.id}
+                    onclick={() =>
+                      void setChatSettings({
+                        [row.key]: option.id,
+                      })}
+                    class={cn(
+                      "h-8 rounded-md px-2 text-xs transition-colors",
+                      current === option.id
+                        ? "bg-brand-soft font-medium text-brand"
+                        : "text-ink-muted hover:bg-canvas hover:text-ink",
+                    )}
+                  >
+                    {t(option.labelKey)}
+                  </button>
+                {/each}
+              </div>
+            </section>
+          {/each}
+        {/if}
+      {:else if settingsUi.tab === "muted"}
+        {#if settingsState.errors.muted}
+          <p class="text-xs leading-relaxed text-danger">
+            {settingsState.errors.muted}
+          </p>
+        {/if}
+        <p class="text-xs leading-relaxed text-ink-faint">
+          {t("settings.muted.description")}
+        </p>
+        <form onsubmit={submitMuted} class="flex items-center gap-2">
+          <Input
+            bind:value={mutedDraft}
+            placeholder={t("settings.muted.placeholder")}
+            aria-label={t("settings.muted.placeholder")}
+            class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={settingsState.pending !== null || !mutedDraft.trim()}
+            class="h-9 shrink-0 rounded-lg px-3 text-sm"
+          >
+            {t("settings.muted.add")}
+          </Button>
+        </form>
+        {#if settingsState.mutedWords}
+          {#if settingsState.mutedWords.length === 0}
+            <p class="text-xs text-ink-faint">{t("settings.muted.empty")}</p>
+          {:else}
+            <div class="flex flex-col gap-1">
+              {#each settingsState.mutedWords as word (word.id || word.value)}
+                <div
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                >
+                  <span class="min-w-0 flex-1 truncate text-sm text-ink">
+                    {word.value}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={settingsState.pending !== null}
+                    onclick={() => void removeMutedWord(word)}
+                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
+                  >
+                    {t("settings.muted.remove")}
+                  </Button>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        {/if}
+      {:else if settingsUi.tab === "display"}
+        {#if settingsState.errors.display}
+          <p class="text-xs leading-relaxed text-danger">
+            {settingsState.errors.display}
+          </p>
+        {/if}
+        {#if settingsState.display}
+          <section class="flex flex-col gap-2">
+            <h2 class="text-xs font-medium text-ink-muted">
+              {t("settings.display.homeFeed")}
+            </h2>
+            {#each feedDisplayRows as row (row.key)}
+              {@const checked = settingsState.display.feedView[row.key]}
+              <div
+                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+              >
+                <span class="text-sm text-ink">{t(row.labelKey)}</span>
+                {@render toggle(
+                  checked,
+                  () => void updateFeedViewPref({ [row.key]: !checked }),
+                  t(row.labelKey),
+                )}
+              </div>
+            {/each}
+          </section>
+          <section class="flex flex-col gap-2">
+            <h2 class="text-xs font-medium text-ink-muted">
+              {t("settings.display.threadSort")}
+            </h2>
+            <select
+              value={settingsState.display.threadView.sort}
+              aria-label={t("settings.display.threadSort")}
+              onchange={(event) => void setThreadSort(event.currentTarget.value)}
+              class="h-9 w-full rounded-lg border border-line bg-panel-2 px-2 text-sm text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+            >
+              {#each THREAD_SORTS as sort (sort)}
+                <option value={sort}>
+                  {t(`settings.display.sort.${sort}`)}
+                </option>
+              {/each}
+            </select>
+          </section>
+        {/if}
+      {:else if settingsUi.tab === "content"}
+        {#if settingsState.errors.content}
+          <p class="text-xs leading-relaxed text-danger">
+            {settingsState.errors.content}
+          </p>
+        {/if}
+        {#if settingsState.content}
+          {@const content = settingsState.content}
+          <div
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+          >
+            <span class="text-sm text-ink">
+              {t("settings.content.adult")}
+            </span>
+            {@render toggle(
+              content.adultContentEnabled,
+              () => void setAdultContentEnabled(!content.adultContentEnabled),
+              t("settings.content.adult"),
+            )}
+          </div>
+          <section class="flex flex-col gap-2">
+            <h2 class="text-xs font-medium text-ink-muted">
+              {t("settings.content.labels")}
+            </h2>
+            {#each CONTENT_LABELS as label (label)}
+              <div
+                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+              >
+                <span class="text-sm text-ink">
+                  {t(`settings.label.${label}`)}
+                </span>
+                <select
+                  value={labelVisibility(settingsState.content, label)}
+                  aria-label={t(`settings.label.${label}`)}
+                  onchange={(event) =>
+                    void setContentLabelVisibility(
+                      label,
+                      event.currentTarget.value,
+                    )}
+                  class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+                >
+                  {#each CONTENT_VISIBILITIES as visibility (visibility)}
+                    <option value={visibility}>
+                      {t(`settings.visibility.${visibility}`)}
+                    </option>
+                  {/each}
+                </select>
+              </div>
+            {/each}
+          </section>
+        {/if}
+      {:else if settingsUi.tab === "account"}
+        {#if settingsState.errors.account}
+          <p class="text-xs leading-relaxed text-danger">
+            {settingsState.errors.account}
+          </p>
+        {/if}
+        <section class="flex flex-col gap-2">
+          <div
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+          >
+            <span class="text-xs text-ink-muted">
+              {t("settings.account.handle")}
+            </span>
+            <span class="truncate text-sm text-ink">
+              @{auth.account?.handle ?? ""}
+            </span>
+          </div>
+          <div
+            class="flex flex-col gap-1 rounded-lg border border-line px-3 py-2"
+          >
+            <span class="text-xs text-ink-muted">
+              {t("settings.account.did")}
+            </span>
+            <span class="break-all font-mono text-xs text-ink">
+              {auth.account?.did ?? ""}
+            </span>
+          </div>
+        </section>
+
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.account.appPasswords")}
+          </h2>
+          {#if createdPassword}
+            <div
+              class="flex flex-col gap-2 rounded-lg border border-line bg-panel-2 px-3 py-3"
+            >
+              <p class="text-xs leading-relaxed text-ink">
+                {t("settings.account.createdHint")}
+              </p>
+              <div class="flex items-center gap-2">
+                <code
+                  class="min-w-0 flex-1 overflow-x-auto rounded-md bg-canvas px-2 py-1.5 font-mono text-xs text-ink"
+                >
+                  {createdPassword.password}
+                </code>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onclick={() => void copyPassword()}
+                  class="h-8 shrink-0 rounded-md border-line px-3 text-xs"
+                >
+                  {copied
+                    ? t("settings.account.copied")
+                    : t("settings.account.copy")}
+                </Button>
+              </div>
+            </div>
+          {/if}
+          <form onsubmit={submitAppPassword} class="flex items-center gap-2">
+            <Input
+              bind:value={appPasswordName}
+              placeholder={t("settings.account.appPasswordName")}
+              aria-label={t("settings.account.appPasswordName")}
+              class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={settingsState.pending !== null || !appPasswordName.trim()}
+              class="h-9 shrink-0 rounded-lg px-3 text-sm"
+            >
+              {t("settings.account.create")}
+            </Button>
+          </form>
+          {#if settingsState.appPasswords}
+            {#if settingsState.appPasswords.length === 0}
+              <p class="text-xs text-ink-faint">
+                {t("settings.account.emptyPasswords")}
+              </p>
+            {:else}
+              <div class="flex flex-col gap-1">
+                {#each settingsState.appPasswords as password (password.name)}
+                  <div
+                    class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <div class="truncate text-sm text-ink">
+                        {password.name}
+                      </div>
+                      <div class="text-xs text-ink-faint">
+                        {formatRelativeTime(password.createdAt)}
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={settingsState.pending !== null}
+                      onclick={() => void revokeAppPassword(password.name)}
+                      class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
+                    >
+                      {t("settings.account.revoke")}
+                    </Button>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          {/if}
+        </section>
+      {/if}
+    </div>
+
+    <Dialog.Footer>
+      <Button
+        variant="outline"
+        size="sm"
+        onclick={() => (settingsUi.open = false)}
+        class="h-8 rounded-lg px-3 text-sm font-medium"
+      >
+        {t("common.close")}
+      </Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>

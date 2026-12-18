@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { setLucideProps } from "@lucide/svelte/context";
   import { initDeck } from "$lib/state/deck.svelte";
+  import { initDesktopNotificationEvents } from "$lib/state/desktopNotifications.svelte";
   import { initI18n } from "$lib/state/i18n.svelte";
   import { initAuthListener } from "$lib/state/auth.svelte";
   import { initLayout } from "$lib/state/layout.svelte";
@@ -23,10 +24,12 @@
     initTheme();
     const teardownShortcuts = initShortcuts();
     const teardownMenu = initMenuEvents();
+    const teardownNotifications = initDesktopNotificationEvents();
     void initAuthListener();
     return () => {
       teardownShortcuts();
       teardownMenu();
+      teardownNotifications();
     };
   });
 </script>

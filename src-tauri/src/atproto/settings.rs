@@ -1,0 +1,794 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use atrium_api::app::bsky::actor::defs::{
+    AdultContentPrefData, ContentLabelPrefData, FeedViewPrefData, MutedWordData,
+    MutedWordsPrefData, PreferencesItem, ThreadViewPrefData,
+};
+use atrium_api::app::bsky::actor::get_preferences;
+use atrium_api::app::bsky::notification::defs::{
+    FilterablePreference, FilterablePreferenceData, Preferences as NotificationPreferences,
+};
+use atrium_api::app::bsky::notification::put_preferences_v2;
+use atrium_api::chat::bsky::actor::declaration::RecordData as ChatDeclarationData;
+use atrium_api::com::atproto::repo::{get_record, put_record};
+use atrium_api::com::atproto::server::create_app_password;
+use atrium_api::types::string::{AtIdentifier, Did, Nsid, RecordKey};
+use atrium_api::types::{Object, TryFromUnknown, TryIntoUnknown, Union};
+use serde::{Deserialize, Serialize};
+
+use crate::atproto::viewer::ViewerAgent;
+use crate::error::AppError;
+
+const CHAT_DECLARATION_COLLECTION: &str = "chat.bsky.actor.declaration";
+const CHAT_DECLARATION_RKEY: &str = "self";
+const HOME_FEED_KEY: &str = "home";
+const DEFAULT_THREAD_SORT: &str = "hotness";
+const ALLOW_VALUES: [&str; 3] = ["all", "following", "none"];
+const LABEL_VISIBILITIES: [&str; 3] = ["show", "warn", "hide"];
+const THREAD_SORTS: [&str; 5] = ["hotness", "oldest", "newest", "most-likes", "random"];
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSettings {
+    pub allow_incoming: String,
+    pub allow_group_invites: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilterableNotificationPref {
+    pub include: String,
+    pub list: bool,
+    pub push: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppNotificationPrefs {
+    pub follow: FilterableNotificationPref,
+    pub like: FilterableNotificationPref,
+    pub mention: FilterableNotificationPref,
+    pub quote: FilterableNotificationPref,
+    pub reply: FilterableNotificationPref,
+    pub repost: FilterableNotificationPref,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotificationPrefInput {
+    pub name: String,
+    pub include: String,
+    pub list: bool,
+    pub push: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MutedWordItem {
+    pub id: String,
+    pub value: String,
+    pub targets: Vec<String>,
+    pub actor_target: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeedViewSettings {
+    pub hide_replies: bool,
+    pub hide_reposts: bool,
+    pub hide_quote_posts: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadViewSettings {
+    pub sort: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplaySettings {
+    pub feed_view: FeedViewSettings,
+    pub thread_view: ThreadViewSettings,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentLabelVisibility {
+    pub label: String,
+    pub visibility: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentSettings {
+    pub adult_content_enabled: bool,
+    pub labels: Vec<ContentLabelVisibility>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPasswordSummary {
+    pub name: String,
+    pub created_at: String,
+    pub privileged: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedAppPassword {
+    pub name: String,
+    pub password: String,
+    pub created_at: String,
+    pub privileged: bool,
+}
+
+fn validate_choice<'a>(value: &'a str, allowed: &[&str], name: &str) -> Result<&'a str, AppError> {
+    let value = value.trim();
+    if allowed.contains(&value) {
+        Ok(value)
+    } else {
+        Err(AppError::Settings(format!("invalid {name}: {value}")))
+    }
+}
+
+fn validate_muted_word(value: &str) -> Result<String, AppError> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().count() > 100 {
+        Err(AppError::Settings("invalid muted word".into()))
+    } else {
+        Ok(value.to_string())
+    }
+}
+
+fn generate_muted_word_id() -> String {
+    let micros = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_micros())
+        .unwrap_or_default();
+    format!("mw{micros:x}")
+}
+
+fn notification_pref(pref: &Object<FilterablePreferenceData>) -> FilterableNotificationPref {
+    FilterableNotificationPref {
+        include: pref.data.include.clone(),
+        list: pref.data.list,
+        push: pref.data.push,
+    }
+}
+
+fn map_notification_prefs(prefs: &NotificationPreferences) -> AppNotificationPrefs {
+    let data = &prefs.data;
+    AppNotificationPrefs {
+        follow: notification_pref(&data.follow),
+        like: notification_pref(&data.like),
+        mention: notification_pref(&data.mention),
+        quote: notification_pref(&data.quote),
+        reply: notification_pref(&data.reply),
+        repost: notification_pref(&data.repost),
+    }
+}
+
+/// Fetch the account's notification type preferences.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_notification_prefs(
+    agent: &ViewerAgent,
+) -> Result<AppNotificationPrefs, AppError> {
+    let output = agent
+        .get_notification_preferences()
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(map_notification_prefs(&output.preferences))
+}
+
+/// Update one notification type preference and return all of them.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the input is invalid or the request fails.
+pub async fn update_notification_pref(
+    agent: &ViewerAgent,
+    input: NotificationPrefInput,
+) -> Result<AppNotificationPrefs, AppError> {
+    let name = input.name.trim();
+    let include = validate_choice(&input.include, &["all", "follows"], "notification filter")?;
+    let pref: FilterablePreference = FilterablePreferenceData {
+        include: include.to_string(),
+        list: input.list,
+        push: input.push,
+    }
+    .into();
+    let mut data = put_preferences_v2::InputData {
+        chat: None,
+        follow: None,
+        like: None,
+        like_via_repost: None,
+        mention: None,
+        quote: None,
+        reply: None,
+        repost: None,
+        repost_via_repost: None,
+        starterpack_joined: None,
+        subscribed_post: None,
+        unverified: None,
+        verified: None,
+    };
+    match name {
+        "follow" => data.follow = Some(pref),
+        "like" => data.like = Some(pref),
+        "mention" => data.mention = Some(pref),
+        "quote" => data.quote = Some(pref),
+        "reply" => data.reply = Some(pref),
+        "repost" => data.repost = Some(pref),
+        _ => {
+            return Err(AppError::Settings(format!(
+                "invalid notification type: {name}"
+            )));
+        }
+    }
+    let output = agent
+        .put_notification_preferences(data.into())
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(map_notification_prefs(&output.preferences))
+}
+
+fn declaration_targets(did: &Did) -> Result<(AtIdentifier, Nsid, RecordKey), AppError> {
+    let collection = Nsid::new(CHAT_DECLARATION_COLLECTION.into())
+        .map_err(|error| AppError::Settings(error.to_string()))?;
+    let rkey = CHAT_DECLARATION_RKEY
+        .parse::<RecordKey>()
+        .map_err(|error| AppError::Settings(error.to_string()))?;
+    let repo: AtIdentifier = did.clone().into();
+    Ok((repo, collection, rkey))
+}
+
+fn default_chat_settings() -> ChatSettings {
+    ChatSettings {
+        allow_incoming: "following".to_string(),
+        allow_group_invites: "following".to_string(),
+    }
+}
+
+/// Fetch who can message and invite the active account.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_chat_settings(agent: &ViewerAgent) -> Result<ChatSettings, AppError> {
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let (repo, collection, rkey) = declaration_targets(&did)?;
+    let params = get_record::ParametersData {
+        cid: None,
+        collection,
+        repo,
+        rkey,
+    };
+    match agent.get_record(params.into()).await {
+        Ok(output) => {
+            let data = ChatDeclarationData::try_from_unknown(output.value)
+                .map_err(|error| AppError::Settings(error.to_string()))?;
+            Ok(ChatSettings {
+                allow_incoming: data.allow_incoming,
+                allow_group_invites: data
+                    .allow_group_invites
+                    .unwrap_or_else(|| "following".to_string()),
+            })
+        }
+        Err(error)
+            if error.contains("RecordNotFound") || error.contains("Could not locate record") =>
+        {
+            Ok(default_chat_settings())
+        }
+        Err(error) => Err(AppError::Settings(error)),
+    }
+}
+
+/// Update who can message and invite the active account.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the input is invalid or the request fails.
+pub async fn update_chat_settings(
+    agent: &ViewerAgent,
+    allow_incoming: &str,
+    allow_group_invites: &str,
+) -> Result<ChatSettings, AppError> {
+    let allow_incoming = validate_choice(allow_incoming, &ALLOW_VALUES, "allowIncoming")?;
+    let allow_group_invites =
+        validate_choice(allow_group_invites, &ALLOW_VALUES, "allowGroupInvites")?;
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let (repo, collection, rkey) = declaration_targets(&did)?;
+    let record = serde_json::json!({
+        "$type": CHAT_DECLARATION_COLLECTION,
+        "allowIncoming": allow_incoming,
+        "allowGroupInvites": allow_group_invites,
+    })
+    .try_into_unknown()
+    .map_err(|error| AppError::Settings(error.to_string()))?;
+    let input = put_record::InputData {
+        collection,
+        record,
+        repo,
+        rkey,
+        swap_commit: None,
+        swap_record: None,
+        validate: None,
+    };
+    agent
+        .put_record(input.into())
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(ChatSettings {
+        allow_incoming: allow_incoming.to_string(),
+        allow_group_invites: allow_group_invites.to_string(),
+    })
+}
+
+async fn load_preferences(agent: &ViewerAgent) -> Result<Vec<Union<PreferencesItem>>, AppError> {
+    let output = agent
+        .get_preferences(get_preferences::ParametersData {}.into())
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(output.preferences)
+}
+
+fn muted_word_item(word: &Object<MutedWordData>) -> MutedWordItem {
+    MutedWordItem {
+        id: word.data.id.clone().unwrap_or_default(),
+        value: word.data.value.clone(),
+        targets: word.data.targets.clone(),
+        actor_target: word.data.actor_target.clone(),
+    }
+}
+
+fn muted_words_from_preferences(
+    preferences: &[Union<PreferencesItem>],
+) -> Vec<Object<MutedWordData>> {
+    let mut words = Vec::new();
+    for preference in preferences {
+        if let Union::Refs(PreferencesItem::MutedWordsPref(pref)) = preference {
+            for item in &pref.data.items {
+                words.push(item.clone());
+            }
+        }
+    }
+    words
+}
+
+fn replace_preferences(
+    preferences: Vec<Union<PreferencesItem>>,
+    matches: impl Fn(&Union<PreferencesItem>) -> bool,
+    replacement: Union<PreferencesItem>,
+) -> Vec<Union<PreferencesItem>> {
+    let mut result: Vec<Union<PreferencesItem>> = preferences
+        .into_iter()
+        .filter(|preference| !matches(preference))
+        .collect();
+    result.push(replacement);
+    result
+}
+
+/// Fetch the active account's muted words.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_muted_words(agent: &ViewerAgent) -> Result<Vec<MutedWordItem>, AppError> {
+    let preferences = load_preferences(agent).await?;
+    Ok(muted_words_from_preferences(&preferences)
+        .iter()
+        .map(muted_word_item)
+        .collect())
+}
+
+/// Add a muted word and return the updated list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the word is invalid or the request fails.
+pub async fn add_muted_word(
+    agent: &ViewerAgent,
+    value: &str,
+) -> Result<Vec<MutedWordItem>, AppError> {
+    let value = validate_muted_word(value)?;
+    let preferences = load_preferences(agent).await?;
+    let existing = muted_words_from_preferences(&preferences);
+    if existing
+        .iter()
+        .any(|word| word.data.value.eq_ignore_ascii_case(&value))
+    {
+        return Ok(existing.iter().map(muted_word_item).collect());
+    }
+    let mut updated: Vec<Object<MutedWordData>> = existing;
+    updated.push(
+        MutedWordData {
+            actor_target: Some("all".to_string()),
+            expires_at: None,
+            id: Some(generate_muted_word_id()),
+            targets: vec!["content".to_string(), "tag".to_string()],
+            value,
+        }
+        .into(),
+    );
+    let replacement = Union::Refs(PreferencesItem::MutedWordsPref(Box::new(
+        MutedWordsPrefData {
+            items: updated.clone(),
+        }
+        .into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| matches!(preference, Union::Refs(PreferencesItem::MutedWordsPref(_))),
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(updated.iter().map(muted_word_item).collect())
+}
+
+/// Remove a muted word by id or value and return the updated list.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn remove_muted_word(
+    agent: &ViewerAgent,
+    id_or_value: &str,
+) -> Result<Vec<MutedWordItem>, AppError> {
+    let target = id_or_value.trim();
+    let preferences = load_preferences(agent).await?;
+    let existing = muted_words_from_preferences(&preferences);
+    let updated: Vec<Object<MutedWordData>> = existing
+        .into_iter()
+        .filter(|word| {
+            word.data.id.as_deref() != Some(target) && !word.data.value.eq_ignore_ascii_case(target)
+        })
+        .collect();
+    let replacement = Union::Refs(PreferencesItem::MutedWordsPref(Box::new(
+        MutedWordsPrefData {
+            items: updated.clone(),
+        }
+        .into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| matches!(preference, Union::Refs(PreferencesItem::MutedWordsPref(_))),
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(updated.iter().map(muted_word_item).collect())
+}
+
+/// Fetch home feed and thread display preferences.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_display_settings(agent: &ViewerAgent) -> Result<DisplaySettings, AppError> {
+    let preferences = load_preferences(agent).await?;
+    let mut feed_view = FeedViewSettings {
+        hide_replies: false,
+        hide_reposts: false,
+        hide_quote_posts: false,
+    };
+    let mut thread_sort = DEFAULT_THREAD_SORT.to_string();
+    let mut fallback_feed_view: Option<FeedViewSettings> = None;
+    let mut found_home_feed = false;
+    for preference in &preferences {
+        match preference {
+            Union::Refs(PreferencesItem::FeedViewPref(pref)) => {
+                let candidate = FeedViewSettings {
+                    hide_replies: pref.data.hide_replies.unwrap_or(false),
+                    hide_reposts: pref.data.hide_reposts.unwrap_or(false),
+                    hide_quote_posts: pref.data.hide_quote_posts.unwrap_or(false),
+                };
+                if pref.data.feed == HOME_FEED_KEY {
+                    feed_view = candidate;
+                    found_home_feed = true;
+                } else if fallback_feed_view.is_none() {
+                    fallback_feed_view = Some(candidate);
+                }
+            }
+            Union::Refs(PreferencesItem::ThreadViewPref(pref)) => {
+                if let Some(sort) = &pref.data.sort {
+                    thread_sort = sort.clone();
+                }
+            }
+            _ => {}
+        }
+    }
+    if !found_home_feed && let Some(fallback) = fallback_feed_view {
+        feed_view = fallback;
+    }
+    Ok(DisplaySettings {
+        feed_view,
+        thread_view: ThreadViewSettings { sort: thread_sort },
+    })
+}
+
+/// Update home feed display preferences.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn update_feed_view_prefs(
+    agent: &ViewerAgent,
+    hide_replies: bool,
+    hide_reposts: bool,
+    hide_quote_posts: bool,
+) -> Result<DisplaySettings, AppError> {
+    let preferences = load_preferences(agent).await?;
+    let replacement = Union::Refs(PreferencesItem::FeedViewPref(Box::new(
+        FeedViewPrefData {
+            feed: HOME_FEED_KEY.to_string(),
+            hide_quote_posts: Some(hide_quote_posts),
+            hide_replies: Some(hide_replies),
+            hide_replies_by_like_count: None,
+            hide_replies_by_unfollowed: None,
+            hide_reposts: Some(hide_reposts),
+        }
+        .into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| {
+            matches!(
+                preference,
+                Union::Refs(PreferencesItem::FeedViewPref(pref)) if pref.data.feed == HOME_FEED_KEY
+            )
+        },
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    fetch_display_settings(agent).await
+}
+
+/// Update thread sorting preference.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the sort is invalid or the request fails.
+pub async fn update_thread_view_prefs(
+    agent: &ViewerAgent,
+    sort: &str,
+) -> Result<DisplaySettings, AppError> {
+    let sort = validate_choice(sort, &THREAD_SORTS, "thread sort")?;
+    let preferences = load_preferences(agent).await?;
+    let replacement = Union::Refs(PreferencesItem::ThreadViewPref(Box::new(
+        ThreadViewPrefData {
+            sort: Some(sort.to_string()),
+        }
+        .into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| matches!(preference, Union::Refs(PreferencesItem::ThreadViewPref(_))),
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    fetch_display_settings(agent).await
+}
+
+/// Fetch adult content and label visibility preferences.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_content_settings(agent: &ViewerAgent) -> Result<ContentSettings, AppError> {
+    let preferences = load_preferences(agent).await?;
+    let mut adult_content_enabled = false;
+    let mut labels = Vec::new();
+    for preference in &preferences {
+        match preference {
+            Union::Refs(PreferencesItem::AdultContentPref(pref)) => {
+                adult_content_enabled = pref.data.enabled;
+            }
+            Union::Refs(PreferencesItem::ContentLabelPref(pref))
+                if pref.data.labeler_did.is_none() =>
+            {
+                labels.push(ContentLabelVisibility {
+                    label: pref.data.label.clone(),
+                    visibility: pref.data.visibility.clone(),
+                });
+            }
+            _ => {}
+        }
+    }
+    Ok(ContentSettings {
+        adult_content_enabled,
+        labels,
+    })
+}
+
+/// Update the adult content preference.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn update_adult_content_pref(
+    agent: &ViewerAgent,
+    enabled: bool,
+) -> Result<ContentSettings, AppError> {
+    let preferences = load_preferences(agent).await?;
+    let replacement = Union::Refs(PreferencesItem::AdultContentPref(Box::new(
+        AdultContentPrefData { enabled }.into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| {
+            matches!(
+                preference,
+                Union::Refs(PreferencesItem::AdultContentPref(_))
+            )
+        },
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    fetch_content_settings(agent).await
+}
+
+/// Update one global content label visibility preference.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the input is invalid or the request fails.
+pub async fn update_content_label_pref(
+    agent: &ViewerAgent,
+    label: &str,
+    visibility: &str,
+) -> Result<ContentSettings, AppError> {
+    let label = label.trim();
+    if label.is_empty() || label.chars().count() > 64 {
+        return Err(AppError::Settings("invalid content label".into()));
+    }
+    let visibility = validate_choice(visibility, &LABEL_VISIBILITIES, "label visibility")?;
+    let preferences = load_preferences(agent).await?;
+    let replacement = Union::Refs(PreferencesItem::ContentLabelPref(Box::new(
+        ContentLabelPrefData {
+            label: label.to_string(),
+            labeler_did: None,
+            visibility: visibility.to_string(),
+        }
+        .into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| {
+            matches!(
+                preference,
+                Union::Refs(PreferencesItem::ContentLabelPref(pref))
+                    if pref.data.labeler_did.is_none() && pref.data.label == label
+            )
+        },
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    fetch_content_settings(agent).await
+}
+
+/// List app passwords for the active account.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_app_passwords(agent: &ViewerAgent) -> Result<Vec<AppPasswordSummary>, AppError> {
+    let output = agent
+        .list_app_passwords()
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(output
+        .passwords
+        .into_iter()
+        .map(|password| AppPasswordSummary {
+            name: password.data.name.clone(),
+            created_at: password.data.created_at.as_str().to_string(),
+            privileged: password.data.privileged.unwrap_or(false),
+        })
+        .collect())
+}
+
+/// Create a new app password.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the name is invalid or the request fails.
+pub async fn create_app_password_for_account(
+    agent: &ViewerAgent,
+    name: &str,
+) -> Result<CreatedAppPassword, AppError> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err(AppError::Settings("invalid app password name".into()));
+    }
+    let input = create_app_password::InputData {
+        name: name.to_string(),
+        privileged: Some(false),
+    };
+    let created = agent
+        .create_app_password(input.into())
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(CreatedAppPassword {
+        name: created.data.name.clone(),
+        password: created.data.password.clone(),
+        created_at: created.data.created_at.as_str().to_string(),
+        privileged: created.data.privileged.unwrap_or(false),
+    })
+}
+
+/// Revoke an app password by name.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the name is invalid or the request fails.
+pub async fn revoke_app_password_for_account(
+    agent: &ViewerAgent,
+    name: &str,
+) -> Result<Vec<AppPasswordSummary>, AppError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(AppError::Settings("invalid app password name".into()));
+    }
+    agent
+        .revoke_app_password(name)
+        .await
+        .map_err(AppError::Settings)?;
+    fetch_app_passwords(agent).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_allow_and_visibility_values() {
+        assert!(validate_choice("all", &ALLOW_VALUES, "x").is_ok());
+        assert!(validate_choice("following", &ALLOW_VALUES, "x").is_ok());
+        assert!(validate_choice("none", &ALLOW_VALUES, "x").is_ok());
+        assert!(validate_choice("nobody", &ALLOW_VALUES, "x").is_err());
+        assert!(validate_choice("hide", &LABEL_VISIBILITIES, "x").is_ok());
+        assert!(validate_choice("ignore", &LABEL_VISIBILITIES, "x").is_err());
+        assert!(validate_choice("random", &THREAD_SORTS, "x").is_ok());
+        assert!(validate_choice("new", &THREAD_SORTS, "x").is_err());
+    }
+
+    #[test]
+    fn rejects_empty_muted_words() {
+        assert!(validate_muted_word("  ").is_err());
+        assert!(validate_muted_word(&"a".repeat(101)).is_err());
+        assert_eq!(validate_muted_word(" spoil ").unwrap(), "spoil");
+    }
+}

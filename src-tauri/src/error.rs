@@ -49,6 +49,8 @@ pub enum AppError {
     StandardSite(String),
     #[error("Poll request failed: {0}")]
     Poll(String),
+    #[error("Settings request failed: {0}")]
+    Settings(String),
     #[error("Chat request failed: {0}")]
     Chat(String),
     #[error("Chat recipient only accepts messages from followed accounts: {0}")]
@@ -89,6 +91,7 @@ impl AppError {
             Self::Moderation(_) => "moderation",
             Self::StandardSite(_) => "standardSite",
             Self::Poll(_) => "poll",
+            Self::Settings(_) => "settings",
             Self::Chat(_) => "chat",
             Self::ChatNotFollowedBySender(_) => "chatNotFollowedBySender",
             Self::ChatMessagesDisabled(_) => "chatMessagesDisabled",
@@ -118,6 +121,7 @@ impl AppError {
             | Self::Moderation(detail)
             | Self::StandardSite(detail)
             | Self::Poll(detail)
+            | Self::Settings(detail)
             | Self::Chat(detail)
             | Self::ChatNotFollowedBySender(detail)
             | Self::ChatMessagesDisabled(detail)

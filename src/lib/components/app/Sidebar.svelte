@@ -7,6 +7,7 @@
   import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
   import Pen from "@lucide/svelte/icons/pen";
   import Plus from "@lucide/svelte/icons/plus";
+  import Settings from "@lucide/svelte/icons/settings";
   import Settings2 from "@lucide/svelte/icons/settings-2";
   import ShieldBan from "@lucide/svelte/icons/shield-ban";
   import Sun from "@lucide/svelte/icons/sun";
@@ -14,6 +15,7 @@
   import LayoutToggle from "./LayoutToggle.svelte";
   import LoginPanel from "./LoginPanel.svelte";
   import ModerationSettingsDialog from "./ModerationSettingsDialog.svelte";
+  import SettingsDialog from "./SettingsDialog.svelte";
   import ThemeSettingsDialog from "./ThemeSettingsDialog.svelte";
   import UraraLogo from "../brand/UraraLogo.svelte";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
@@ -32,6 +34,7 @@ import { deck } from "$lib/state/deck.svelte";
   import { deckColumnTitle } from "$lib/domain/deckPresentation";
   import { layout, setLayout } from "$lib/state/layout.svelte";
   import { openModerationSettings } from "$lib/state/moderation.svelte";
+  import { openSettings } from "$lib/state/settings.svelte";
   import {
     focusDeckColumn,
     nav,
@@ -355,6 +358,22 @@ import { deck } from "$lib/state/deck.svelte";
 
     <Button
       variant="ghost"
+      aria-label={t("settings.open")}
+      title={collapsed ? t("settings.open") : undefined}
+      onclick={() => openSettings()}
+      class={cn(
+        "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
+        collapsed ? "w-full justify-center px-0" : "w-full justify-start gap-2.5 px-3",
+      )}
+    >
+      <Settings />
+      {#if !collapsed}
+        <span>{t("settings.open")}</span>
+      {/if}
+    </Button>
+
+    <Button
+      variant="ghost"
       aria-label={t("sidebar.moderation")}
       title={collapsed ? t("sidebar.moderation") : undefined}
       onclick={() => openModerationSettings()}
@@ -422,3 +441,5 @@ import { deck } from "$lib/state/deck.svelte";
 <ThemeSettingsDialog bind:open={themeUi.open} />
 
 <ModerationSettingsDialog />
+
+<SettingsDialog />

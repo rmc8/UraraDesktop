@@ -17,6 +17,10 @@ import {
   startConvo,
 } from "$lib/api/chat";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+import {
+  resetChatNotificationBaseline,
+  trackChatUnread,
+} from "$lib/state/desktopNotifications.svelte";
 import type {
   ChatMemberPage,
   ChatMessage,
@@ -416,6 +420,7 @@ export async function refreshChatUnread(): Promise<void> {
     if (auth.selection !== selection) return;
     chatUnread.accepted = Math.max(0, counts.unreadAcceptedConvos);
     chatUnread.requests = Math.max(0, counts.unreadRequestConvos);
+    trackChatUnread(chatUnread.accepted, chatUnread.requests);
   } catch {
     // Background badge update; keep the last known counts.
   }
@@ -556,6 +561,7 @@ export function clearActiveConvo(): void {
 }
 
 export function clearChat(): void {
+  resetChatNotificationBaseline();
   chatState.status = "idle";
   chatState.convos = [];
   chatState.cursor = null;

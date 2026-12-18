@@ -5,7 +5,7 @@ mod error;
 
 use std::sync::Arc;
 
-use atproto::{actions, chat, moderation, poll, social, standard_site, stream, timeline};
+use atproto::{actions, chat, moderation, poll, settings, social, standard_site, stream, timeline};
 
 use atproto::chat::{
     ChatMemberPage, ChatMessage, ChatUnreadCounts, ConvoPage, ConvoSummary, MessagePage,
@@ -722,9 +722,182 @@ async fn stop_following_stream(state: State<'_, AppState>) -> Result<(), AppErro
     Ok(())
 }
 
+#[tauri::command]
+async fn get_chat_settings(state: State<'_, AppState>) -> Result<settings::ChatSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_chat_settings(&agent).await
+}
+
+#[tauri::command]
+async fn set_chat_settings(
+    allow_incoming: String,
+    allow_group_invites: String,
+    state: State<'_, AppState>,
+) -> Result<settings::ChatSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_chat_settings(&agent, &allow_incoming, &allow_group_invites).await
+}
+
+#[tauri::command]
+async fn get_notification_prefs(
+    state: State<'_, AppState>,
+) -> Result<settings::AppNotificationPrefs, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_notification_prefs(&agent).await
+}
+
+#[tauri::command]
+async fn update_notification_pref(
+    input: settings::NotificationPrefInput,
+    state: State<'_, AppState>,
+) -> Result<settings::AppNotificationPrefs, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_notification_pref(&agent, input).await
+}
+
+#[tauri::command]
+async fn get_muted_words(
+    state: State<'_, AppState>,
+) -> Result<Vec<settings::MutedWordItem>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_muted_words(&agent).await
+}
+
+#[tauri::command]
+async fn add_muted_word(
+    value: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<settings::MutedWordItem>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::add_muted_word(&agent, &value).await
+}
+
+#[tauri::command]
+async fn remove_muted_word(
+    id_or_value: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<settings::MutedWordItem>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::remove_muted_word(&agent, &id_or_value).await
+}
+
+#[tauri::command]
+async fn get_display_settings(
+    state: State<'_, AppState>,
+) -> Result<settings::DisplaySettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_display_settings(&agent).await
+}
+
+#[tauri::command]
+async fn update_feed_view_prefs(
+    hide_replies: bool,
+    hide_reposts: bool,
+    hide_quote_posts: bool,
+    state: State<'_, AppState>,
+) -> Result<settings::DisplaySettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_feed_view_prefs(&agent, hide_replies, hide_reposts, hide_quote_posts).await
+}
+
+#[tauri::command]
+async fn update_thread_view_prefs(
+    sort: String,
+    state: State<'_, AppState>,
+) -> Result<settings::DisplaySettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_thread_view_prefs(&agent, &sort).await
+}
+
+#[tauri::command]
+async fn get_content_settings(
+    state: State<'_, AppState>,
+) -> Result<settings::ContentSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_content_settings(&agent).await
+}
+
+#[tauri::command]
+async fn update_adult_content_pref(
+    enabled: bool,
+    state: State<'_, AppState>,
+) -> Result<settings::ContentSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_adult_content_pref(&agent, enabled).await
+}
+
+#[tauri::command]
+async fn update_content_label_pref(
+    label: String,
+    visibility: String,
+    state: State<'_, AppState>,
+) -> Result<settings::ContentSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_content_label_pref(&agent, &label, &visibility).await
+}
+
+#[tauri::command]
+async fn list_app_passwords(
+    state: State<'_, AppState>,
+) -> Result<Vec<settings::AppPasswordSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_app_passwords(&agent).await
+}
+
+#[tauri::command]
+async fn create_app_password(
+    name: String,
+    state: State<'_, AppState>,
+) -> Result<settings::CreatedAppPassword, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::create_app_password_for_account(&agent, &name).await
+}
+
+#[tauri::command]
+async fn revoke_app_password(
+    name: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<settings::AppPasswordSummary>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::revoke_app_password_for_account(&agent, &name).await
+}
+
+#[tauri::command]
+fn update_tray_unread(count: u32, app: tauri::AppHandle) {
+    desktop::set_tray_unread(&app, count);
+}
+
+#[tauri::command]
+fn show_desktop_notification(
+    id: i32,
+    title: String,
+    body: String,
+    target: String,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    desktop::show_desktop_notification(&app, id, &title, &body, &target)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .setup(|app| {
@@ -796,6 +969,24 @@ pub fn run() {
             unblock_actor,
             list_mutes,
             list_blocks,
+            get_chat_settings,
+            set_chat_settings,
+            get_notification_prefs,
+            update_notification_pref,
+            get_muted_words,
+            add_muted_word,
+            remove_muted_word,
+            get_display_settings,
+            update_feed_view_prefs,
+            update_thread_view_prefs,
+            get_content_settings,
+            update_adult_content_pref,
+            update_content_label_pref,
+            list_app_passwords,
+            create_app_password,
+            revoke_app_password,
+            update_tray_unread,
+            show_desktop_notification,
             create_post,
             delete_post,
             follow_actor,

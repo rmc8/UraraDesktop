@@ -1,11 +1,21 @@
 import { untrack } from "svelte";
+import { updateTrayUnread } from "$lib/api/desktop";
 import { auth, isAuthInProgress, refreshSession } from "$lib/state/auth.svelte";
-import { clearChat, refreshChatUnread } from "$lib/state/chat.svelte";
+import {
+  chatUnread,
+  clearChat,
+  refreshChatUnread,
+} from "$lib/state/chat.svelte";
+import {
+  pollDesktopNotifications,
+  resetDesktopNotifications,
+} from "$lib/state/desktopNotifications.svelte";
 import { clearCompose } from "$lib/state/compose.svelte";
 import { deck, removeEphemeralColumns, switchDeckAccount } from "$lib/state/deck.svelte";
 import { clearFollowList } from "$lib/state/followList.svelte";
 import {
   clearNotifications,
+  notificationUnread,
   refreshUnreadCount,
 } from "$lib/state/notifications.svelte";
 import { clearPostActions } from "$lib/state/postActions.svelte";
@@ -14,6 +24,10 @@ import { clearStandardSiteActions } from "$lib/state/standardSiteActions.svelte"
 import { clearSavedFeeds } from "$lib/state/savedFeeds.svelte";
 import { clearSavedLists } from "$lib/state/savedLists.svelte";
 import { clearSearch } from "$lib/state/search.svelte";
+import {
+  clearSettings,
+  loadNotificationPrefs,
+} from "$lib/state/settings.svelte";
 import { clearThread } from "$lib/state/thread.svelte";
 import {
   clearTimeline,
@@ -70,8 +84,11 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearCompose();
           clearPostActions();
           clearStandardSiteActions();
+          clearSettings();
+          resetDesktopNotifications();
           clearTimeline();
           loadAllFeeds();
+          void loadNotificationPrefs();
           void refreshUnreadCount();
           void refreshChatUnread();
         });
@@ -92,6 +109,8 @@ export function initTimelineLifecycle(preview: boolean): void {
         clearCompose();
         clearPostActions();
         clearStandardSiteActions();
+        clearSettings();
+        resetDesktopNotifications();
         clearTimeline();
       });
     }
@@ -138,20 +157,26 @@ export function initTimelineLifecycle(preview: boolean): void {
 
   $effect(() => {
     if (preview || auth.status !== "ready") return;
-    const refreshVisible = () => {
-      if (document.visibilityState === "visible") {
-        refreshAllTimelines();
-        void refreshUnreadCount();
-        void refreshChatUnread();
-      }
+    const refreshTick = () => {
+      if (document.visibilityState === "visible") refreshAllTimelines();
+      void refreshUnreadCount();
+      void refreshChatUnread();
+      void pollDesktopNotifications();
     };
-    const interval = window.setInterval(refreshVisible, REFRESH_INTERVAL_MS);
-    window.addEventListener("focus", refreshVisible);
-    document.addEventListener("visibilitychange", refreshVisible);
+    const interval = window.setInterval(refreshTick, REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", refreshTick);
+    document.addEventListener("visibilitychange", refreshTick);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener("focus", refreshVisible);
-      document.removeEventListener("visibilitychange", refreshVisible);
+      window.removeEventListener("focus", refreshTick);
+      document.removeEventListener("visibilitychange", refreshTick);
     };
+  });
+
+  $effect(() => {
+    if (preview) return;
+    const count =
+      notificationUnread.count + chatUnread.accepted + chatUnread.requests;
+    untrack(() => void updateTrayUnread(Math.max(0, count)));
   });
 }

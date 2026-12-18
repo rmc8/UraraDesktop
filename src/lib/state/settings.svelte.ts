@@ -1,0 +1,248 @@
+import * as api from "$lib/api/settings";
+import { toAppError } from "$lib/domain/errors";
+import type {
+  AppNotificationPrefs,
+  AppPasswordSummary,
+  ChatSettings,
+  ContentSettings,
+  CreatedAppPassword,
+  DisplaySettings,
+  FeedViewSettings,
+  MutedWord,
+  NotificationPrefName,
+} from "$lib/domain/settingsModel";
+import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+import { errorText } from "$lib/state/errorText";
+
+export type SettingsTab =
+  | "notifications"
+  | "chat"
+  | "muted"
+  | "display"
+  | "content"
+  | "account";
+
+export const settingsUi = $state<{ open: boolean; tab: SettingsTab }>({
+  open: false,
+  tab: "notifications",
+});
+
+export function openSettings(tab: SettingsTab = "notifications"): void {
+  settingsUi.tab = tab;
+  settingsUi.open = true;
+}
+
+export const settingsState = $state<{
+  loaded: boolean;
+  loading: boolean;
+  pending: string | null;
+  notificationPrefs: AppNotificationPrefs | null;
+  chat: ChatSettings | null;
+  mutedWords: MutedWord[] | null;
+  display: DisplaySettings | null;
+  content: ContentSettings | null;
+  appPasswords: AppPasswordSummary[] | null;
+  errors: Partial<Record<SettingsTab, string>>;
+}>({
+  loaded: false,
+  loading: false,
+  pending: null,
+  notificationPrefs: null,
+  chat: null,
+  mutedWords: null,
+  display: null,
+  content: null,
+  appPasswords: null,
+  errors: {},
+});
+
+function formatError(error: unknown, key: string): string {
+  return errorText(key, toAppError(error, "settings"));
+}
+
+export function clearSettings(): void {
+  settingsState.loaded = false;
+  settingsState.loading = false;
+  settingsState.pending = null;
+  settingsState.notificationPrefs = null;
+  settingsState.chat = null;
+  settingsState.mutedWords = null;
+  settingsState.display = null;
+  settingsState.content = null;
+  settingsState.appPasswords = null;
+  settingsState.errors = {};
+}
+
+export async function loadSettings(): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const selection = auth.selection;
+  settingsState.loading = true;
+  settingsState.errors = {};
+  const results = await Promise.allSettled([
+    api.getNotificationPrefs(),
+    api.getChatSettings(),
+    api.getMutedWords(),
+    api.getDisplaySettings(),
+    api.getContentSettings(),
+    api.listAppPasswords(),
+  ]);
+  if (auth.status !== "ready" || auth.selection !== selection) return;
+  const [notif, chat, muted, display, content, passwords] = results;
+  if (notif.status === "fulfilled") settingsState.notificationPrefs = notif.value;
+  else
+    settingsState.errors.notifications = formatError(
+      notif.reason,
+      "settings.loadError",
+    );
+  if (chat.status === "fulfilled") settingsState.chat = chat.value;
+  else settingsState.errors.chat = formatError(chat.reason, "settings.loadError");
+  if (muted.status === "fulfilled") settingsState.mutedWords = muted.value;
+  else settingsState.errors.muted = formatError(muted.reason, "settings.loadError");
+  if (display.status === "fulfilled") settingsState.display = display.value;
+  else
+    settingsState.errors.display = formatError(
+      display.reason,
+      "settings.loadError",
+    );
+  if (content.status === "fulfilled") settingsState.content = content.value;
+  else
+    settingsState.errors.content = formatError(
+      content.reason,
+      "settings.loadError",
+    );
+  if (passwords.status === "fulfilled")
+    settingsState.appPasswords = passwords.value;
+  else
+    settingsState.errors.account = formatError(
+      passwords.reason,
+      "settings.loadError",
+    );
+  settingsState.loaded = true;
+  settingsState.loading = false;
+}
+
+/** Background load for notification preferences used by desktop notifications. */
+export async function loadNotificationPrefs(): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const selection = auth.selection;
+  try {
+    const prefs = await api.getNotificationPrefs();
+    if (auth.selection === selection) settingsState.notificationPrefs = prefs;
+  } catch {
+    // Background sync; the settings dialog reports load errors.
+  }
+}
+
+async function runAction(
+  key: string,
+  section: SettingsTab,
+  action: () => Promise<void>,
+): Promise<boolean> {
+  if (settingsState.pending) return false;
+  settingsState.pending = key;
+  delete settingsState.errors[section];
+  try {
+    await action();
+    return true;
+  } catch (error) {
+    settingsState.errors[section] = formatError(error, "settings.actionError");
+    return false;
+  } finally {
+    settingsState.pending = null;
+  }
+}
+
+export function updateNotificationPref(
+  name: NotificationPrefName,
+  patch: Partial<AppNotificationPrefs[NotificationPrefName]>,
+): Promise<boolean> {
+  return runAction(`notification:${name}`, "notifications", async () => {
+    const current = settingsState.notificationPrefs?.[name];
+    if (!current) return;
+    const next = { ...current, ...patch };
+    settingsState.notificationPrefs = await api.updateNotificationPref({
+      name,
+      ...next,
+    });
+  });
+}
+
+export function setChatSettings(patch: Partial<ChatSettings>): Promise<boolean> {
+  return runAction("chat", "chat", async () => {
+    const current = settingsState.chat;
+    if (!current) return;
+    const next = { ...current, ...patch };
+    settingsState.chat = await api.setChatSettings(
+      next.allowIncoming,
+      next.allowGroupInvites,
+    );
+  });
+}
+
+export function addMutedWord(value: string): Promise<boolean> {
+  return runAction("muted:add", "muted", async () => {
+    settingsState.mutedWords = await api.addMutedWord(value);
+  });
+}
+
+export function removeMutedWord(word: MutedWord): Promise<boolean> {
+  return runAction(`muted:${word.id || word.value}`, "muted", async () => {
+    settingsState.mutedWords = await api.removeMutedWord(word.id || word.value);
+  });
+}
+
+export function updateFeedViewPref(
+  patch: Partial<FeedViewSettings>,
+): Promise<boolean> {
+  return runAction("display:feed", "display", async () => {
+    const current = settingsState.display?.feedView;
+    if (!current) return;
+    const next = { ...current, ...patch };
+    settingsState.display = await api.updateFeedViewPrefs(next);
+  });
+}
+
+export function setThreadSort(sort: string): Promise<boolean> {
+  return runAction("display:thread", "display", async () => {
+    settingsState.display = await api.updateThreadViewPrefs(sort);
+  });
+}
+
+export function setAdultContentEnabled(enabled: boolean): Promise<boolean> {
+  return runAction("content:adult", "content", async () => {
+    settingsState.content = await api.updateAdultContentPref(enabled);
+  });
+}
+
+export function setContentLabelVisibility(
+  label: string,
+  visibility: string,
+): Promise<boolean> {
+  return runAction(`content:${label}`, "content", async () => {
+    settingsState.content = await api.updateContentLabelPref(label, visibility);
+  });
+}
+
+export function revokeAppPassword(name: string): Promise<boolean> {
+  return runAction(`appPassword:${name}`, "account", async () => {
+    settingsState.appPasswords = await api.revokeAppPassword(name);
+  });
+}
+
+export async function createAppPassword(
+  name: string,
+): Promise<CreatedAppPassword | null> {
+  if (settingsState.pending) return null;
+  settingsState.pending = "appPassword:create";
+  delete settingsState.errors.account;
+  try {
+    const created = await api.createAppPassword(name);
+    settingsState.appPasswords = await api.listAppPasswords();
+    return created;
+  } catch (error) {
+    settingsState.errors.account = formatError(error, "settings.actionError");
+    return null;
+  } finally {
+    settingsState.pending = null;
+  }
+}

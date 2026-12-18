@@ -1,0 +1,100 @@
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  AppNotificationPrefs,
+  AppPasswordSummary,
+  ChatSettings,
+  ContentSettings,
+  CreatedAppPassword,
+  DisplaySettings,
+  MutedWord,
+  NotificationPrefName,
+} from "$lib/domain/settingsModel";
+
+export function getChatSettings(): Promise<ChatSettings> {
+  return invoke<ChatSettings>("get_chat_settings");
+}
+
+export function setChatSettings(
+  allowIncoming: ChatSettings["allowIncoming"],
+  allowGroupInvites: ChatSettings["allowGroupInvites"],
+): Promise<ChatSettings> {
+  return invoke<ChatSettings>("set_chat_settings", {
+    allowIncoming,
+    allowGroupInvites,
+  });
+}
+
+export function getNotificationPrefs(): Promise<AppNotificationPrefs> {
+  return invoke<AppNotificationPrefs>("get_notification_prefs");
+}
+
+export function updateNotificationPref(input: {
+  name: NotificationPrefName;
+  include: "all" | "follows";
+  list: boolean;
+  push: boolean;
+}): Promise<AppNotificationPrefs> {
+  return invoke<AppNotificationPrefs>("update_notification_pref", { input });
+}
+
+export function getMutedWords(): Promise<MutedWord[]> {
+  return invoke<MutedWord[]>("get_muted_words");
+}
+
+export function addMutedWord(value: string): Promise<MutedWord[]> {
+  return invoke<MutedWord[]>("add_muted_word", { value });
+}
+
+export function removeMutedWord(idOrValue: string): Promise<MutedWord[]> {
+  return invoke<MutedWord[]>("remove_muted_word", { idOrValue });
+}
+
+export function getDisplaySettings(): Promise<DisplaySettings> {
+  return invoke<DisplaySettings>("get_display_settings");
+}
+
+export function updateFeedViewPrefs(input: {
+  hideReplies: boolean;
+  hideReposts: boolean;
+  hideQuotePosts: boolean;
+}): Promise<DisplaySettings> {
+  return invoke<DisplaySettings>("update_feed_view_prefs", input);
+}
+
+export function updateThreadViewPrefs(sort: string): Promise<DisplaySettings> {
+  return invoke<DisplaySettings>("update_thread_view_prefs", { sort });
+}
+
+export function getContentSettings(): Promise<ContentSettings> {
+  return invoke<ContentSettings>("get_content_settings");
+}
+
+export function updateAdultContentPref(
+  enabled: boolean,
+): Promise<ContentSettings> {
+  return invoke<ContentSettings>("update_adult_content_pref", { enabled });
+}
+
+export function updateContentLabelPref(
+  label: string,
+  visibility: string,
+): Promise<ContentSettings> {
+  return invoke<ContentSettings>("update_content_label_pref", {
+    label,
+    visibility,
+  });
+}
+
+export function listAppPasswords(): Promise<AppPasswordSummary[]> {
+  return invoke<AppPasswordSummary[]>("list_app_passwords");
+}
+
+export function createAppPassword(name: string): Promise<CreatedAppPassword> {
+  return invoke<CreatedAppPassword>("create_app_password", { name });
+}
+
+export function revokeAppPassword(
+  name: string,
+): Promise<AppPasswordSummary[]> {
+  return invoke<AppPasswordSummary[]>("revoke_app_password", { name });
+}

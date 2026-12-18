@@ -16,8 +16,9 @@ use atrium_api::app::bsky::graph::{
     unmute_actor,
 };
 use atrium_api::app::bsky::notification::{
+    get_preferences as notification_get_preferences,
     get_unread_count as notification_get_unread_count, list_notifications,
-    update_seen as notification_update_seen,
+    put_preferences_v2 as notification_put_preferences_v2, update_seen as notification_update_seen,
 };
 use atrium_api::chat::bsky::convo::defs::MessageView;
 use atrium_api::chat::bsky::convo::{
@@ -33,7 +34,9 @@ use atrium_api::com::atproto::identity::resolve_handle;
 use atrium_api::com::atproto::repo::{
     create_record, delete_record, get_record, list_records, put_record,
 };
-use atrium_api::com::atproto::server::get_session;
+use atrium_api::com::atproto::server::{
+    create_app_password, get_session, list_app_passwords, revoke_app_password,
+};
 use atrium_api::types::BlobRef;
 use atrium_api::types::string::{Did, Handle};
 use atrium_identity::did::CommonDidResolver;
@@ -369,6 +372,142 @@ impl ViewerAgent {
         params: list_notifications::Parameters,
     ) -> Result<list_notifications::OutputData, String> {
         viewer_call!(self, params, notification, list_notifications)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_notification_preferences(
+        &self,
+    ) -> Result<notification_get_preferences::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => {
+                agent
+                    .api
+                    .app
+                    .bsky
+                    .notification
+                    .get_preferences(notification_get_preferences::ParametersData {}.into())
+                    .await
+            }
+            Self::Password { agent, .. } => {
+                agent
+                    .api
+                    .app
+                    .bsky
+                    .notification
+                    .get_preferences(notification_get_preferences::ParametersData {}.into())
+                    .await
+            }
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn put_notification_preferences(
+        &self,
+        input: notification_put_preferences_v2::Input,
+    ) -> Result<notification_put_preferences_v2::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => {
+                agent
+                    .api
+                    .app
+                    .bsky
+                    .notification
+                    .put_preferences_v2(input)
+                    .await
+            }
+            Self::Password { agent, .. } => {
+                agent
+                    .api
+                    .app
+                    .bsky
+                    .notification
+                    .put_preferences_v2(input)
+                    .await
+            }
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn list_app_passwords(&self) -> Result<list_app_passwords::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.server.list_app_passwords().await,
+            Self::Password { agent, .. } => agent.api.com.atproto.server.list_app_passwords().await,
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn create_app_password(
+        &self,
+        input: create_app_password::Input,
+    ) -> Result<create_app_password::Output, String> {
+        let result = match self {
+            Self::OAuth(agent) => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .create_app_password(input)
+                    .await
+            }
+            Self::Password { agent, .. } => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .create_app_password(input)
+                    .await
+            }
+        };
+        result.map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn revoke_app_password(&self, name: &str) -> Result<(), String> {
+        let input = revoke_app_password::InputData {
+            name: name.to_string(),
+        };
+        let result = match self {
+            Self::OAuth(agent) => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .revoke_app_password(input.into())
+                    .await
+            }
+            Self::Password { agent, .. } => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .revoke_app_password(input.into())
+                    .await
+            }
+        };
+        result.map(|_| ()).map_err(|error| error.to_string())
     }
 
     /// # Errors
