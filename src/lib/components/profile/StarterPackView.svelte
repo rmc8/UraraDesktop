@@ -189,7 +189,7 @@
                 <button
                   type="button"
                   onclick={() => openProfileView(member.did)}
-                  class="flex w-full items-start gap-3 border-b border-line px-6 py-3 text-left transition-colors hover:bg-panel-2/60"
+                  class="flex w-full items-start gap-3 border-b border-line px-6 py-3 text-left transition-colors hover:bg-ink/5"
                 >
                   <Avatar class="size-9">
                     {#if member.avatar}
@@ -227,7 +227,7 @@
                   type="button"
                   onclick={() =>
                     openFeedView({ kind: "feed", uri: feed.uri }, feed.title)}
-                  class="flex w-full items-start gap-3 border-b border-line px-6 py-3 text-left transition-colors hover:bg-panel-2/60"
+                  class="flex w-full items-start gap-3 border-b border-line px-6 py-3 text-left transition-colors hover:bg-ink/5"
                 >
                   {#if feed.avatar}
                     <img

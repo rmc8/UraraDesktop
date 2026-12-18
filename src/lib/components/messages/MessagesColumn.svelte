@@ -381,7 +381,7 @@
                 type="button"
                 onclick={() => void loadMessages(convo.id)}
                 class={cn(
-                  "flex w-full items-center gap-2.5 border-b border-line px-4 py-3 text-left transition-colors hover:bg-panel-2/60",
+                  "flex w-full items-center gap-2.5 border-b border-line px-4 py-3 text-left transition-colors hover:bg-ink/5",
                   convo.id === chatState.activeConvoId && "bg-panel-2",
                 )}
               >

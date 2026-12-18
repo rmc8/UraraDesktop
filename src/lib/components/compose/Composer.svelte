@@ -63,11 +63,13 @@
 
   let {
     framed = true,
+    fill = false,
     mode = "new",
     target = null,
     onSubmitted,
   }: {
     framed?: boolean;
+    fill?: boolean;
     mode?: ComposeMode;
     target?: TimelinePost | null;
     onSubmitted?: () => void;
@@ -835,13 +837,18 @@
 </script>
 
 {#snippet body()}
-  <form onsubmit={submit} class="flex min-w-0 flex-1 gap-3">
+  <form onsubmit={submit} class="flex min-h-0 min-w-0 flex-1 gap-3">
     <Avatar class="size-9 shrink-0">
       <AvatarFallback class="bg-brand-soft text-xs font-medium text-brand">
         {accountInitial}
       </AvatarFallback>
     </Avatar>
-    <div class="min-w-0 flex-1">
+    <div
+      class={cn(
+        "min-w-0 flex-1",
+        fill && "flex min-h-0 flex-col overflow-y-auto pr-1",
+      )}
+    >
       {#if threadActive}
         <div
           class="mb-2 flex items-center justify-between gap-2 rounded-lg border border-line bg-panel-2/50 px-3 py-1.5 text-xs text-ink-muted"
@@ -890,7 +897,10 @@
         aria-label={t("compose.placeholder")}
         oninput={(event) => updateMentionFromInput(event.currentTarget)}
         onkeydown={handleMentionKeydown}
-        class="min-h-0 resize-none border-0 bg-transparent px-0 py-0 text-sm leading-relaxed text-ink placeholder:text-ink-faint focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-60"
+        class={cn(
+          "min-h-0 resize-none border-0 bg-transparent px-0 py-0 text-sm leading-relaxed text-ink placeholder:text-ink-faint focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-60",
+          fill && "min-h-24 flex-1",
+        )}
       ></Textarea>
       {#if mentionStart !== null && (mentionLoading || mentionSuggestions.length > 0)}
         <div

@@ -109,7 +109,7 @@
   <button
     type="button"
     onclick={() => openProfileView(actor.did)}
-    class="flex w-full items-start gap-2.5 border-b border-line px-4 py-3 text-left transition-colors hover:bg-panel-2/60"
+    class="flex w-full items-start gap-2.5 border-b border-line px-4 py-3 text-left transition-colors hover:bg-ink/5"
   >
     {#if actor.avatar}
       <img

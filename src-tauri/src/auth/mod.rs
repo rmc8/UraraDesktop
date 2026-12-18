@@ -251,11 +251,8 @@ impl AuthService {
             state.accounts.insert(did.clone(), account.clone());
             state.active = Some(did.clone());
         }
-        if let Err(error) = KeychainSessionStore::save_summary(&account).await {
-            eprintln!("failed to save account summary: {error}");
-        }
-        if let Err(error) = KeychainSessionStore::set_active(Some(&did)).await {
-            eprintln!("failed to remember active account: {error}");
+        if let Err(error) = KeychainSessionStore::save_account(&account, Some(&did)).await {
+            eprintln!("failed to save account: {error}");
         }
         Ok(account)
     }

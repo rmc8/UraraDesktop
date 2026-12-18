@@ -65,7 +65,7 @@
             <button
               type="button"
               onclick={() => openActor(actor)}
-              class="flex w-full items-start gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-panel-2/60"
+              class="flex w-full items-start gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-ink/5"
             >
               {#if actor.avatar}
                 <img

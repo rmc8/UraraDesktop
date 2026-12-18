@@ -207,10 +207,10 @@
   data-post-id={post.id}
   style="content-visibility:auto;contain-intrinsic-size:auto 180px;"
   class={cn(
-    "group border-b border-line transition-colors hover:bg-panel-2/60",
+    "group border-b border-line",
     compact ? "px-4 py-4" : "px-6 py-5",
     postFocus.id === post.id &&
-      "bg-panel-2/50 ring-1 ring-inset ring-brand/40",
+      "bg-ink/5 ring-1 ring-inset ring-brand/40",
   )}
 >
   {#if warningLabel && !revealedWarning}

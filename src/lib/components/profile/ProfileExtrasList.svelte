@@ -51,7 +51,7 @@
           type="button"
           onclick={() => openFeedView({ kind: "feed", uri: feed.uri }, feed.title)}
           class={cn(
-            "flex w-full items-start gap-3 border-b border-line text-left transition-colors hover:bg-panel-2/60",
+            "flex w-full items-start gap-3 border-b border-line text-left transition-colors hover:bg-ink/5",
             compact ? "px-4 py-3" : "px-6 py-4",
           )}
         >
@@ -102,7 +102,7 @@
           type="button"
           onclick={() => openList(list)}
           class={cn(
-            "flex w-full items-start gap-3 border-b border-line text-left transition-colors hover:bg-panel-2/60",
+            "flex w-full items-start gap-3 border-b border-line text-left transition-colors hover:bg-ink/5",
             compact ? "px-4 py-3" : "px-6 py-4",
           )}
         >
@@ -147,7 +147,7 @@
         type="button"
         onclick={() => openStarterPack(pack)}
         class={cn(
-          "flex w-full items-start gap-3 border-b border-line text-left transition-colors hover:bg-panel-2/60",
+          "flex w-full items-start gap-3 border-b border-line text-left transition-colors hover:bg-ink/5",
           compact ? "px-4 py-3" : "px-6 py-4",
         )}
       >
