@@ -51,8 +51,12 @@ and a translation language setting in local preferences.
 
 - [x] Scheduled posts — device-local per-account schedule with a composer dialog,
   periodic due-publish runner, failure status, and retry/remove controls.
-- [ ] Self-labels, whispers, and per-post gates — reference: tokimeki
-  `publish/SelfLabelLabel.svelte`, `WhisperModal.svelte`.
+- [x] Self-labels — composer self-label selection (porn, sexual, nudity,
+  graphic-media, violence, hate, spam).
+- [ ] Advanced per-post gate editing UI — reply/quote gates are set at compose
+  time; editing existing threadgate/postgate records is still open.
+- [ ] Whispers — intentionally not implemented; requires the external TOKIMEKI
+  schedule/whisper API and service-auth flow.
 - [ ] Feed builder (custom feed creation) — reference: tokimeki
   `lib/components/feedbuilder/FeedBuilder.svelte`.
 - [x] Deck extras (column catalog, icon picker, auto-scroll, tiling) — column
