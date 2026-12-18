@@ -11,6 +11,7 @@ export type TimelineFeed =
   | { kind: "bookmarks" }
   | { kind: "likes"; actor?: string }
   | { kind: "media"; actor?: string }
+  | { kind: "video"; actor?: string }
   | { kind: "replies"; actor?: string }
   | { kind: "reposts"; actor?: string }
   | { kind: "feed"; uri: string }
@@ -67,6 +68,7 @@ export function feedIdentity(feed: TimelineFeed): string {
       return `author:${feed.actor}`;
     case "likes":
     case "media":
+    case "video":
     case "replies":
     case "reposts":
       return `${feed.kind}:${feed.actor ?? ""}`;

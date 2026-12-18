@@ -1,13 +1,24 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DECK_COLUMN_WIDTHS, columnWidth } from "$lib/domain/deckModel";
 import { closeDeckAddDialog, closeDeckManage, deckAddUi, deckManageUi, deckUi, focusColumn, openDeckAddDialog, openDeckManage, setActiveColumn } from "$lib/state/deckUi.svelte";
-import { addColumn, deck, ensureColumn, hasColumnKind, hasFeedColumn, hasTargetColumn, initDeck, moveColumn, moveColumnTo, openProfileColumn, openThreadColumn, removeColumn, removeEphemeralColumns, setColumnTitle, switchDeckAccount, updateColumnSettings } from "$lib/state/deck.svelte";
+import { addColumn, createWorkspace, deck, deckDisplay, deleteWorkspace, ensureColumn, hasColumnKind, hasFeedColumn, hasTargetColumn, initDeck, moveColumn, moveColumnTo, openProfileColumn, openThreadColumn, removeColumn, removeEphemeralColumns, renameWorkspace, setColumnTitle, setDeckDisplayMode, switchDeckAccount, switchWorkspace, updateColumnSettings } from "$lib/state/deck.svelte";
 import { displayColumnTitle } from "$lib/domain/deckPresentation";
 
 import { searchColumnState } from "$lib/state/search.svelte";
 
 const STORAGE_KEY = "urara-desktop.deck";
 const FEED_URI = "at://did:plc:example/app.bsky.feed.generator/custom";
+
+function storedColumns() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return [];
+  const parsed = JSON.parse(raw);
+  if (Array.isArray(parsed)) return parsed;
+  const workspace = parsed.workspaces?.find(
+    (item: { id: string }) => item.id === parsed.activeId,
+  );
+  return workspace?.columns ?? [];
+}
 
 describe("displayColumnTitle", () => {
   it("hides raw AT-URI titles while keeping real titles", () => {
@@ -174,7 +185,7 @@ describe("deck columns", () => {
       title: "Custom",
     });
 
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    const stored = storedColumns();
     expect(stored).toHaveLength(4);
 
     moveColumn(id!, -1);
@@ -214,7 +225,7 @@ describe("deck columns", () => {
     expect(addColumn("messages")).toEqual(expect.any(String));
     expect(deck.columns.filter((column) => column.kind === "search")).toHaveLength(1);
 
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    const stored = storedColumns();
     expect(stored.map((column: { kind: string }) => column.kind)).toEqual([
       "following",
       "discover",
@@ -248,7 +259,7 @@ describe("deck columns", () => {
     expect(bob).not.toBe(alice);
     expect(deck.columns.filter((column) => column.kind === "profile")).toHaveLength(2);
 
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    const stored = storedColumns();
     expect(stored).toHaveLength(4);
     expect(
       stored.some((column: { kind: string }) => column.kind === "profile"),
@@ -279,7 +290,7 @@ describe("deck columns", () => {
     expect(openThreadColumn(threadUri)).toBe(threadId);
     expect(openThreadColumn("  ")).toBeNull();
 
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    const stored = storedColumns();
     expect(
       stored.some((column: { kind: string }) => column.kind === "thread"),
     ).toBe(false);
@@ -361,6 +372,7 @@ describe("deck columns", () => {
       hideReplies: true,
       hideReposts: true,
       autoRefresh: false,
+      autoRefreshSeconds: 0,
     });
   });
 
@@ -416,7 +428,7 @@ describe("deck columns", () => {
     moveColumnTo("missing", 0);
     moveColumnTo(following!, Number.NaN);
 
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    const stored = storedColumns();
     expect(stored.map((column: { id: string }) => column.id)).toEqual(
       deck.columns.map((column) => column.id),
     );
@@ -490,5 +502,42 @@ describe("deck columns", () => {
     removeEphemeralColumns();
     expect(deckUi.focusColumnId).toBeNull();
     expect(deckUi.activeColumnId).toBeNull();
+  });
+
+  it("creates, renames, switches, and deletes named workspaces", () => {
+    const first = deck.activeWorkspaceId;
+    const second = createWorkspace("  News  ");
+
+    expect(deck.activeWorkspaceId).toBe(second);
+    expect(deck.workspaces).toHaveLength(2);
+    expect(deck.workspaces.find((item) => item.id === second)?.name).toBe(
+      "News",
+    );
+
+    renameWorkspace(second, "Daily");
+    addColumn("media");
+    expect(deck.columns.some((column) => column.kind === "media")).toBe(true);
+
+    expect(switchWorkspace(first)).toBe(true);
+    expect(deck.activeWorkspaceId).toBe(first);
+    expect(deck.columns.some((column) => column.kind === "media")).toBe(false);
+
+    initDeck();
+    expect(deck.workspaces.map((item) => item.name)).toEqual(["", "Daily"]);
+
+    expect(switchWorkspace(second)).toBe(true);
+    expect(deck.columns.some((column) => column.kind === "media")).toBe(true);
+
+    expect(deleteWorkspace(second)).toBe(true);
+    expect(deck.workspaces).toHaveLength(1);
+    expect(deleteWorkspace(first)).toBe(false);
+  });
+
+  it("persists the deck tile display mode", () => {
+    setDeckDisplayMode("tiles");
+    expect(deckDisplay.mode).toBe("tiles");
+    initDeck();
+    expect(deckDisplay.mode).toBe("tiles");
+    setDeckDisplayMode("columns");
   });
 });

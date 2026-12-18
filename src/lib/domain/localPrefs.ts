@@ -25,6 +25,8 @@ export interface LocalPrefs {
   repostMutedActors: string[];
   /** Allowed post languages; empty means no language filtering. */
   contentLanguages: string[];
+  /** Layout for multi-image posts: grid or horizontal square strip. */
+  imageLayoutMode: "grid" | "horizontal";
 }
 
 export const DEFAULT_LOCAL_PREFS: LocalPrefs = {
@@ -41,6 +43,7 @@ export const DEFAULT_LOCAL_PREFS: LocalPrefs = {
   localMutedRegexes: [],
   repostMutedActors: [],
   contentLanguages: [],
+  imageLayoutMode: "grid",
 };
 
 const MAX_LOCAL_KEYWORDS = 100;
@@ -146,6 +149,8 @@ export function parseLocalPrefs(raw: string | null): LocalPrefs {
       ),
       repostMutedActors: cleanActors(data.repostMutedActors),
       contentLanguages: cleanContentLanguages(data.contentLanguages),
+      imageLayoutMode:
+        data.imageLayoutMode === "horizontal" ? "horizontal" : "grid",
     };
   } catch {
     return { ...DEFAULT_LOCAL_PREFS, localMutedKeywords: [] };

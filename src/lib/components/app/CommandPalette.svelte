@@ -8,6 +8,7 @@
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import History from "@lucide/svelte/icons/history";
+  import Film from "@lucide/svelte/icons/film";
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
   import Monitor from "@lucide/svelte/icons/monitor";
@@ -32,6 +33,7 @@
   import { localPrefs, setLocalPref } from "$lib/state/localPrefs.svelte";
   import {
     navigate,
+    openFeedView,
     openMessagesView,
     openPrimaryView,
     openSearchView,
@@ -155,6 +157,22 @@
         icon: Compass,
         keywords: "explorer atproto lexicon record jetstream live events",
         run: () => navigate({ kind: "explorer" }),
+      },
+      {
+        id: "nav-videos",
+        label: t("deck.videos"),
+        group: navigationGroup,
+        icon: Film,
+        keywords: "videos video feed watch",
+        run: () => openFeedView({ kind: "video" }, t("deck.videos")),
+      },
+      {
+        id: "nav-atmosphere",
+        label: t("atmosphere.title"),
+        group: navigationGroup,
+        icon: Compass,
+        keywords: "atmosphere apps directory",
+        run: () => navigate({ kind: "atmosphere" }),
       },
       {
         id: "action-compose",

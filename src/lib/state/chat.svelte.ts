@@ -1,4 +1,5 @@
 import {
+  getChatLog,
   getChatUnreadCounts,
   getConvoMembers as requestGetConvoMembers,
   getMessages,
@@ -773,6 +774,94 @@ export async function withdrawGroupJoinRequest(
   }
 }
 
+let chatLogCursor: string | null = null;
+let chatLogSeeded = false;
+let chatLogBusy = false;
+
+async function refreshConvosFromLog(selection: number): Promise<void> {
+  try {
+    const page = await listConvos(null);
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    const seen = new Set(page.convos.map((convo) => convo.id));
+    chatState.convos = [
+      ...page.convos,
+      ...chatState.convos.filter((convo) => !seen.has(convo.id)),
+    ];
+    chatState.cursor = page.cursor ?? chatState.cursor;
+    chatState.status = "ready";
+  } catch {
+    // Background sync; the next poll retries.
+  }
+}
+
+async function refreshActiveMessagesFromLog(
+  convoId: string,
+  selection: number,
+): Promise<void> {
+  try {
+    const page = await getMessages(convoId, null);
+    if (
+      auth.status !== "ready" ||
+      auth.selection !== selection ||
+      chatState.activeConvoId !== convoId
+    ) {
+      return;
+    }
+    const latest = chronological(page.messages);
+    const merged = new Map(chatState.messages.map((item) => [item.id, item]));
+    for (const message of latest) merged.set(message.id, message);
+    chatState.messages = [...merged.values()].sort((a, b) =>
+      a.sentAt.localeCompare(b.sentAt),
+    );
+    const last = chatState.messages.at(-1);
+    if (last) void markConvoRead(convoId, last.id);
+  } catch {
+    // Background sync; the next poll retries.
+  }
+}
+
+/**
+ * Poll the chat service event log and refresh conversations when new events
+ * arrive. The initial call only records the latest cursor.
+ */
+export async function syncChatLog(): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready" || chatLogBusy) return;
+  if (document.visibilityState !== "visible") return;
+  const selection = auth.selection;
+  chatLogBusy = true;
+  try {
+    const page = await getChatLog(chatLogSeeded ? chatLogCursor : null);
+    if (auth.status !== "ready" || auth.selection !== selection) return;
+    if (!chatLogSeeded) {
+      chatLogSeeded = true;
+      chatLogCursor = page.cursor ?? null;
+      return;
+    }
+    const nextCursor = page.cursor ?? chatLogCursor;
+    const advanced = nextCursor !== chatLogCursor;
+    chatLogCursor = nextCursor;
+    if (!advanced || page.logs.length === 0) return;
+    const activeId = chatState.activeConvoId;
+    const activeAffected =
+      Boolean(activeId) &&
+      page.logs.some(
+        (log) =>
+          log &&
+          typeof log === "object" &&
+          (log as { convoId?: unknown }).convoId === activeId,
+      );
+    await refreshConvosFromLog(selection);
+    if (activeId && activeAffected) {
+      await refreshActiveMessagesFromLog(activeId, selection);
+    }
+    void refreshChatUnread();
+  } catch {
+    // Background poll; ignore transient failures.
+  } finally {
+    chatLogBusy = false;
+  }
+}
+
 export function clearActiveConvo(): void {
   chatState.activeConvoId = null;
   chatState.messagesStatus = "idle";
@@ -786,6 +875,9 @@ export function clearActiveConvo(): void {
 
 export function clearChat(): void {
   resetChatNotificationBaseline();
+  chatLogCursor = null;
+  chatLogSeeded = false;
+  chatLogBusy = false;
   chatState.status = "idle";
   chatState.convos = [];
   chatState.cursor = null;

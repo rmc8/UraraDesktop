@@ -1,13 +1,15 @@
 import {
   defaultColumns,
   isDeckTargetFeedKind,
-  parseStoredDeck,
-  serializeDeckColumns,
+  parseStoredWorkspaces,
+  serializeWorkspaces,
   type DeckBuiltInKind,
   type DeckColumn,
   type DeckColumnKind,
   type DeckColumnSettings,
+  type DeckDisplayMode,
   type DeckTargetFeedKind,
+  type DeckWorkspace,
 } from "$lib/domain/deckModel";
 import {
   createColumnState,
@@ -41,17 +43,44 @@ export function setColumnTitle(columnId: string, title: string): void {
 }
 
 const STORAGE_KEY = "urara-desktop.deck";
+const DISPLAY_MODE_KEY = "urara-desktop.deck-display";
 let activeAccountDid: string | null = null;
 
-export const deck = $state<{ columns: DeckColumn[] }>({
+function defaultWorkspace(): DeckWorkspace {
+  return { id: "default", name: "", columns: defaultColumns() };
+}
+
+export const deck = $state<{
+  columns: DeckColumn[];
+  workspaces: DeckWorkspace[];
+  activeWorkspaceId: string;
+}>({
   columns: defaultColumns(),
+  workspaces: [defaultWorkspace()],
+  activeWorkspaceId: "default",
 });
 
+export const deckDisplay = $state<{ mode: DeckDisplayMode }>({ mode: "columns" });
+
+
 function persist() {
+  const snapshot = deck.workspaces.map((workspace) =>
+    workspace.id === deck.activeWorkspaceId
+      ? { ...workspace, columns: deck.columns }
+      : workspace,
+  );
+  if (!snapshot.some((workspace) => workspace.id === deck.activeWorkspaceId)) {
+    snapshot.push({
+      id: deck.activeWorkspaceId,
+      name: "",
+      columns: deck.columns,
+    });
+  }
+  deck.workspaces = snapshot;
   try {
     localStorage.setItem(
       storageKeyFor(activeAccountDid),
-      serializeDeckColumns(deck.columns),
+      serializeWorkspaces(snapshot, deck.activeWorkspaceId),
     );
   } catch {
     // storage may be unavailable in private contexts
@@ -62,14 +91,18 @@ function storageKeyFor(did: string | null): string {
   return did ? `${STORAGE_KEY}.${did}` : STORAGE_KEY;
 }
 
-function loadDeckFor(did: string | null): void {
-  deckUi.focusColumnId = null;
-  deckUi.activeColumnId = null;
-  for (const column of deck.columns) {
+function removeColumnStates(columns: readonly DeckColumn[]): void {
+  for (const column of columns) {
     if (column.kind === "profile") removeColumnState("profile", column.id);
     if (column.kind === "thread") removeColumnState("thread", column.id);
     if (column.kind === "search") removeColumnState("search", column.id);
   }
+}
+
+function loadDeckFor(did: string | null): void {
+  deckUi.focusColumnId = null;
+  deckUi.activeColumnId = null;
+  removeColumnStates(deck.columns);
   const key = storageKeyFor(did);
   try {
     let saved = localStorage.getItem(key);
@@ -82,16 +115,22 @@ function loadDeckFor(did: string | null): void {
       }
     }
     if (saved !== null) {
-      const parsed = parseStoredDeck(saved);
+      const parsed = parseStoredWorkspaces(saved);
       if (parsed) {
-        deck.columns = parsed;
-        ensureSearchStates(parsed);
+        deck.workspaces = parsed.workspaces;
+        deck.activeWorkspaceId = parsed.activeId;
+        deck.columns =
+          parsed.workspaces.find((workspace) => workspace.id === parsed.activeId)
+            ?.columns ?? parsed.workspaces[0]!.columns;
+        ensureSearchStates(deck.columns);
         return;
       }
     }
   } catch {
     // ignore malformed or unavailable storage
   }
+  deck.workspaces = [defaultWorkspace()];
+  deck.activeWorkspaceId = "default";
   deck.columns = defaultColumns();
   ensureSearchStates(deck.columns);
 }
@@ -99,6 +138,12 @@ function loadDeckFor(did: string | null): void {
 export function initDeck() {
   activeAccountDid = null;
   loadDeckFor(null);
+  try {
+    deckDisplay.mode =
+      localStorage.getItem(DISPLAY_MODE_KEY) === "tiles" ? "tiles" : "columns";
+  } catch {
+    deckDisplay.mode = "columns";
+  }
 }
 
 /** Load the deck columns saved for the active account (or the guest deck). */
@@ -109,6 +154,15 @@ export function switchDeckAccount(did: string | null): void {
   loadDeckFor(next);
 }
 
+export function setDeckDisplayMode(mode: DeckDisplayMode): void {
+  deckDisplay.mode = mode;
+  try {
+    localStorage.setItem(DISPLAY_MODE_KEY, mode);
+  } catch {
+    // storage may be unavailable in private contexts
+  }
+}
+
 function ensureSearchStates(columns: readonly DeckColumn[]): void {
   for (const column of columns) {
     if (column.kind === "search") createColumnState("search", column.id);
@@ -116,10 +170,75 @@ function ensureSearchStates(columns: readonly DeckColumn[]): void {
 }
 
 let idCounter = 0;
+let workspaceCounter = 0;
 
 function nextId(kind: DeckColumnKind): string {
   idCounter += 1;
   return `${kind}-${Date.now().toString(36)}-${idCounter}`;
+}
+
+function nextWorkspaceId(): string {
+  workspaceCounter += 1;
+  return `deck-${Date.now().toString(36)}-${workspaceCounter}`;
+}
+
+function activateWorkspace(id: string): boolean {
+  const target = deck.workspaces.find((workspace) => workspace.id === id);
+  if (!target) return false;
+  deckUi.focusColumnId = null;
+  deckUi.activeColumnId = null;
+  removeColumnStates(deck.columns);
+  deck.activeWorkspaceId = target.id;
+  deck.columns = target.columns;
+  ensureSearchStates(deck.columns);
+  return true;
+}
+
+export function switchWorkspace(id: string): boolean {
+  if (id === deck.activeWorkspaceId) return false;
+  persist();
+  const ok = activateWorkspace(id);
+  if (ok) persist();
+  return ok;
+}
+
+export function createWorkspace(name: string): string {
+  persist();
+  const id = nextWorkspaceId();
+  const trimmed = name.trim().slice(0, 60);
+  const fallback = `Deck ${deck.workspaces.length + 1}`;
+  deck.workspaces = [
+    ...deck.workspaces,
+    { id, name: trimmed || fallback, columns: defaultColumns() },
+  ];
+  activateWorkspace(id);
+  persist();
+  return id;
+}
+
+export function renameWorkspace(id: string, name: string): void {
+  const trimmed = name.trim().slice(0, 60);
+  const target = deck.workspaces.find((workspace) => workspace.id === id);
+  if (!target || target.name === trimmed) return;
+  deck.workspaces = deck.workspaces.map((workspace) =>
+    workspace.id === id ? { ...workspace, name: trimmed } : workspace,
+  );
+  persist();
+}
+
+export function deleteWorkspace(id: string): boolean {
+  if (deck.workspaces.length <= 1) return false;
+  if (!deck.workspaces.some((workspace) => workspace.id === id)) return false;
+  if (id === deck.activeWorkspaceId) {
+    const next = deck.workspaces.find((workspace) => workspace.id !== id);
+    if (!next) return false;
+    deck.workspaces = deck.workspaces.filter((workspace) => workspace.id !== id);
+    activateWorkspace(next.id);
+  } else {
+    deck.workspaces = deck.workspaces.filter((workspace) => workspace.id !== id);
+  }
+  persist();
+  return true;
 }
 
 export function hasColumnKind(kind: DeckBuiltInKind): boolean {

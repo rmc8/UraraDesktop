@@ -49,7 +49,8 @@ subscribed posts, and verification notices are configurable.
 - [x] Emoji and GIF pickers — local emoji grid and Klipy GIF search (requires
   `PUBLIC_KLIPY_API_KEY`).
 - [x] Profile links and image cropper — profile link display/editor and centered
-  zoom cropping for avatar/banner. Live status remains open.
+  zoom cropping for avatar/banner. Live status is shown as a LIVE badge on the
+  profile header when the account has an active status.
 - [x] Content and media settings (require ALT text, autoplay, reduce motion, hide
   reaction counts) — stored in local preferences and applied by the composer,
   video embeds, post cards, and a global reduced-motion class.
@@ -63,6 +64,12 @@ subscribed posts, and verification notices are configurable.
   saved as the account interests preference.
 - [x] Thread reply folding — reply branches collapse, hide their children, and show the
   first three replies before expanding the rest.
+- [x] Video feed and hashtag/topic pages — a videos feed column (`posts_with_video_only`
+  for actor feeds, filtered Discover otherwise), tag clicks open a topic view with
+  Top/Latest tabs, and Spotlight/Explore includes an Atmosphere app browser.
+- [x] Named deck workspaces and finer column settings — multiple named decks per
+  account, per-column custom name, media column count, language filter, refresh
+  interval, and column/tile display modes.
 
 ## Low priority
 
@@ -70,8 +77,9 @@ subscribed posts, and verification notices are configurable.
   periodic due-publish runner, failure status, and retry/remove controls.
 - [x] Self-labels — composer self-label selection (porn, sexual, nudity,
   graphic-media, violence, hate, spam).
-- [ ] Advanced per-post gate editing UI — reply/quote gates are set at compose
-  time; editing existing threadgate/postgate records is still open.
+- [x] Advanced per-post gate editing UI — own posts expose a gates dialog that reads
+  and updates threadgate/postgate records (reply restriction, quote gate, preserving
+  list-based reply restrictions).
 - [ ] Whispers — intentionally not implemented; requires the external TOKIMEKI
   schedule/whisper API and service-auth flow.
 - [x] Feed builder (local filter presets) — create named presets that combine
@@ -79,12 +87,12 @@ subscribed posts, and verification notices are configurable.
   them from the filter bar, and persist per account. Publishing custom feed
   generators to PDS remains open.
 - [x] Deck extras (column catalog, icon picker, auto-scroll, tiling) — column
-  catalog and add-column flows already existed; icon picker and per-column
-  auto-scroll interval were added. Tiling grid mode remains open.
+  catalog, icon picker, per-column auto-scroll interval, tile/grid display mode, and a
+  media gallery column layout are implemented.
 - [x] Zen mode and quick filter bar — zen mode hides the sidebar, right rail, and
   reaction counts (toggle from settings, palette, or shortcut); the quick filter
   bar supports media-only, hide reposts, hide replies, and Japanese-only filters.
-  A post inspector dialog is implemented; a dedicated media gallery mode remains open.
+  A post inspector dialog and a dedicated media gallery column layout are implemented.
 - [x] Onboarding wizard — first-run tour covering layout, theme, and shortcuts;
   reopenable from the command palette.
 - [x] Settings search, backup/export, custom keybindings — cross-tab settings
@@ -108,12 +116,14 @@ subscribed posts, and verification notices are configurable.
 
 ## Already present in UraraDesktop
 
-Drafts, polls, chat (requests, reactions, groups, mute/leave), bookmarks (official
-bookmark API, including a bookmarks feed), lists, saved-feed pin/order, moderation
-mute/block, muted words, notification preferences and extra types, content labels and
-adult prefs, chat settings, hidden posts, thread view and feed prefs, profile editing
-(name/bio/avatar/banner/pronouns/links), verification badges, known followers, activity
-subscriptions, moderation lists, profile post search, interests settings, deck layout,
-command palette, keyboard shortcuts, tray and desktop notifications, tray unread
-breakdown, Explore feeds, recent/saved searches, single-layout feed views, i18n across
+Drafts, polls, chat (requests, reactions, groups, mute/leave, log-based realtime
+refresh), bookmarks (official bookmark API, including a bookmarks feed), lists,
+saved-feed pin/order, moderation mute/block, muted words, notification preferences and
+extra types, content labels and adult prefs, chat settings, hidden posts, thread view
+and feed prefs, profile editing (name/bio/avatar/banner/pronouns/links), verification
+badges, known followers, activity subscriptions, moderation lists, profile post search,
+interests settings, deck layout, named deck workspaces, command palette, keyboard
+shortcuts, tray and desktop notifications, tray unread breakdown, Explore feeds,
+recent/saved searches, single-layout feed views, official video upload with job-status
+polling, image layout preferences, topic pages, Atmosphere app browsing, i18n across
 7 locales.

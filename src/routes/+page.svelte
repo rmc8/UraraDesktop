@@ -18,6 +18,7 @@
   import PostReactionsDialog from "$lib/components/post/PostReactionsDialog.svelte";
   import EditPostDialog from "$lib/components/post/EditPostDialog.svelte";
   import PostEditHistoryDialog from "$lib/components/post/PostEditHistoryDialog.svelte";
+  import PostGatesDialog from "$lib/components/post/PostGatesDialog.svelte";
   import SingleFeedView from "$lib/components/feed/SingleFeedView.svelte";
   import ProfileView from "$lib/components/profile/ProfileView.svelte";
   import StarterPackView from "$lib/components/profile/StarterPackView.svelte";
@@ -25,6 +26,8 @@
   import SearchView from "$lib/components/search/SearchView.svelte";
   import ExploreView from "$lib/components/search/ExploreView.svelte";
   import ExplorerView from "$lib/components/explorer/ExplorerView.svelte";
+  import TopicView from "$lib/components/search/TopicView.svelte";
+  import AtmosphereView from "$lib/components/search/AtmosphereView.svelte";
   import ShortcutsDialog from "$lib/components/app/ShortcutsDialog.svelte";
   import OnboardingDialog from "$lib/components/app/OnboardingDialog.svelte";
   import SupportDialog from "$lib/components/app/SupportDialog.svelte";
@@ -146,6 +149,10 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     <ExploreView />
   {:else if nav.view.kind === "explorer"}
     <ExplorerView />
+  {:else if nav.view.kind === "topic"}
+    <TopicView topic={nav.view.topic} />
+  {:else if nav.view.kind === "atmosphere"}
+    <AtmosphereView />
   {:else if nav.view.kind === "profile"}
     <ProfileView actor={nav.view.actor} />
   {:else if nav.view.kind === "thread"}
@@ -285,3 +292,4 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 <PostReactionsDialog />
 <EditPostDialog />
 <PostEditHistoryDialog />
+<PostGatesDialog />

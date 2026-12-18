@@ -1,10 +1,9 @@
 <script lang="ts">
   import { openUrl } from "$lib/api/opener";
   import { isTauriRuntime } from "$lib/state/auth.svelte";
-  import { openProfileView, openSearchView } from "$lib/state/navigation.svelte";
+  import { openProfileView, openTopicView } from "$lib/state/navigation.svelte";
   import type { PostFacet } from "$lib/domain/post";
   import { splitRichText } from "$lib/domain/richText";
-  import { runColumnSearch, runSearch } from "$lib/state/search.svelte";
   import { cn } from "$lib/domain/utils";
 
   let {
@@ -42,9 +41,7 @@
   function openTag(event: MouseEvent, tag: string) {
     event.preventDefault();
     event.stopPropagation();
-    const columnId = openSearchView();
-    if (columnId) void runColumnSearch(columnId, `#${tag}`);
-    else void runSearch(`#${tag}`);
+    openTopicView(`#${tag}`);
   }
 </script>
 

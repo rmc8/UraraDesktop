@@ -16,6 +16,8 @@ export function displayColumnTitle(
 
 /** User-facing title for a deck column, shared by sidebar and manage dialog. */
 export function deckColumnTitle(column: DeckColumn): string {
+  const custom = displayColumnTitle(column.title);
+  if (custom) return custom;
   switch (column.kind) {
     case "following":
       return t("tabs.following");
@@ -27,6 +29,8 @@ export function deckColumnTitle(column: DeckColumn): string {
       return t("deck.likes");
     case "media":
       return t("deck.myMedia");
+    case "videos":
+      return t("deck.videos");
     case "replies":
       return t("deck.replies");
     case "reposts":
@@ -35,41 +39,33 @@ export function deckColumnTitle(column: DeckColumn): string {
       const saved = savedFeeds.items.find(
         (feed) => feed.uri === column.target,
       )?.title;
-      return (
-        displayColumnTitle(column.title) ||
-        displayColumnTitle(saved) ||
-        t("deck.customFeed")
-      );
+      return displayColumnTitle(saved) || t("deck.customFeed");
     }
     case "author":
-      return displayColumnTitle(column.title) || t("deck.posts");
+      return t("deck.posts");
     case "list": {
       const saved = savedLists.items.find(
         (list) => list.uri === column.target,
       )?.name;
-      return (
-        displayColumnTitle(column.title) ||
-        displayColumnTitle(saved) ||
-        t("nav.lists")
-      );
+      return displayColumnTitle(saved) || t("nav.lists");
     }
     case "author-likes":
-      return displayColumnTitle(column.title) || t("deck.likes");
+      return t("deck.likes");
     case "author-media":
-      return displayColumnTitle(column.title) || t("deck.myMedia");
+      return t("deck.myMedia");
     case "author-replies":
-      return displayColumnTitle(column.title) || t("deck.replies");
+      return t("deck.replies");
     case "author-reposts":
-      return displayColumnTitle(column.title) || t("deck.reposts");
+      return t("deck.reposts");
     case "notifications":
       return t("nav.notifications");
     case "messages":
       return t("nav.messages");
     case "search":
-      return displayColumnTitle(column.title) || t("nav.search");
+      return t("nav.search");
     case "profile":
-      return displayColumnTitle(column.title) || t("profile.title");
+      return t("profile.title");
     case "thread":
-      return displayColumnTitle(column.title) || t("thread.title");
+      return t("thread.title");
   }
 }

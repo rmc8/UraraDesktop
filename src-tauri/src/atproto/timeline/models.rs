@@ -15,6 +15,10 @@ pub enum TimelineFeed {
         #[serde(default)]
         actor: Option<String>,
     },
+    Video {
+        #[serde(default)]
+        actor: Option<String>,
+    },
     Replies {
         #[serde(default)]
         actor: Option<String>,

@@ -2,14 +2,15 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import {
+    DECK_AUTO_REFRESH_OPTIONS,
     DECK_COLUMN_ICON_OPTIONS,
     columnWidth,
     isDeckFeedColumn,
     type DeckColumnWidth,
   } from "$lib/domain/deckModel";
   import DeckColumnIcon from "./DeckColumnIcon.svelte";
-import { closeColumnSettings, deckSettingsUi } from "$lib/state/deckUi.svelte";
-import { deck, updateColumnSettings } from "$lib/state/deck.svelte";
+  import { closeColumnSettings, deckSettingsUi } from "$lib/state/deckUi.svelte";
+  import { deck, setColumnTitle, updateColumnSettings } from "$lib/state/deck.svelte";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { t } from "$lib/state/i18n.svelte";
 
@@ -17,6 +18,9 @@ import { deck, updateColumnSettings } from "$lib/state/deck.svelte";
     deck.columns.find((item) => item.id === deckSettingsUi.columnId) ?? null,
   );
   const isFeed = $derived(column ? isDeckFeedColumn(column) : false);
+  const isMediaColumn = $derived(
+    column?.kind === "media" || column?.kind === "author-media",
+  );
 
   const widthOptions: { value: DeckColumnWidth; labelKey: string }[] = [
     { value: "narrow", labelKey: "deck.widthNarrow" },
@@ -31,6 +35,27 @@ import { deck, updateColumnSettings } from "$lib/state/deck.svelte";
     { value: 60, labelKey: "deck.autoScroll60" },
     { value: 120, labelKey: "deck.autoScroll120" },
   ];
+
+  function refreshLabel(seconds: number): string {
+    switch (seconds) {
+      case 0:
+        return t("deck.refreshOff");
+      case 10:
+        return t("deck.refresh10");
+      case 20:
+        return t("deck.refresh20");
+      case 30:
+        return t("deck.refresh30");
+      case 60:
+        return t("deck.refresh60");
+      case 300:
+        return t("deck.refresh300");
+      case 600:
+        return t("deck.refresh600");
+      default:
+        return t("deck.refresh1800");
+    }
+  }
 
   function setWidth(width: DeckColumnWidth) {
     if (column) updateColumnSettings(column.id, { width });
@@ -47,13 +72,17 @@ import { deck, updateColumnSettings } from "$lib/state/deck.svelte";
     });
   }
 
-  function toggle(key: "hideReplies" | "hideReposts" | "autoRefresh") {
+  function setRefreshSeconds(seconds: number) {
     if (!column) return;
-    if (key === "autoRefresh") {
-      updateColumnSettings(column.id, {
-        autoRefresh: column.settings?.autoRefresh === false,
-      });
-    } else if (key === "hideReplies") {
+    updateColumnSettings(column.id, {
+      autoRefreshSeconds: seconds,
+      autoRefresh: seconds > 0 ? undefined : false,
+    });
+  }
+
+  function toggle(key: "hideReplies" | "hideReposts") {
+    if (!column) return;
+    if (key === "hideReplies") {
       updateColumnSettings(column.id, {
         hideReplies: !column.settings?.hideReplies,
       });
@@ -80,6 +109,22 @@ import { deck, updateColumnSettings } from "$lib/state/deck.svelte";
       <div
         class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto"
       >
+        <div class="flex flex-col gap-2">
+          <span class="text-xs font-medium text-ink-muted">
+            {t("deck.columnName")}
+          </span>
+          <input
+            type="text"
+            maxlength="60"
+            value={column.title ?? ""}
+            placeholder={t("deck.columnNamePlaceholder")}
+            aria-label={t("deck.columnName")}
+            onchange={(event) =>
+              setColumnTitle(column.id, event.currentTarget.value)}
+            class="h-8 w-full rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none placeholder:text-ink-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+          />
+        </div>
+
         <div class="flex flex-col gap-2">
           <span class="text-xs font-medium text-ink-muted">
             {t("deck.width")}
@@ -125,7 +170,69 @@ import { deck, updateColumnSettings } from "$lib/state/deck.svelte";
           </div>
         </div>
 
+        {#if isMediaColumn}
+          <div class="flex flex-col gap-2">
+            <span class="text-xs font-medium text-ink-muted">
+              {t("deck.mediaColumns")}
+            </span>
+            <div class="flex gap-1.5">
+              {#each [1, 2, 3] as count (count)}
+                {@const active = (column.settings?.mediaColumns ?? 3) === count}
+                <Button
+                  variant={active ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={active}
+                  onclick={() =>
+                    updateColumnSettings(column.id, {
+                      mediaColumns: count as 1 | 2 | 3,
+                    })}
+                  class="h-8 flex-1 rounded-lg px-2 text-xs font-medium"
+                >
+                  {count}
+                </Button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
         {#if isFeed}
+          <div class="flex flex-col gap-2">
+            <label class="flex items-center justify-between gap-3 text-xs text-ink-muted">
+              <span>{t("deck.autoRefresh")}</span>
+              <select
+                value={String(
+                  column.settings?.autoRefreshSeconds ??
+                    (column.settings?.autoRefresh === false ? 0 : 20),
+                )}
+                aria-label={t("deck.autoRefresh")}
+                onchange={(event) =>
+                  setRefreshSeconds(Number(event.currentTarget.value))}
+                class="h-8 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+              >
+                {#each DECK_AUTO_REFRESH_OPTIONS as option (option)}
+                  <option value={String(option)}>
+                    {refreshLabel(option)}
+                  </option>
+                {/each}
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 text-xs text-ink-muted">
+              <span>{t("deck.languageFilter")}</span>
+              <input
+                type="text"
+                maxlength="80"
+                value={column.settings?.languageFilter ?? ""}
+                placeholder={t("deck.languageFilterPlaceholder")}
+                aria-label={t("deck.languageFilter")}
+                onchange={(event) =>
+                  updateColumnSettings(column.id, {
+                    languageFilter:
+                      event.currentTarget.value.trim() || undefined,
+                  })}
+                class="h-8 w-full rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none placeholder:text-ink-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+              />
+            </label>
+          </div>
           <div class="flex flex-col gap-2">
             <label class="flex items-center justify-between gap-3 text-xs text-ink-muted">
               <span>{t("deck.autoScroll")}</span>
@@ -164,17 +271,6 @@ import { deck, updateColumnSettings } from "$lib/state/deck.svelte";
                 type="checkbox"
                 checked={Boolean(column.settings?.hideReposts)}
                 onchange={() => toggle("hideReposts")}
-                class="size-4 accent-brand"
-              />
-            </label>
-            <label
-              class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-sm text-ink"
-            >
-              <span>{t("deck.autoRefresh")}</span>
-              <input
-                type="checkbox"
-                checked={column.settings?.autoRefresh !== false}
-                onchange={() => toggle("autoRefresh")}
                 class="size-4 accent-brand"
               />
             </label>

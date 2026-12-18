@@ -3,6 +3,7 @@
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import DeckColumnHeader from "./DeckColumnHeader.svelte";
   import PostCard from "../post/PostCard.svelte";
+  import MediaGallery from "./MediaGallery.svelte";
   import TimelineLoadMore from "../post/TimelineLoadMore.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { auth } from "$lib/state/auth.svelte";
@@ -54,6 +55,8 @@
         return t("deck.likes");
       case "media":
         return t("deck.myMedia");
+      case "videos":
+        return t("deck.videos");
       case "replies":
         return t("deck.replies");
       case "reposts":
@@ -92,11 +95,34 @@
     settings: DeckColumnSettings | undefined,
   ): TimelinePost[] {
     if (!settings) return posts;
+    const languages = (settings.languageFilter ?? "")
+      .split(",")
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean);
     return posts.filter((post) => {
       if (settings.hideReplies && post.isReply) return false;
       if (settings.hideReposts && post.isRepost) return false;
+      if (languages.length > 0) {
+        const postLangs = (post.langs ?? []).map((lang) =>
+          lang.toLowerCase(),
+        );
+        if (
+          postLangs.length > 0 &&
+          !postLangs.some((lang) =>
+            languages.some(
+              (wanted) => lang === wanted || lang.startsWith(`${wanted}-`),
+            ),
+          )
+        ) {
+          return false;
+        }
+      }
       return true;
     });
+  }
+
+  function isMediaColumn(column: DeckFeedColumn): boolean {
+    return column.kind === "media" || column.kind === "author-media";
   }
 
   function postsFor(column: DeckFeedColumn): TimelinePost[] {
@@ -212,11 +238,18 @@
     {:else if posts.length === 0}
       <p class="px-4 py-8 text-sm text-ink-faint">{t("deck.empty")}</p>
     {:else}
-      <div>
-        {#each posts as post (post.id)}
-          <PostCard {post} compact />
-        {/each}
-      </div>
+      {#if isMediaColumn(column)}
+        <MediaGallery
+          posts={posts}
+          columns={column.settings?.mediaColumns ?? 3}
+        />
+      {:else}
+        <div>
+          {#each posts as post (post.id)}
+            <PostCard {post} compact />
+          {/each}
+        </div>
+      {/if}
       {#if !preview}
         <TimelineLoadMore columnId={column.id} compact />
       {/if}

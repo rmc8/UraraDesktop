@@ -45,6 +45,18 @@ describe("parseLocalPrefs", () => {
     ).toBe(DEFAULT_LOCAL_PREFS.translationLanguage);
   });
 
+  it("parses the image layout mode", () => {
+    expect(
+      parseLocalPrefs(JSON.stringify({ imageLayoutMode: "horizontal" }))
+        .imageLayoutMode,
+    ).toBe("horizontal");
+    expect(
+      parseLocalPrefs(JSON.stringify({ imageLayoutMode: "unknown" }))
+        .imageLayoutMode,
+    ).toBe("grid");
+    expect(parseLocalPrefs(null).imageLayoutMode).toBe("grid");
+  });
+
   it("validates the default post language and allows auto", () => {
     expect(
       parseLocalPrefs(JSON.stringify({ defaultPostLanguage: " ja " }))

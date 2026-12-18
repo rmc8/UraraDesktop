@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
@@ -15,7 +16,15 @@
   import { Input } from "$lib/components/ui/input";
   import { Textarea } from "$lib/components/ui/textarea";
   import { closeDeckManage, deckManageUi, openColumnSettings, openDeckAddDialog } from "$lib/state/deckUi.svelte";
-import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
+import {
+  createWorkspace,
+  deck,
+  deleteWorkspace,
+  moveColumn,
+  removeColumn,
+  renameWorkspace,
+  switchWorkspace,
+} from "$lib/state/deck.svelte";
   import { deckColumnTitle, displayColumnTitle } from "$lib/domain/deckPresentation";
   import {
     manageColumnDrag,
@@ -60,6 +69,15 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
   function addColumnFromManage() {
     closeDeckManage();
     openDeckAddDialog();
+  }
+
+  let newDeckName = $state("");
+
+  function submitWorkspace(event: SubmitEvent) {
+    event.preventDefault();
+    if (!newDeckName.trim()) return;
+    createWorkspace(newDeckName);
+    newDeckName = "";
   }
 
   let editingListUri = $state<string | null>(null);
@@ -201,6 +219,72 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
     </Dialog.Header>
 
     <div class="min-h-0 flex-1 overflow-y-auto" data-manage-columns>
+      <section class="mb-5 flex flex-col gap-2">
+        <h3 class="text-xs font-medium text-ink-muted">
+          {t("deck.workspacesTitle")}
+        </h3>
+        <div class="flex flex-col gap-1">
+          {#each deck.workspaces as workspace (workspace.id)}
+            <div
+              class="flex h-10 items-center gap-1 rounded-lg border border-line pl-1.5 pr-1"
+            >
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-pressed={workspace.id === deck.activeWorkspaceId}
+                aria-label={t("deck.switchWorkspace")}
+                title={t("deck.switchWorkspace")}
+                onclick={() => switchWorkspace(workspace.id)}
+                class={workspace.id === deck.activeWorkspaceId
+                  ? "size-7 rounded-md text-brand hover:bg-panel-2"
+                  : "size-7 rounded-md text-ink-faint hover:bg-panel-2 hover:text-ink"}
+              >
+                <Check />
+              </Button>
+              <Input
+                value={workspace.name}
+                maxlength={60}
+                placeholder={t("deck.defaultName")}
+                aria-label={t("deck.deckName")}
+                onchange={(event) =>
+                  renameWorkspace(workspace.id, event.currentTarget.value)}
+                class="h-8 min-w-0 flex-1 rounded-md text-sm"
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                disabled={deck.workspaces.length <= 1}
+                aria-label={t("deck.removeWorkspace")}
+                title={t("deck.removeWorkspace")}
+                onclick={() => deleteWorkspace(workspace.id)}
+                class="size-7 rounded-md text-ink-faint hover:bg-panel-2 hover:text-danger"
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          {/each}
+        </div>
+        <form onsubmit={submitWorkspace} class="flex items-center gap-2">
+          <Input
+            bind:value={newDeckName}
+            maxlength={60}
+            placeholder={t("deck.newWorkspacePlaceholder")}
+            aria-label={t("deck.newWorkspacePlaceholder")}
+            class="h-8 min-w-0 flex-1 rounded-md text-sm"
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            size="sm"
+            disabled={!newDeckName.trim()}
+            class="h-8 shrink-0 rounded-lg px-3 text-xs"
+          >
+            <Plus data-icon="inline-start" />
+            {t("deck.createWorkspace")}
+          </Button>
+        </form>
+      </section>
+
       <div class="relative flex flex-col gap-1" data-manage-column-list>
         {#each deck.columns as column, index (column.id)}
           <div

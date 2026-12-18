@@ -1,4 +1,6 @@
-use atrium_api::app::bsky::actor::defs::{ProfileView, ProfileViewDetailed, VerificationState};
+use atrium_api::app::bsky::actor::defs::{
+    ProfileView, ProfileViewDetailed, StatusView, VerificationState,
+};
 use atrium_api::app::bsky::actor::{get_profile, search_actors};
 use atrium_api::app::bsky::feed::defs::{ThreadViewPostParentRefs, ThreadViewPostRepliesItem};
 use atrium_api::app::bsky::feed::{
@@ -11,6 +13,7 @@ use atrium_api::app::bsky::graph::{
 use atrium_api::app::bsky::notification::{
     list_activity_subscriptions, list_notifications, put_activity_subscription,
 };
+use atrium_api::app::bsky::unspecced::get_atmosphere_apps;
 use atrium_api::com::atproto::admin::defs::RepoRefData;
 use atrium_api::com::atproto::moderation::create_report;
 use atrium_api::com::atproto::repo::strong_ref::MainData as StrongRefData;
@@ -88,9 +91,51 @@ pub struct ProfileSummary {
     pub activity_subscription: Option<ActivitySubscriptionSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub allow_activity_subscriptions: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live_status: Option<LiveStatusSummary>,
     pub followers: i64,
     pub follows: i64,
     pub posts: i64,
+}
+
+/// Active live status advertised on a profile.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveStatusSummary {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+}
+
+/// One curated Atmosphere app shown in the directory view.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AtmosphereApp {
+    pub id: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub banner: Option<String>,
+    pub url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile_did: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile_handle: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile_avatar: Option<String>,
 }
 
 /// Followers of a profile that the active account also follows.
@@ -296,6 +341,110 @@ fn map_actor_list(profiles: Vec<ProfileView>, cursor: Option<String>) -> ActorLi
     }
 }
 
+fn map_live_status(status: Option<StatusView>) -> Option<LiveStatusSummary> {
+    let status = status?;
+    let Object { data, .. } = status;
+    if data.status != "app.bsky.actor.status#live"
+        || data.is_disabled == Some(true)
+        || data.is_active == Some(false)
+    {
+        return None;
+    }
+    let record = serde_json::to_value(&data.record).ok();
+    let external = record
+        .as_ref()
+        .and_then(|value| value.get("embed"))
+        .and_then(|embed| embed.get("external"));
+    let title = external
+        .and_then(|value| value.get("title"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    let url = external
+        .and_then(|value| value.get("uri"))
+        .and_then(serde_json::Value::as_str)
+        .filter(|value| is_http_url(value))
+        .map(str::to_string);
+    Some(LiveStatusSummary {
+        uri: data.uri.filter(|value| value.starts_with("at://")),
+        title,
+        url,
+        expires_at: data.expires_at.map(|date| date.as_str().to_string()),
+    })
+}
+
+fn map_atmosphere_app(card: get_atmosphere_apps::AppCard) -> Option<AtmosphereApp> {
+    let Object { data, .. } = card;
+    let id = data.id?.trim().to_string();
+    let title = data.title?.trim().to_string();
+    let raw_url = data.url?.trim().to_string();
+    if !is_http_url(&raw_url) && !raw_url.starts_with("at://") {
+        return None;
+    }
+    let url = raw_url;
+    if id.is_empty() || title.is_empty() {
+        return None;
+    }
+    let profile = data.profile.map(|profile| {
+        let Object { data, .. } = profile;
+        data
+    });
+    Some(AtmosphereApp {
+        id,
+        title,
+        description: data
+            .description
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
+        logo: data.logo.filter(|url| is_http_url(url)),
+        banner: data.banner.filter(|url| is_http_url(url)),
+        url,
+        category: data
+            .category
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()),
+
+        profile_did: profile
+            .as_ref()
+            .map(|profile| profile.did.as_ref().to_string()),
+        profile_handle: profile
+            .as_ref()
+            .map(|profile| profile.handle.as_ref().to_string()),
+        profile_name: profile
+            .as_ref()
+            .and_then(|profile| profile.display_name.clone()),
+        profile_avatar: profile
+            .as_ref()
+            .and_then(|profile| profile.avatar.clone())
+            .filter(|url| is_http_url(url)),
+    })
+}
+
+/// Fetch curated Atmosphere apps for the directory view.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the request fails.
+pub async fn fetch_atmosphere_apps(
+    agent: &ViewerAgent,
+    category: Option<String>,
+) -> Result<Vec<AtmosphereApp>, AppError> {
+    let category = category
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+    let params = get_atmosphere_apps::ParametersData { category };
+    let output = agent
+        .get_atmosphere_apps(params.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(output
+        .apps
+        .into_iter()
+        .filter_map(map_atmosphere_app)
+        .collect())
+}
+
 fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
     let Object { data: profile, .. } = profile;
     let (
@@ -347,6 +496,7 @@ fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
         })
     });
     let verified = is_verified(profile.verification);
+    let live_status = map_live_status(profile.status);
     ProfileSummary {
         did: profile.did.as_ref().to_string(),
         handle: profile.handle.as_ref().to_string(),
@@ -391,6 +541,7 @@ fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
         followed_by,
         activity_subscription,
         allow_activity_subscriptions,
+        live_status,
         followers: profile.followers_count.unwrap_or(0),
         follows: profile.follows_count.unwrap_or(0),
         posts: profile.posts_count.unwrap_or(0),

@@ -29,8 +29,9 @@ pub use lists::{
     add_list_member, create_list, delete_list, fetch_list_members, remove_list_member, update_list,
 };
 pub use post::{
-    CreatedPost, LinkCardPreview, PollInput, PostExternalInput, PostImageInput, PostReference,
-    PostVideoInput, create_post, delete_post, edit_post, fetch_link_card,
+    CreatedPost, LinkCardPreview, PollInput, PostExternalInput, PostGates, PostImageInput,
+    PostReference, PostVideoInput, create_post, delete_post, edit_post, fetch_link_card,
+    fetch_post_gates, update_post_gates,
 };
 pub use profile::{
     ProfileLinkInput, ProfileUpdateInput, set_pinned_post, update_profile, update_profile_links,

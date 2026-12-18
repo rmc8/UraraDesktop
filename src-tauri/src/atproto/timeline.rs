@@ -125,6 +125,20 @@ pub async fn fetch_timeline(
             };
             fetch_author_feed(agent, &actor, cursor, Some("posts_with_media")).await
         }
+        TimelineFeed::Video { actor } => {
+            let actor = actor
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty());
+            if let Some(actor) = actor {
+                fetch_author_feed(agent, &actor, cursor, Some("posts_with_video_only")).await
+            } else {
+                let page = fetch_generator_page(agent, DISCOVER_FEED_URI, cursor).await?;
+                Ok(TimelinePage {
+                    posts: page.posts.into_iter().filter(post_has_video).collect(),
+                    cursor: page.cursor,
+                })
+            }
+        }
         TimelineFeed::Likes { actor } => {
             let actor = resolve_actor(agent, actor.as_deref()).await?;
             let params = get_actor_likes::ParametersData {
@@ -178,6 +192,16 @@ async fn fetch_generator_page(
         .await
         .map_err(AppError::Timeline)?;
     Ok(page_from_feed(output.feed, output.cursor))
+}
+
+fn post_has_video(post: &TimelinePost) -> bool {
+    match post.embed.as_ref() {
+        Some(PostEmbed::Video { .. }) => true,
+        Some(PostEmbed::RecordWithMedia { media, .. }) => {
+            matches!(media.as_ref(), PostEmbed::Video { .. })
+        }
+        _ => false,
+    }
 }
 
 pub(crate) fn page_from_feed(feed: Vec<FeedViewPost>, cursor: Option<String>) -> TimelinePage {
