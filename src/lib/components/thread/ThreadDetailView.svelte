@@ -22,8 +22,12 @@
   $effect(() => {
     const current = uri;
     const status = auth.status;
+    // Track the loaded uri and state so the reset on account switch reloads.
+    const loadedUri = threadState.uri;
+    const threadStatus = threadState.status;
     void auth.selection;
     if (!isTauriRuntime() || status !== "ready") return;
+    if (loadedUri === current && threadStatus !== "idle") return;
     untrack(() => void loadThread(current));
   });
 </script>

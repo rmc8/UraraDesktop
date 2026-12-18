@@ -208,8 +208,12 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   $effect(() => {
     const current = actor;
     const status = auth.status;
+    // Track the loaded actor and state so the reset on account switch reloads.
+    const loadedActor = profileState.actor;
+    const profileStatus = profileState.status;
     void auth.selection;
     if (!isTauriRuntime() || status !== "ready") return;
+    if (loadedActor === current && profileStatus !== "idle") return;
     untrack(() => void loadProfile(current));
   });
 

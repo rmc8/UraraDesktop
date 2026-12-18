@@ -37,11 +37,12 @@
 
   $effect(() => {
     const ready = auth.status === "ready" && Boolean(auth.account);
+    // Track status so the reset on account switch triggers a reload.
+    const status = notificationsState.status;
     void auth.selection;
     if (!ready || !isTauriRuntime()) return;
-    untrack(() => {
-      if (notificationsState.status === "idle") void loadNotifications();
-    });
+    if (status !== "idle") return;
+    untrack(() => void loadNotifications());
   });
 
   let sentinel = $state<HTMLDivElement | null>(null);

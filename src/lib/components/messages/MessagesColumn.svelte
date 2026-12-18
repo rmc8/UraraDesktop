@@ -89,11 +89,12 @@
 
   $effect(() => {
     const ready = auth.status === "ready" && Boolean(auth.account);
+    // Track status so the reset on account switch triggers a reload.
+    const status = chatState.status;
     void auth.selection;
     if (preview || !ready || !isTauriRuntime()) return;
-    untrack(() => {
-      if (chatState.status === "idle") void loadConvos();
-    });
+    if (status !== "idle") return;
+    untrack(() => void loadConvos());
   });
 
   $effect(() => {
