@@ -22,6 +22,17 @@ still missing in UraraDesktop unless noted.
 - [x] Auto-translate / translate post — post menu translate with original/translation
 toggle, auto-translate for posts whose declared language differs from the target,
 and a translation language setting in local preferences.
+- [x] Verification badges and known followers — verified badges are shown on profiles,
+posts, quotes, and actor rows (with a preference to hide them); profiles show shared
+followers with a paginated dialog.
+- [x] Profile-scoped post search — the profile header opens an inline search over that
+account's posts using the author search filter.
+- [x] Moderation lists — moderation settings create, rename, delete, and manage members
+of modlist-purpose lists, and mute or block the whole list.
+- [x] Activity subscriptions — profiles allow subscribing to new posts/replies from an
+account, and the preference is stored on the profile viewer state.
+- [x] Extra notification types — likes/reposts via repost, starter pack joins,
+subscribed posts, and verification notices are configurable.
 
 ## Medium priority
 
@@ -48,6 +59,10 @@ and a translation language setting in local preferences.
   from the account tab and an email auth-factor toggle.
 - [x] Dedicated feeds discovery/search screen — `ExploreView` with local filter,
   reachable from search and the command palette.
+- [x] Interests settings — interest tags are editable in the content settings tab and
+  saved as the account interests preference.
+- [x] Thread reply folding — reply branches collapse, hide their children, and show the
+  first three replies before expanding the rest.
 
 ## Low priority
 
@@ -93,9 +108,12 @@ and a translation language setting in local preferences.
 
 ## Already present in UraraDesktop
 
-Drafts, polls, chat (requests, reactions, groups, mute/leave), bookmarks, lists,
-saved-feed pin/order, moderation mute/block, muted words, notification preferences,
-content labels and adult prefs, chat settings, hidden posts, thread view and feed
-prefs, profile editing (name/bio/avatar/banner), deck layout, command palette,
-keyboard shortcuts, tray and desktop notifications, tray unread breakdown, Explore
-feeds, recent/saved searches, single-layout feed views, i18n across 7 locales.
+Drafts, polls, chat (requests, reactions, groups, mute/leave), bookmarks (official
+bookmark API, including a bookmarks feed), lists, saved-feed pin/order, moderation
+mute/block, muted words, notification preferences and extra types, content labels and
+adult prefs, chat settings, hidden posts, thread view and feed prefs, profile editing
+(name/bio/avatar/banner/pronouns/links), verification badges, known followers, activity
+subscriptions, moderation lists, profile post search, interests settings, deck layout,
+command palette, keyboard shortcuts, tray and desktop notifications, tray unread
+breakdown, Explore feeds, recent/saved searches, single-layout feed views, i18n across
+7 locales.

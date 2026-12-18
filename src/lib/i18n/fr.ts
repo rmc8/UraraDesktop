@@ -963,4 +963,7 @@ export const fr = {
   "moderation.unblockList": "Débloquer la liste",
   "moderation.modlistMemberPlaceholder": "Handle ou DID",
   "moderation.modlistMembersEmpty": "Aucun membre",
+  "thread.hideReplies": "Masquer les réponses",
+  "thread.showReplies": "Afficher {count} réponses",
+  "thread.showMoreReplies": "Afficher {count} réponses de plus",
 } as const;

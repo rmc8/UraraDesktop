@@ -7,6 +7,7 @@
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Reply from "@lucide/svelte/icons/reply";
   import PostCard from "../post/PostCard.svelte";
+  import ThreadReplies from "./ThreadReplies.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
@@ -23,7 +24,6 @@
     toggleThreadMute,
   } from "$lib/state/threadMute.svelte";
   import { errorText } from "$lib/state/errorText";
-  import type { ThreadReply } from "$lib/domain/threadModel";
 
   let { uri }: { uri: string } = $props();
 
@@ -44,15 +44,6 @@
     untrack(() => void loadThread(current));
   });
 </script>
-
-{#snippet replyTree(reply: ThreadReply, depth: number)}
-  <div class={depth > 0 ? "ml-3 border-l border-line pl-1" : ""}>
-    <PostCard post={reply.post} compact />
-    {#each reply.replies as child (child.post.id)}
-      {@render replyTree(child, depth + 1)}
-    {/each}
-  </div>
-{/snippet}
 
 <main class="flex min-w-0 flex-1">
   <section class="flex min-w-0 flex-1 flex-col border-r border-line">
@@ -176,9 +167,7 @@
               >
                 {t("thread.replies")}
               </h2>
-              {#each threadState.replies as reply (reply.post.id)}
-                {@render replyTree(reply, 0)}
-              {/each}
+              <ThreadReplies replies={threadState.replies} />
             </div>
           {/if}
         {:else}

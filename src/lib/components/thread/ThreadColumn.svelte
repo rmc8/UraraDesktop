@@ -4,6 +4,7 @@
   import BellOff from "@lucide/svelte/icons/bell-off";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import PostCard from "../post/PostCard.svelte";
+  import ThreadReplies from "./ThreadReplies.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { columnWidth, type DeckThreadColumn } from "$lib/domain/deckModel";
@@ -19,7 +20,6 @@
     toggleThreadMute,
   } from "$lib/state/threadMute.svelte";
   import { errorText } from "$lib/state/errorText";
-  import type { ThreadReply } from "$lib/domain/threadModel";
 
   let {
     column,
@@ -45,15 +45,6 @@
     untrack(() => void loadThreadColumn(column.id, target));
   });
 </script>
-
-{#snippet replyTree(reply: ThreadReply, depth: number)}
-  <div class={depth > 0 ? "ml-2 border-l border-line pl-1" : ""}>
-    <PostCard post={reply.post} compact />
-    {#each reply.replies as child (child.post.id)}
-      {@render replyTree(child, depth + 1)}
-    {/each}
-  </div>
-{/snippet}
 
 <div
   data-column-id={column.id}
@@ -144,9 +135,7 @@
           >
             {t("thread.replies")}
           </h2>
-          {#each threadSlot.replies as reply (reply.post.id)}
-            {@render replyTree(reply, 0)}
-          {/each}
+          <ThreadReplies replies={threadSlot.replies} />
         </div>
       {/if}
     {:else}

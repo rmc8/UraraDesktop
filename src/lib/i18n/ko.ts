@@ -963,4 +963,7 @@ export const ko = {
   "moderation.unblockList": "목록 차단 해제",
   "moderation.modlistMemberPlaceholder": "핸들 또는 DID",
   "moderation.modlistMembersEmpty": "아직 멤버가 없습니다",
+  "thread.hideReplies": "답글 숨기기",
+  "thread.showReplies": "답글 {count}개 보기",
+  "thread.showMoreReplies": "답글 {count}개 더 보기",
 } as const;
