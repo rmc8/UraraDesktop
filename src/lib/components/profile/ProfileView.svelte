@@ -3,6 +3,8 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
   import Ban from "@lucide/svelte/icons/ban";
+  import BellPlus from "@lucide/svelte/icons/bell-plus";
+  import BellRing from "@lucide/svelte/icons/bell-ring";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import Flag from "@lucide/svelte/icons/flag";
   import Heart from "@lucide/svelte/icons/heart";
@@ -30,6 +32,7 @@
   import ProfileEditDialog from "./ProfileEditDialog.svelte";
   import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
+  import SubscribeProfileDialog from "./SubscribeProfileDialog.svelte";
   import VerifiedBadge from "./VerifiedBadge.svelte";
   import ReportDialog from "../moderation/ReportDialog.svelte";
   import PostCard from "../post/PostCard.svelte";
@@ -72,6 +75,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
     runProfileSearch,
     setProfileTab,
     toggleFollow,
+    updateActivitySubscription,
   } from "$lib/state/profile.svelte";
   import { chatState } from "$lib/state/chat.svelte";
   import { cn } from "$lib/domain/utils";
@@ -86,6 +90,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   let moderationPending = $state(false);
   let moderationError = $state("");
   let profileSearchOpen = $state(false);
+  let activityDialogOpen = $state(false);
 
   function closeProfileSearch() {
     profileSearchOpen = false;
@@ -205,6 +210,27 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   const isFollowing = $derived(Boolean(profileState.profile?.following));
   const isMuted = $derived(Boolean(profileState.profile?.muted));
   const isBlocked = $derived(Boolean(profileState.profile?.blocking));
+  const subscriptionsAllowed = $derived.by(() => {
+    const current = profileState.profile;
+    if (!current || auth.account?.did === current.did) return false;
+    switch (current.allowActivitySubscriptions) {
+      case "mutuals":
+        return Boolean(current.following && current.followedBy);
+      case "none":
+        return false;
+      case "followers":
+      case undefined:
+      case null:
+      default:
+        return Boolean(current.following);
+    }
+  });
+  const hasActivitySubscription = $derived(
+    Boolean(
+      profileState.profile?.activitySubscription?.post ||
+        profileState.profile?.activitySubscription?.reply,
+    ),
+  );
   const knownFollowers = $derived(profileState.profile?.knownFollowers ?? null);
   const knownFollowerPreview = $derived(
     knownFollowers && knownFollowers.followers.length > 0
@@ -490,6 +516,26 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                           {/if}
                           {t("profile.message")}
                         </Button>
+                        {#if subscriptionsAllowed}
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label={t("profile.activityButton")}
+                            title={t("profile.activityButton")}
+                            aria-pressed={hasActivitySubscription}
+                            onclick={() => (activityDialogOpen = true)}
+                            class={cn(
+                              "size-9 rounded-lg border-line text-ink-muted hover:border-line-strong hover:bg-panel-2 hover:text-ink",
+                              hasActivitySubscription && "text-brand",
+                            )}
+                          >
+                            {#if hasActivitySubscription}
+                              <BellRing />
+                            {:else}
+                              <BellPlus />
+                            {/if}
+                          </Button>
+                        {/if}
                       {:else}
                         <Button
                           variant="outline"
@@ -1079,6 +1125,13 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
           handle: profileState.profile.handle,
         }
       : null}
+  />
+  <SubscribeProfileDialog
+    bind:open={activityDialogOpen}
+    profile={profileState.profile}
+    saving={profileState.activityPending}
+    error={profileState.activityError}
+    onSave={updateActivitySubscription}
   />
   <ReportDialog
     bind:open={reportOpen}

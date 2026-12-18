@@ -23,21 +23,48 @@ export interface ChatNotificationPrefs {
 
 export type ChatNotificationPrefName = "chat" | "chatRequest";
 
-export type NotificationPrefName =
+export type FilterableNotificationPrefName =
   | "like"
+  | "likeViaRepost"
   | "reply"
   | "repost"
+  | "repostViaRepost"
   | "mention"
   | "quote"
   | "follow";
 
+export type BasicNotificationPrefName =
+  | "starterpackJoined"
+  | "subscribedPost"
+  | "unverified"
+  | "verified";
+
+export type NotificationPrefName =
+  | FilterableNotificationPrefName
+  | BasicNotificationPrefName;
+
+export const FILTERABLE_NOTIFICATION_PREF_NAMES: FilterableNotificationPrefName[] =
+  [
+    "like",
+    "likeViaRepost",
+    "reply",
+    "repost",
+    "repostViaRepost",
+    "mention",
+    "quote",
+    "follow",
+  ];
+
+export const BASIC_NOTIFICATION_PREF_NAMES: BasicNotificationPrefName[] = [
+  "starterpackJoined",
+  "subscribedPost",
+  "verified",
+  "unverified",
+];
+
 export const NOTIFICATION_PREF_NAMES: NotificationPrefName[] = [
-  "like",
-  "reply",
-  "repost",
-  "mention",
-  "quote",
-  "follow",
+  ...FILTERABLE_NOTIFICATION_PREF_NAMES,
+  ...BASIC_NOTIFICATION_PREF_NAMES,
 ];
 
 export interface FilterableNotificationPref {
@@ -46,10 +73,16 @@ export interface FilterableNotificationPref {
   push: boolean;
 }
 
+export interface BasicNotificationPref {
+  list: boolean;
+  push: boolean;
+}
+
 export type AppNotificationPrefs = Record<
-  NotificationPrefName,
+  FilterableNotificationPrefName,
   FilterableNotificationPref
->;
+> &
+  Record<BasicNotificationPrefName, BasicNotificationPref>;
 
 export interface MutedWord {
   id: string;
@@ -106,6 +139,42 @@ export interface AppPasswordSummary {
   name: string;
   createdAt: string;
   privileged: boolean;
+}
+
+export const INTEREST_TAGS = [
+  "animals",
+  "art",
+  "books",
+  "comedy",
+  "comics",
+  "culture",
+  "dev",
+  "education",
+  "finance",
+  "food",
+  "gaming",
+  "journalism",
+  "movies",
+  "music",
+  "nature",
+  "news",
+  "pets",
+  "photography",
+  "politics",
+  "science",
+  "sports",
+  "tech",
+  "tv",
+  "writers",
+] as const;
+
+export interface InterestsSettings {
+  tags: string[];
+  updatedAt?: string | null;
+}
+
+export interface VerificationSettings {
+  hideBadges: boolean;
 }
 
 export interface AccountEmailInfo {

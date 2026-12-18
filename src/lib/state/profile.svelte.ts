@@ -3,6 +3,7 @@ import {
   getAuthorFeed,
   getProfile,
   listStandardSiteArticles,
+  setActivitySubscription as requestActivitySubscription,
   unfollowActor,
 } from "$lib/api/profile";
 import {
@@ -82,6 +83,8 @@ async function fetchProfileInto(
   state.loadMoreError = null;
   state.pendingFollow = false;
   state.followError = null;
+  state.activityPending = false;
+  state.activityError = null;
   state.searchQuery = "";
   state.searchSubmitted = "";
   state.searchStatus = "idle";
@@ -418,6 +421,67 @@ function clearProfileSearchState(state: ProfileState): void {
   state.searchLoadingMore = false;
   state.searchError = null;
   state.searchLoadMoreError = null;
+}
+
+async function updateActivitySubscriptionInto(
+  state: ProfileState,
+  post: boolean,
+  reply: boolean,
+): Promise<boolean> {
+  const profile = state.profile;
+  if (
+    !profile ||
+    state.activityPending ||
+    !isTauriRuntime() ||
+    auth.status !== "ready"
+  ) {
+    return false;
+  }
+  const selection = auth.selection;
+  state.activityPending = true;
+  state.activityError = null;
+  try {
+    const subscription = await requestActivitySubscription(
+      profile.did,
+      post,
+      reply,
+    );
+    if (
+      auth.status !== "ready" ||
+      auth.selection !== selection ||
+      state.profile?.did !== profile.did
+    ) {
+      return false;
+    }
+    state.profile = { ...profile, activitySubscription: subscription };
+    return true;
+  } catch (error) {
+    if (
+      auth.status === "ready" &&
+      auth.selection === selection &&
+      state.profile?.did === profile.did
+    ) {
+      state.activityError = toAppError(error, "profile");
+    }
+    return false;
+  } finally {
+    if (auth.selection === selection) state.activityPending = false;
+  }
+}
+
+export function updateActivitySubscription(
+  post: boolean,
+  reply: boolean,
+): Promise<boolean> {
+  return updateActivitySubscriptionInto(profileState, post, reply);
+}
+
+export function updateActivitySubscriptionColumn(
+  columnId: string,
+  post: boolean,
+  reply: boolean,
+): Promise<boolean> {
+  return updateActivitySubscriptionInto(profileColumnState(columnId), post, reply);
 }
 
 async function toggleProfileFollow(state: ProfileState): Promise<void> {

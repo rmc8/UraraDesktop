@@ -11,9 +11,11 @@ import type {
   CreatedAppPassword,
   DisplaySettings,
   FeedViewSettings,
+  InterestsSettings,
   MutedWord,
   NotificationPrefName,
   PostInteractionSettings,
+  VerificationSettings,
 } from "$lib/domain/settingsModel";
 import type { ReplyRestriction } from "$lib/domain/composeModel";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
@@ -52,6 +54,8 @@ export const settingsState = $state<{
   mutedWords: MutedWord[] | null;
   display: DisplaySettings | null;
   content: ContentSettings | null;
+  interests: InterestsSettings | null;
+  verification: VerificationSettings | null;
   hiddenPosts: string[] | null;
   accountEmail: AccountEmailInfo | null;
   appPasswords: AppPasswordSummary[] | null;
@@ -67,6 +71,8 @@ export const settingsState = $state<{
   mutedWords: null,
   display: null,
   content: null,
+  interests: null,
+  verification: null,
   hiddenPosts: null,
   accountEmail: null,
   appPasswords: null,
@@ -88,6 +94,8 @@ export function clearSettings(): void {
   settingsState.mutedWords = null;
   settingsState.display = null;
   settingsState.content = null;
+  settingsState.interests = null;
+  settingsState.verification = null;
   settingsState.hiddenPosts = null;
   settingsState.accountEmail = null;
   settingsState.appPasswords = null;
@@ -106,6 +114,8 @@ export async function loadSettings(): Promise<void> {
     api.getMutedWords(),
     api.getDisplaySettings(),
     api.getContentSettings(),
+    api.getInterestsSettings(),
+    api.getVerificationSettings(),
     api.listAppPasswords(),
     api.getHiddenPosts(),
     api.getPostInteractionPrefs(),
@@ -119,6 +129,8 @@ export async function loadSettings(): Promise<void> {
     muted,
     display,
     content,
+    interests,
+    verification,
     passwords,
     hidden,
     post,
@@ -153,6 +165,10 @@ export async function loadSettings(): Promise<void> {
       content.reason,
       "settings.loadError",
     );
+  if (interests.status === "fulfilled")
+    settingsState.interests = interests.value;
+  if (verification.status === "fulfilled")
+    settingsState.verification = verification.value;
   if (passwords.status === "fulfilled")
     settingsState.appPasswords = passwords.value;
   else
@@ -174,17 +190,20 @@ export async function loadSettings(): Promise<void> {
 export async function loadFilterSettings(): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
   const selection = auth.selection;
-  const [muted, content, hidden, post] = await Promise.allSettled([
+  const [muted, content, hidden, post, verification] = await Promise.allSettled([
     api.getMutedWords(),
     api.getContentSettings(),
     api.getHiddenPosts(),
     api.getPostInteractionPrefs(),
+    api.getVerificationSettings(),
   ]);
   if (auth.status !== "ready" || auth.selection !== selection) return;
   if (muted.status === "fulfilled") settingsState.mutedWords = muted.value;
   if (content.status === "fulfilled") settingsState.content = content.value;
   if (hidden.status === "fulfilled") settingsState.hiddenPosts = hidden.value;
   if (post.status === "fulfilled") settingsState.postInteraction = post.value;
+  if (verification.status === "fulfilled")
+    settingsState.verification = verification.value;
 }
 
 /** Background load for notification preferences used by desktop notifications. */
@@ -220,7 +239,11 @@ async function runAction(
 
 export function updateNotificationPref(
   name: NotificationPrefName,
-  patch: Partial<AppNotificationPrefs[NotificationPrefName]>,
+  patch: Partial<{
+    include: "all" | "follows";
+    list: boolean;
+    push: boolean;
+  }>,
 ): Promise<boolean> {
   return runAction(`notification:${name}`, "notifications", async () => {
     const current = settingsState.notificationPrefs?.[name];
@@ -230,6 +253,20 @@ export function updateNotificationPref(
       name,
       ...next,
     });
+  });
+}
+
+export function saveInterests(tags: string[]): Promise<boolean> {
+  return runAction("interests", "content", async () => {
+    settingsState.interests = await api.updateInterestsSettings(tags);
+  });
+}
+
+export function setHideVerificationBadges(
+  hideBadges: boolean,
+): Promise<boolean> {
+  return runAction("verification", "content", async () => {
+    settingsState.verification = await api.updateVerificationSettings(hideBadges);
   });
 }
 

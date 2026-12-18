@@ -44,6 +44,11 @@ export interface KnownFollowersSummary {
   followers: ActorResult[];
 }
 
+export interface ActivitySubscriptionSummary {
+  post: boolean;
+  reply: boolean;
+}
+
 export interface ProfileSummary {
   did: string;
   handle: string;
@@ -61,6 +66,9 @@ export interface ProfileSummary {
   links?: ProfileLinkSummary[];
   verified?: boolean;
   knownFollowers?: KnownFollowersSummary | null;
+  followedBy?: string | null;
+  activitySubscription?: ActivitySubscriptionSummary | null;
+  allowActivitySubscriptions?: string | null;
   followers: number;
   follows: number;
   posts: number;
@@ -96,6 +104,8 @@ export interface ProfileState {
   loadMoreError: AppError | null;
   pendingFollow: boolean;
   followError: AppError | null;
+  activityPending: boolean;
+  activityError: AppError | null;
   searchQuery: string;
   searchSubmitted: string;
   searchStatus: "idle" | "loading" | "ready" | "error";
@@ -125,6 +135,8 @@ export function emptyProfileState(): ProfileState {
     loadMoreError: null,
     pendingFollow: false,
     followError: null,
+    activityPending: false,
+    activityError: null,
     searchQuery: "",
     searchSubmitted: "",
     searchStatus: "idle",
@@ -154,6 +166,8 @@ export function resetProfileState(state: ProfileState): void {
   state.loadMoreError = null;
   state.pendingFollow = false;
   state.followError = null;
+  state.activityPending = false;
+  state.activityError = null;
   state.searchQuery = "";
   state.searchSubmitted = "";
   state.searchStatus = "idle";

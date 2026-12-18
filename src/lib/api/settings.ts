@@ -9,9 +9,11 @@ import type {
   ContentSettings,
   CreatedAppPassword,
   DisplaySettings,
+  InterestsSettings,
   MutedWord,
   NotificationPrefName,
   PostInteractionSettings,
+  VerificationSettings,
 } from "$lib/domain/settingsModel";
 import type { ReplyRestriction } from "$lib/domain/composeModel";
 
@@ -49,7 +51,7 @@ export function getNotificationPrefs(): Promise<AppNotificationPrefs> {
 
 export function updateNotificationPref(input: {
   name: NotificationPrefName;
-  include: "all" | "follows";
+  include?: "all" | "follows";
   list: boolean;
   push: boolean;
 }): Promise<AppNotificationPrefs> {
@@ -110,6 +112,28 @@ export function updateThreadViewPrefs(sort: string): Promise<DisplaySettings> {
 
 export function getContentSettings(): Promise<ContentSettings> {
   return invoke<ContentSettings>("get_content_settings");
+}
+
+export function getInterestsSettings(): Promise<InterestsSettings> {
+  return invoke<InterestsSettings>("get_interests_settings");
+}
+
+export function updateInterestsSettings(
+  tags: string[],
+): Promise<InterestsSettings> {
+  return invoke<InterestsSettings>("update_interests_settings", { tags });
+}
+
+export function getVerificationSettings(): Promise<VerificationSettings> {
+  return invoke<VerificationSettings>("get_verification_settings");
+}
+
+export function updateVerificationSettings(
+  hideBadges: boolean,
+): Promise<VerificationSettings> {
+  return invoke<VerificationSettings>("update_verification_settings", {
+    hideBadges,
+  });
 }
 
 export function updateAdultContentPref(

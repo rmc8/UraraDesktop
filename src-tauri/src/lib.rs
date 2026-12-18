@@ -382,6 +382,28 @@ async fn get_known_followers(
 }
 
 #[tauri::command]
+async fn set_activity_subscription(
+    actor: String,
+    post: bool,
+    reply: bool,
+    state: State<'_, AppState>,
+) -> Result<social::ActivitySubscriptionSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::set_activity_subscription(&agent, &actor, post, reply).await
+}
+
+#[tauri::command]
+async fn get_activity_subscriptions(
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ActorListPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_activity_subscriptions(&agent, cursor).await
+}
+
+#[tauri::command]
 async fn get_unread_count(state: State<'_, AppState>) -> Result<i64, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -1248,6 +1270,44 @@ async fn update_content_label_pref(
 }
 
 #[tauri::command]
+async fn get_interests_settings(
+    state: State<'_, AppState>,
+) -> Result<settings::InterestsSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_interests_settings(&agent).await
+}
+
+#[tauri::command]
+async fn update_interests_settings(
+    tags: Vec<String>,
+    state: State<'_, AppState>,
+) -> Result<settings::InterestsSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_interests_settings(&agent, tags).await
+}
+
+#[tauri::command]
+async fn get_verification_settings(
+    state: State<'_, AppState>,
+) -> Result<settings::VerificationSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_verification_settings(&agent).await
+}
+
+#[tauri::command]
+async fn update_verification_settings(
+    hide_badges: bool,
+    state: State<'_, AppState>,
+) -> Result<settings::VerificationSettings, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_verification_settings(&agent, hide_badges).await
+}
+
+#[tauri::command]
 async fn explore_record(uri: String, state: State<'_, AppState>) -> Result<RecordView, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -1444,6 +1504,8 @@ pub fn run() {
             get_follows,
             get_followers,
             get_known_followers,
+            set_activity_subscription,
+            get_activity_subscriptions,
             get_unread_count,
             update_notifications_seen,
             list_convos,
@@ -1520,6 +1582,10 @@ pub fn run() {
             update_feed_view_prefs,
             update_thread_view_prefs,
             get_content_settings,
+            get_interests_settings,
+            update_interests_settings,
+            get_verification_settings,
+            update_verification_settings,
             update_adult_content_pref,
             update_content_label_pref,
             list_app_passwords,

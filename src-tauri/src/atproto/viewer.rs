@@ -20,7 +20,8 @@ use atrium_api::app::bsky::graph::{
 use atrium_api::app::bsky::labeler::get_services as labeler_get_services;
 use atrium_api::app::bsky::notification::{
     get_preferences as notification_get_preferences,
-    get_unread_count as notification_get_unread_count, list_notifications,
+    get_unread_count as notification_get_unread_count, list_activity_subscriptions,
+    list_notifications, put_activity_subscription,
     put_preferences_v2 as notification_put_preferences_v2, update_seen as notification_update_seen,
 };
 use atrium_api::app::bsky::unspecced::get_popular_feed_generators;
@@ -262,6 +263,26 @@ impl ViewerAgent {
         params: get_bookmarks::Parameters,
     ) -> Result<get_bookmarks::OutputData, String> {
         viewer_call!(self, params, bookmark, get_bookmarks)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn list_activity_subscriptions(
+        &self,
+        params: list_activity_subscriptions::Parameters,
+    ) -> Result<list_activity_subscriptions::OutputData, String> {
+        viewer_call!(self, params, notification, list_activity_subscriptions)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn put_activity_subscription(
+        &self,
+        input: put_activity_subscription::Input,
+    ) -> Result<put_activity_subscription::OutputData, String> {
+        viewer_call!(self, input, notification, put_activity_subscription)
     }
 
     /// # Errors

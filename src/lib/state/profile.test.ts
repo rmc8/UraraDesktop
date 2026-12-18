@@ -17,6 +17,7 @@ import {
   setProfileTab,
   toggleFollow,
   toggleFollowColumn,
+  updateActivitySubscription,
 } from "$lib/state/profile.svelte";
 
 const standardSiteArticle = {
@@ -254,6 +255,28 @@ describe("profile state", () => {
     await setProfileTab("likes");
     expect(profileState.tabStatus).toBe("ready");
     expect(profileState.posts[0].id).toBe("liked-1");
+  });
+
+  it("updates activity subscription notifications for the profile", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      return Promise.resolve({ posts: [], cursor: null });
+    });
+    await loadProfile("did:plc:alice");
+
+    invokeMock.mockResolvedValueOnce({ post: true, reply: true });
+    const ok = await updateActivitySubscription(true, true);
+
+    expect(ok).toBe(true);
+    expect(invokeMock).toHaveBeenLastCalledWith("set_activity_subscription", {
+      actor: "did:plc:alice",
+      post: true,
+      reply: true,
+    });
+    expect(profileState.profile?.activitySubscription).toEqual({
+      post: true,
+      reply: true,
+    });
   });
 
   it("toggles follow and keeps the follower count in step", async () => {

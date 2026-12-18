@@ -8,7 +8,9 @@ use atrium_api::app::bsky::feed::{
 use atrium_api::app::bsky::graph::{
     get_followers, get_follows, get_lists, mute_thread, unmute_thread,
 };
-use atrium_api::app::bsky::notification::list_notifications;
+use atrium_api::app::bsky::notification::{
+    list_activity_subscriptions, list_notifications, put_activity_subscription,
+};
 use atrium_api::com::atproto::admin::defs::RepoRefData;
 use atrium_api::com::atproto::moderation::create_report;
 use atrium_api::com::atproto::repo::strong_ref::MainData as StrongRefData;
@@ -80,6 +82,12 @@ pub struct ProfileSummary {
     pub verified: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub known_followers: Option<KnownFollowersSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub followed_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub activity_subscription: Option<ActivitySubscriptionSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub allow_activity_subscriptions: Option<String>,
     pub followers: i64,
     pub follows: i64,
     pub posts: i64,
@@ -91,6 +99,14 @@ pub struct ProfileSummary {
 pub struct KnownFollowersSummary {
     pub count: i64,
     pub followers: Vec<ActorSummary>,
+}
+
+/// Activity notifications requested for a profile by the active account.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivitySubscriptionSummary {
+    pub post: bool,
+    pub reply: bool,
 }
 
 /// One profile link resolved by the appview.
@@ -282,7 +298,15 @@ fn map_actor_list(profiles: Vec<ProfileView>, cursor: Option<String>) -> ActorLi
 
 fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
     let Object { data: profile, .. } = profile;
-    let (following, muted, blocked_by, blocking, known_followers) = match profile.viewer {
+    let (
+        following,
+        muted,
+        blocked_by,
+        blocking,
+        known_followers,
+        followed_by,
+        activity_subscription,
+    ) = match profile.viewer {
         Some(viewer) => {
             let Object { data: viewer, .. } = viewer;
             let known_followers = viewer.known_followers.map(|known| {
@@ -296,16 +320,32 @@ fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
                         .collect(),
                 }
             });
+            let activity_subscription = viewer.activity_subscription.map(|sub| {
+                let Object { data, .. } = sub;
+                ActivitySubscriptionSummary {
+                    post: data.post,
+                    reply: data.reply,
+                }
+            });
             (
                 viewer.following,
                 viewer.muted,
                 viewer.blocked_by,
                 viewer.blocking,
                 known_followers,
+                viewer.followed_by,
+                activity_subscription,
             )
         }
-        None => (None, None, None, None, None),
+        None => (None, None, None, None, None, None, None),
     };
+    let allow_activity_subscriptions = profile.associated.and_then(|associated| {
+        let Object { data, .. } = associated;
+        data.activity_subscription.map(|subscription| {
+            let Object { data, .. } = subscription;
+            data.allow_subscriptions
+        })
+    });
     let verified = is_verified(profile.verification);
     ProfileSummary {
         did: profile.did.as_ref().to_string(),
@@ -348,6 +388,9 @@ fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
             .collect(),
         verified,
         known_followers,
+        followed_by,
+        activity_subscription,
+        allow_activity_subscriptions,
         followers: profile.followers_count.unwrap_or(0),
         follows: profile.follows_count.unwrap_or(0),
         posts: profile.posts_count.unwrap_or(0),
@@ -708,6 +751,65 @@ pub async fn fetch_known_followers(
         .await
         .map_err(AppError::Follows)?;
     Ok(map_actor_list(output.followers, output.cursor))
+}
+
+/// Ask the appview to notify the active account about an actor's activity.
+///
+/// # Errors
+///
+/// Returns [`AppError::Profile`] when the DID is invalid, or
+/// [`AppError::Settings`] when the request fails.
+pub async fn set_activity_subscription(
+    agent: &ViewerAgent,
+    actor: &str,
+    post: bool,
+    reply: bool,
+) -> Result<ActivitySubscriptionSummary, AppError> {
+    let subject = actor
+        .trim()
+        .parse::<Did>()
+        .map_err(|_| AppError::Profile("invalid actor DID".into()))?;
+    let input = put_activity_subscription::InputData {
+        activity_subscription:
+            atrium_api::app::bsky::notification::defs::ActivitySubscriptionData { post, reply }
+                .into(),
+        subject,
+    };
+    let output = agent
+        .put_activity_subscription(input.into())
+        .await
+        .map_err(AppError::Settings)?;
+    let subscription = output
+        .activity_subscription
+        .map(|sub| {
+            let Object { data, .. } = sub;
+            ActivitySubscriptionSummary {
+                post: data.post,
+                reply: data.reply,
+            }
+        })
+        .unwrap_or(ActivitySubscriptionSummary { post, reply });
+    Ok(subscription)
+}
+
+/// List accounts the active account receives activity notifications for.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_activity_subscriptions(
+    agent: &ViewerAgent,
+    cursor: Option<String>,
+) -> Result<ActorListPage, AppError> {
+    let params = list_activity_subscriptions::ParametersData {
+        cursor,
+        limit: None,
+    };
+    let output = agent
+        .list_activity_subscriptions(params.into())
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(map_actor_list(output.subscriptions, output.cursor))
 }
 
 fn map_replies(
@@ -1133,6 +1235,9 @@ mod tests {
             "postsCount": 56,
             "pronouns": "they/them",
             "createdAt": "2024-03-01T00:00:00.000Z",
+            "associated": {
+                "activitySubscription": { "allowSubscriptions": "followers" }
+            },
             "verification": {
                 "verifiedStatus": "valid",
                 "trustedVerifierStatus": "none",
@@ -1140,9 +1245,11 @@ mod tests {
             },
             "viewer": {
                 "following": "at://did:plc:bob/app.bsky.graph.follow/1",
+                "followedBy": "at://did:plc:bob/app.bsky.graph.follow/2",
                 "muted": true,
                 "blockedBy": true,
                 "blocking": "at://did:plc:bob/app.bsky.graph.block/1",
+                "activitySubscription": { "post": true, "reply": false },
                 "knownFollowers": {
                     "count": 2,
                     "followers": [{
@@ -1184,6 +1291,19 @@ mod tests {
             Some("at://did:plc:bob/app.bsky.graph.block/1")
         );
         assert!(summary.verified);
+        assert_eq!(
+            summary.followed_by.as_deref(),
+            Some("at://did:plc:bob/app.bsky.graph.follow/2")
+        );
+        assert_eq!(
+            summary.allow_activity_subscriptions.as_deref(),
+            Some("followers")
+        );
+        let subscription = summary
+            .activity_subscription
+            .expect("activity subscription");
+        assert!(subscription.post);
+        assert!(!subscription.reply);
         let known = summary.known_followers.expect("known followers");
         assert_eq!(known.count, 2);
         assert_eq!(known.followers.len(), 1);

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
+  import BellPlus from "@lucide/svelte/icons/bell-plus";
+  import BellRing from "@lucide/svelte/icons/bell-ring";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Mail from "@lucide/svelte/icons/mail";
   import Tag from "@lucide/svelte/icons/tag";
@@ -10,6 +12,7 @@
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
+  import SubscribeProfileDialog from "./SubscribeProfileDialog.svelte";
   import VerifiedBadge from "./VerifiedBadge.svelte";
   import PostCard from "../post/PostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
@@ -30,6 +33,7 @@
     retryProfileColumnTab,
     setProfileColumnTab,
     toggleFollowColumn,
+    updateActivitySubscriptionColumn,
   } from "$lib/state/profile.svelte";
   import { cn } from "$lib/domain/utils";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
@@ -82,7 +86,29 @@
 
   let startingConvo = $state(false);
   let messageError = $state("");
+  let activityDialogOpen = $state(false);
   let sentinel = $state<HTMLDivElement | null>(null);
+  const subscriptionsAllowed = $derived.by(() => {
+    const current = profileSlot.profile;
+    if (!current || auth.account?.did === current.did) return false;
+    switch (current.allowActivitySubscriptions) {
+      case "mutuals":
+        return Boolean(current.following && current.followedBy);
+      case "none":
+        return false;
+      case "followers":
+      case undefined:
+      case null:
+      default:
+        return Boolean(current.following);
+    }
+  });
+  const hasActivitySubscription = $derived(
+    Boolean(
+      profileSlot.profile?.activitySubscription?.post ||
+        profileSlot.profile?.activitySubscription?.reply,
+    ),
+  );
 
   $effect(() => {
     const actor = column.target;
@@ -272,6 +298,26 @@
                   {/if}
                   {t("profile.message")}
                 </Button>
+                {#if subscriptionsAllowed}
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={t("profile.activityButton")}
+                    title={t("profile.activityButton")}
+                    aria-pressed={hasActivitySubscription}
+                    onclick={() => (activityDialogOpen = true)}
+                    class={cn(
+                      "size-8 shrink-0 rounded-lg border-line bg-transparent text-ink-muted hover:bg-panel-2 hover:text-ink",
+                      hasActivitySubscription && "text-brand",
+                    )}
+                  >
+                    {#if hasActivitySubscription}
+                      <BellRing />
+                    {:else}
+                      <BellPlus />
+                    {/if}
+                  </Button>
+                {/if}
               </div>
               {#if profileSlot.followError}
                 <p class="text-xs leading-relaxed text-danger">
@@ -530,4 +576,12 @@
       <TimelineState message={t("profile.empty")} />
     {/if}
   </div>
+  <SubscribeProfileDialog
+    bind:open={activityDialogOpen}
+    profile={profileSlot.profile}
+    saving={profileSlot.activityPending}
+    error={profileSlot.activityError}
+    onSave={(post, reply) =>
+      updateActivitySubscriptionColumn(column.id, post, reply)}
+  />
 </div>

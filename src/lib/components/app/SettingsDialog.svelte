@@ -32,6 +32,7 @@
   import {
     CONTENT_LABELS,
     CONTENT_VISIBILITIES,
+    INTEREST_TAGS,
     NOTIFICATION_PREF_NAMES,
     THREAD_SORTS,
     labelVisibility,
@@ -69,10 +70,12 @@
     loadSettings,
     removeMutedWord,
     revokeAppPassword,
+    saveInterests,
     setAdultContentEnabled,
     setChatSettings,
     setContentLabelVisibility,
     setEmailAuthFactor,
+    setHideVerificationBadges,
     setPostInteractionReplyRestriction,
     setThreadSort,
     settingsState,
@@ -175,10 +178,17 @@
     { tab: "notifications", labelKey: "settings.desktop.enable" },
     { tab: "notifications", labelKey: "settings.notifications.types" },
     { tab: "notifications", labelKey: "settings.notificationType.like" },
+    { tab: "notifications", labelKey: "settings.notificationType.likeViaRepost" },
     { tab: "notifications", labelKey: "settings.notificationType.reply" },
     { tab: "notifications", labelKey: "settings.notificationType.repost" },
+    { tab: "notifications", labelKey: "settings.notificationType.repostViaRepost" },
     { tab: "notifications", labelKey: "settings.notificationType.mention" },
+    { tab: "notifications", labelKey: "settings.notificationType.quote" },
     { tab: "notifications", labelKey: "settings.notificationType.follow" },
+    { tab: "notifications", labelKey: "settings.notificationType.starterpackJoined" },
+    { tab: "notifications", labelKey: "settings.notificationType.subscribedPost" },
+    { tab: "notifications", labelKey: "settings.notificationType.verified" },
+    { tab: "notifications", labelKey: "settings.notificationType.unverified" },
     { tab: "chat", labelKey: "settings.chat.allowIncoming" },
     { tab: "chat", labelKey: "settings.chat.allowGroupInvites" },
     { tab: "chat", labelKey: "settings.chat.chatNotifications" },
@@ -190,6 +200,8 @@
     { tab: "display", labelKey: "settings.display.threadSort" },
     { tab: "content", labelKey: "settings.content.adult" },
     { tab: "content", labelKey: "settings.content.labels" },
+    { tab: "content", labelKey: "settings.verification.hideBadges" },
+    { tab: "content", labelKey: "settings.interests.title" },
     { tab: "content", labelKey: "settings.local.requireAltText" },
     { tab: "content", labelKey: "settings.local.autoplayVideos" },
     { tab: "content", labelKey: "settings.local.reduceMotion" },
@@ -245,6 +257,14 @@
   let keybindingError = $state<string | null>(null);
 
   onDestroy(() => clearTimeout(recordTimer));
+
+  function toggleInterest(tag: string): void {
+    const current = settingsState.interests?.tags ?? [];
+    const next = current.includes(tag)
+      ? current.filter((item) => item !== tag)
+      : [...current, tag];
+    void saveInterests(next);
+  }
 
   function formatRecordedBinding(): string {
     return recordedChords.join(" ");
@@ -638,6 +658,7 @@
             <div class="flex flex-col gap-1">
               {#each NOTIFICATION_PREF_NAMES as name (name)}
                 {@const pref = settingsState.notificationPrefs[name]}
+                {@const include = "include" in pref ? pref.include : null}
                 <div
                   class="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2"
                 >
@@ -656,26 +677,30 @@
                       t("settings.notifications.receive"),
                     )}
                   </label>
-                  <label class="flex items-center gap-2 text-xs text-ink-muted">
-                    <span>{t("settings.notifications.from")}</span>
-                    <select
-                      value={pref.include}
-                      aria-label={t("settings.notifications.from")}
-                      onchange={(event) =>
-                        void updateNotificationPref(name, {
-                          include:
-                            event.currentTarget.value === "follows"
-                              ? "follows"
-                              : "all",
-                        })}
-                      class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
-                    >
-                      <option value="all">{t("settings.fromEveryone")}</option>
-                      <option value="follows">
-                        {t("settings.fromFollows")}
-                      </option>
-                    </select>
-                  </label>
+                  {#if include !== null}
+                    <label class="flex items-center gap-2 text-xs text-ink-muted">
+                      <span>{t("settings.notifications.from")}</span>
+                      <select
+                        value={include}
+                        aria-label={t("settings.notifications.from")}
+                        onchange={(event) =>
+                          void updateNotificationPref(name, {
+                            include:
+                              event.currentTarget.value === "follows"
+                                ? "follows"
+                                : "all",
+                          })}
+                        class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+                      >
+                        <option value="all">
+                          {t("settings.fromEveryone")}
+                        </option>
+                        <option value="follows">
+                          {t("settings.fromFollows")}
+                        </option>
+                      </select>
+                    </label>
+                  {/if}
                 </div>
               {/each}
             </div>
@@ -1012,6 +1037,53 @@
                 </select>
               </div>
             {/each}
+          </section>
+        {/if}
+        {#if settingsState.verification}
+          {@const hideBadges = settingsState.verification.hideBadges}
+          <div
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+          >
+            <span class="text-sm text-ink">
+              {t("settings.verification.hideBadges")}
+            </span>
+            {@render toggle(
+              hideBadges,
+              () => void setHideVerificationBadges(!hideBadges),
+              t("settings.verification.hideBadges"),
+            )}
+          </div>
+        {/if}
+        {#if settingsState.interests}
+          <section class="flex flex-col gap-2">
+            <div>
+              <h2 class="text-xs font-medium text-ink-muted">
+                {t("settings.interests.title")}
+              </h2>
+              <p class="text-xs text-ink-faint">
+                {t("settings.interests.description")}
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              {#each INTEREST_TAGS as interest (interest)}
+                {@const selected = settingsState.interests?.tags.includes(
+                  interest,
+                ) ?? false}
+                <button
+                  type="button"
+                  aria-pressed={selected}
+                  onclick={() => toggleInterest(interest)}
+                  class={cn(
+                    "rounded-full border px-3 py-1 text-xs transition-colors",
+                    selected
+                      ? "border-brand bg-brand-soft text-brand"
+                      : "border-line bg-panel-2 text-ink-muted hover:border-line-strong hover:text-ink",
+                  )}
+                >
+                  {t(`settings.interest.${interest}`)}
+                </button>
+              {/each}
+            </div>
           </section>
         {/if}
         <section class="flex flex-col gap-2">

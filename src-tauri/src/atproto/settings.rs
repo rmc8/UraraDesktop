@@ -3,14 +3,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::atproto::timeline::is_http_url;
 use atrium_api::app::bsky::actor::defs::{
     AdultContentPrefData, ContentLabelPrefData, FeedViewPrefData, HiddenPostsPrefData,
-    LabelerPrefItemData, LabelersPrefData, MutedWordData, MutedWordsPrefData,
+    InterestsPrefData, LabelerPrefItemData, LabelersPrefData, MutedWordData, MutedWordsPrefData,
     PostInteractionSettingsPrefData, PostInteractionSettingsPrefThreadgateAllowRulesItem,
-    PreferencesItem, ThreadViewPrefData,
+    PreferencesItem, ThreadViewPrefData, VerificationPrefsData,
 };
 use atrium_api::app::bsky::actor::get_preferences;
 use atrium_api::app::bsky::feed::threadgate::{FollowingRuleData, MentionRuleData};
 use atrium_api::app::bsky::notification::defs::{
-    FilterablePreference, FilterablePreferenceData, Preferences as NotificationPreferences,
+    FilterablePreference, FilterablePreferenceData, Preference as BasicNotificationPreference,
+    PreferenceData as BasicNotificationPreferenceData, Preferences as NotificationPreferences,
 };
 use atrium_api::app::bsky::notification::put_preferences_v2;
 use atrium_api::chat::bsky::actor::declaration::RecordData as ChatDeclarationData;
@@ -20,7 +21,7 @@ use atrium_api::chat::bsky::notification::defs::{
 use atrium_api::chat::bsky::notification::put_preferences as chat_notification_put_preferences;
 use atrium_api::com::atproto::repo::{get_record, put_record};
 use atrium_api::com::atproto::server::{create_app_password, update_email};
-use atrium_api::types::string::{AtIdentifier, Did, Nsid, RecordKey};
+use atrium_api::types::string::{AtIdentifier, Datetime, Did, Nsid, RecordKey};
 use atrium_api::types::{Object, TryFromUnknown, TryIntoUnknown, Union};
 use serde::{Deserialize, Serialize};
 
@@ -74,19 +75,33 @@ pub struct FilterableNotificationPref {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct BasicNotificationPref {
+    pub list: bool,
+    pub push: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppNotificationPrefs {
     pub follow: FilterableNotificationPref,
     pub like: FilterableNotificationPref,
+    pub like_via_repost: FilterableNotificationPref,
     pub mention: FilterableNotificationPref,
     pub quote: FilterableNotificationPref,
     pub reply: FilterableNotificationPref,
     pub repost: FilterableNotificationPref,
+    pub repost_via_repost: FilterableNotificationPref,
+    pub starterpack_joined: BasicNotificationPref,
+    pub subscribed_post: BasicNotificationPref,
+    pub unverified: BasicNotificationPref,
+    pub verified: BasicNotificationPref,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationPrefInput {
     pub name: String,
+    #[serde(default)]
     pub include: String,
     pub list: bool,
     pub push: bool,
@@ -197,15 +212,30 @@ fn notification_pref(pref: &Object<FilterablePreferenceData>) -> FilterableNotif
     }
 }
 
+fn basic_notification_pref(
+    pref: &Object<BasicNotificationPreferenceData>,
+) -> BasicNotificationPref {
+    BasicNotificationPref {
+        list: pref.data.list,
+        push: pref.data.push,
+    }
+}
+
 fn map_notification_prefs(prefs: &NotificationPreferences) -> AppNotificationPrefs {
     let data = &prefs.data;
     AppNotificationPrefs {
         follow: notification_pref(&data.follow),
         like: notification_pref(&data.like),
+        like_via_repost: notification_pref(&data.like_via_repost),
         mention: notification_pref(&data.mention),
         quote: notification_pref(&data.quote),
         reply: notification_pref(&data.reply),
         repost: notification_pref(&data.repost),
+        repost_via_repost: notification_pref(&data.repost_via_repost),
+        starterpack_joined: basic_notification_pref(&data.starterpack_joined),
+        subscribed_post: basic_notification_pref(&data.subscribed_post),
+        unverified: basic_notification_pref(&data.unverified),
+        verified: basic_notification_pref(&data.verified),
     }
 }
 
@@ -234,13 +264,6 @@ pub async fn update_notification_pref(
     input: NotificationPrefInput,
 ) -> Result<AppNotificationPrefs, AppError> {
     let name = input.name.trim();
-    let include = validate_choice(&input.include, &["all", "follows"], "notification filter")?;
-    let pref: FilterablePreference = FilterablePreferenceData {
-        include: include.to_string(),
-        list: input.list,
-        push: input.push,
-    }
-    .into();
     let mut data = put_preferences_v2::InputData {
         chat: None,
         follow: None,
@@ -256,18 +279,57 @@ pub async fn update_notification_pref(
         unverified: None,
         verified: None,
     };
-    match name {
-        "follow" => data.follow = Some(pref),
-        "like" => data.like = Some(pref),
-        "mention" => data.mention = Some(pref),
-        "quote" => data.quote = Some(pref),
-        "reply" => data.reply = Some(pref),
-        "repost" => data.repost = Some(pref),
-        _ => {
-            return Err(AppError::Settings(format!(
-                "invalid notification type: {name}"
-            )));
+    let filterable = matches!(
+        name,
+        "follow"
+            | "like"
+            | "like_via_repost"
+            | "mention"
+            | "quote"
+            | "reply"
+            | "repost"
+            | "repost_via_repost"
+    );
+    let basic = matches!(
+        name,
+        "starterpack_joined" | "subscribed_post" | "unverified" | "verified"
+    );
+    if filterable {
+        let include = validate_choice(&input.include, &["all", "follows"], "notification filter")?;
+        let pref: FilterablePreference = FilterablePreferenceData {
+            include: include.to_string(),
+            list: input.list,
+            push: input.push,
         }
+        .into();
+        match name {
+            "follow" => data.follow = Some(pref),
+            "like" => data.like = Some(pref),
+            "like_via_repost" => data.like_via_repost = Some(pref),
+            "mention" => data.mention = Some(pref),
+            "quote" => data.quote = Some(pref),
+            "reply" => data.reply = Some(pref),
+            "repost" => data.repost = Some(pref),
+            "repost_via_repost" => data.repost_via_repost = Some(pref),
+            _ => {}
+        }
+    } else if basic {
+        let pref: BasicNotificationPreference = BasicNotificationPreferenceData {
+            list: input.list,
+            push: input.push,
+        }
+        .into();
+        match name {
+            "starterpack_joined" => data.starterpack_joined = Some(pref),
+            "subscribed_post" => data.subscribed_post = Some(pref),
+            "unverified" => data.unverified = Some(pref),
+            "verified" => data.verified = Some(pref),
+            _ => {}
+        }
+    } else {
+        return Err(AppError::Settings(format!(
+            "invalid notification type: {name}"
+        )));
     }
     let output = agent
         .put_notification_preferences(data.into())
@@ -1332,6 +1394,159 @@ pub async fn revoke_app_password_for_account(
     fetch_app_passwords(agent).await
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InterestsSettings {
+    pub tags: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VerificationSettings {
+    pub hide_badges: bool,
+}
+
+const MAX_INTEREST_TAGS: usize = 24;
+
+fn clean_interest_tags(tags: Vec<String>) -> Result<Vec<String>, String> {
+    let mut cleaned: Vec<String> = Vec::new();
+    for tag in tags {
+        let tag = tag.trim().to_ascii_lowercase();
+        if tag.is_empty() {
+            continue;
+        }
+        let valid = tag.len() <= 32
+            && tag
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        if !valid {
+            return Err("invalid interest tag".into());
+        }
+        if !cleaned.contains(&tag) {
+            cleaned.push(tag);
+        }
+        if cleaned.len() >= MAX_INTEREST_TAGS {
+            break;
+        }
+    }
+    Ok(cleaned)
+}
+
+/// Fetch the active account's interest tags.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_interests_settings(agent: &ViewerAgent) -> Result<InterestsSettings, AppError> {
+    let preferences = load_preferences(agent).await?;
+    let mut settings = InterestsSettings {
+        tags: Vec::new(),
+        updated_at: None,
+    };
+    for preference in &preferences {
+        if let Union::Refs(PreferencesItem::InterestsPref(pref)) = preference {
+            settings.tags = pref.data.tags.clone();
+            settings.updated_at = pref
+                .data
+                .updated_at
+                .as_ref()
+                .map(|value| value.as_str().to_string());
+        }
+    }
+    Ok(settings)
+}
+
+/// Replace the active account's interest tags.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when a tag is invalid or the request fails.
+pub async fn update_interests_settings(
+    agent: &ViewerAgent,
+    tags: Vec<String>,
+) -> Result<InterestsSettings, AppError> {
+    let tags = clean_interest_tags(tags).map_err(AppError::Settings)?;
+    let preferences = load_preferences(agent).await?;
+    let updated_at = Datetime::now();
+    let replacement = Union::Refs(PreferencesItem::InterestsPref(Box::new(
+        InterestsPrefData {
+            tags: tags.clone(),
+            updated_at: Some(updated_at.clone()),
+        }
+        .into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| matches!(preference, Union::Refs(PreferencesItem::InterestsPref(_))),
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(InterestsSettings {
+        tags,
+        updated_at: Some(updated_at.as_str().to_string()),
+    })
+}
+
+/// Fetch whether verification badges should be hidden.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_verification_settings(
+    agent: &ViewerAgent,
+) -> Result<VerificationSettings, AppError> {
+    let preferences = load_preferences(agent).await?;
+    let mut hide_badges = false;
+    for preference in &preferences {
+        if let Union::Refs(PreferencesItem::VerificationPrefs(pref)) = preference {
+            hide_badges = pref.data.hide_badges.unwrap_or(false);
+        }
+    }
+    Ok(VerificationSettings { hide_badges })
+}
+
+/// Update whether verification badges should be hidden.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn update_verification_settings(
+    agent: &ViewerAgent,
+    hide_badges: bool,
+) -> Result<VerificationSettings, AppError> {
+    let preferences = load_preferences(agent).await?;
+    let replacement = Union::Refs(PreferencesItem::VerificationPrefs(Box::new(
+        VerificationPrefsData {
+            hide_badges: Some(hide_badges),
+        }
+        .into(),
+    )));
+    let next = replace_preferences(
+        preferences,
+        |preference| {
+            matches!(
+                preference,
+                Union::Refs(PreferencesItem::VerificationPrefs(_))
+            )
+        },
+        replacement,
+    );
+    agent
+        .put_preferences(
+            atrium_api::app::bsky::actor::put_preferences::InputData { preferences: next }.into(),
+        )
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(VerificationSettings { hide_badges })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1391,6 +1606,19 @@ mod tests {
         });
         assert_eq!(pds_endpoint_from_did_doc(&invalid), None);
         assert_eq!(resolve_pds_endpoint(None), "https://bsky.social");
+    }
+
+    #[test]
+    fn cleans_interest_tags() {
+        let cleaned = clean_interest_tags(vec![
+            " Art ".into(),
+            "art".into(),
+            "".into(),
+            "video-games".into(),
+        ])
+        .expect("valid tags");
+        assert_eq!(cleaned, vec!["art", "video-games"]);
+        assert!(clean_interest_tags(vec!["bad tag".into()]).is_err());
     }
 
     #[test]

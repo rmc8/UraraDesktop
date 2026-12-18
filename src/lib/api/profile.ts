@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { WireTimelinePage } from "$lib/domain/feedWire";
+import type { WireActorPage } from "$lib/domain/actorModel";
 import type {
+  ActivitySubscriptionSummary,
   ProfileSummary,
   StandardSiteArticle,
 } from "$lib/domain/profileModel";
@@ -61,6 +63,24 @@ export function updateProfile(input: UpdateProfileInput): Promise<void> {
 
 export function setPinnedPost(uri: string | null): Promise<string | null> {
   return invoke<string | null>("set_pinned_post", { uri });
+}
+
+export function setActivitySubscription(
+  actor: string,
+  post: boolean,
+  reply: boolean,
+): Promise<ActivitySubscriptionSummary> {
+  return invoke<ActivitySubscriptionSummary>("set_activity_subscription", {
+    actor,
+    post,
+    reply,
+  });
+}
+
+export function getActivitySubscriptions(
+  cursor: string | null,
+): Promise<WireActorPage> {
+  return invoke<WireActorPage>("get_activity_subscriptions", { cursor });
 }
 
 export interface ProfileLinkInput {
