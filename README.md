@@ -34,7 +34,6 @@ Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAu
 | Build desktop bundle | `pnpm tauri build` |
 | Build desktop bundle (debug) | `pnpm tauri build --debug` |
 | Sign local macOS debug bundle | `scripts/macos-dev-signing.sh sign` |
-| Build Docker web preview | `docker build -t urara-desktop-web .` |
 | Rust format check | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` |
 | Rust lint | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` |
 | Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` |
@@ -51,17 +50,6 @@ scripts/macos-dev-signing.sh sign    # signs the debug .app bundle
 ```
 
 Pass an explicit app path to sign another copy, for example `scripts/macos-dev-signing.sh sign "/Applications/Urara Desktop.app"`. On the first launch of a signed build, choose "Always Allow" for Keychain access once; subsequent builds signed with the same certificate reuse that trust. The certificate and keychain live outside the repository; never commit them.
-
-## Docker web preview
-
-The SvelteKit frontend is a static SPA and can be built and served in Docker:
-
-```bash
-docker build -t urara-desktop-web .
-docker run --rm -p 8080:80 urara-desktop-web
-```
-
-Open <http://localhost:8080>. Authentication, XRPC calls, streams, Keychain storage, and local system features live in the Tauri Rust backend, so this image serves the UI preview only (the browser build runs without Tauri). Pass `--build-arg PUBLIC_KLIPY_API_KEY=...` to enable GIF search.
 
 ## Test credentials
 
