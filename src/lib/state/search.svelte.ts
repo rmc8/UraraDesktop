@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+import { registerColumnState } from "$lib/state/columnRegistry";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import { mapWirePost, type WireTimelinePage } from "$lib/domain/feedWire";
 import type { TimelinePost } from "$lib/domain/post";
@@ -76,6 +77,13 @@ export function removeSearchColumnState(columnId: string): void {
   if (existing) nextRequestId(existing);
   delete columnStates[columnId];
 }
+
+registerColumnState("search", {
+  create: (columnId) => {
+    ensureSearchColumnState(columnId);
+  },
+  remove: removeSearchColumnState,
+});
 
 function nextRequestId(state: SearchState): number {
   const id = (requestIds.get(state) ?? 0) + 1;

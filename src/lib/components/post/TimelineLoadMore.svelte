@@ -2,13 +2,8 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import { Button } from "$lib/components/ui/button";
   import { t } from "$lib/state/i18n.svelte";
-  import {
-    loadMoreColumnTimeline,
-    loadMoreTimeline,
-    timelineFor,
-    timelineForColumn,
-    type FeedKind,
-  } from "$lib/state/timeline.svelte";
+  import { type FeedKind } from "$lib/domain/timelineFeed";
+import { loadMoreColumnTimeline, loadMoreTimeline, timelineFor, timelineForColumn } from "$lib/state/timeline.svelte";
 
   let {
     feed,

@@ -4,7 +4,7 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/state/auth.svelte";
-import { addColumn, initDeck } from "$lib/state/deck.svelte";
+import { addColumn, deck, initDeck } from "$lib/state/deck.svelte";
 import {
   clearTimeline,
   applyPendingColumn,
@@ -13,6 +13,7 @@ import {
   loadTimeline,
   refreshColumnTimeline,
   refreshTimeline,
+  syncDeckColumns,
   timelineFor,
   timelineForColumn,
 } from "$lib/state/timeline.svelte";
@@ -45,6 +46,7 @@ describe("timeline loading", () => {
     localStorage.clear();
     initDeck();
     clearTimeline();
+    syncDeckColumns(deck.columns);
     Reflect.set(window, "__TAURI_INTERNALS__", {});
     auth.status = "ready";
     auth.selection = 1;
@@ -163,6 +165,7 @@ describe("timeline loading", () => {
     invokeMock.mockResolvedValue(wirePage("ok"));
 
     const likesId = addColumn("likes")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(likesId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "likes" },
@@ -170,6 +173,7 @@ describe("timeline loading", () => {
     });
 
     const mediaId = addColumn("media")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(mediaId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "media" },
@@ -177,6 +181,7 @@ describe("timeline loading", () => {
     });
 
     const repliesId = addColumn("replies")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(repliesId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "replies" },
@@ -184,6 +189,7 @@ describe("timeline loading", () => {
     });
 
     const repostsId = addColumn("reposts")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(repostsId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "reposts" },
@@ -191,6 +197,7 @@ describe("timeline loading", () => {
     });
 
     const authorId = addColumn("author", "did:plc:alice", "My posts")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(authorId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "author", actor: "did:plc:alice" },
@@ -199,6 +206,7 @@ describe("timeline loading", () => {
 
     const listUri = "at://did:plc:alice/app.bsky.graph.list/1";
     const listId = addColumn("list", listUri, "Friends")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(listId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "list", uri: listUri },
@@ -206,6 +214,7 @@ describe("timeline loading", () => {
     });
 
     const authorMediaId = addColumn("author-media", "alice.test")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(authorMediaId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "media", actor: "alice.test" },
@@ -213,6 +222,7 @@ describe("timeline loading", () => {
     });
 
     const authorRepliesId = addColumn("author-replies", "alice.test")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(authorRepliesId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "replies", actor: "alice.test" },
@@ -220,6 +230,7 @@ describe("timeline loading", () => {
     });
 
     const authorRepostsId = addColumn("author-reposts", "alice.test")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(authorRepostsId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "reposts", actor: "alice.test" },
@@ -227,6 +238,7 @@ describe("timeline loading", () => {
     });
 
     const authorLikesId = addColumn("author-likes", "alice.test")!;
+    syncDeckColumns(deck.columns);
     await loadColumnTimeline(authorLikesId);
     expect(invokeMock).toHaveBeenCalledWith("get_timeline", {
       feed: { kind: "likes", actor: "alice.test" },

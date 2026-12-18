@@ -1,106 +1,23 @@
-import { invoke } from "@tauri-apps/api/core";
-import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
-import { toAppError, type AppError } from "$lib/domain/errors";
 import {
-  mapWirePost,
-  type WirePost,
-  type WireTimelinePage,
-} from "$lib/domain/feedWire";
-import type { TimelinePost } from "$lib/domain/post";
-import type { TimelineFeed } from "$lib/state/timeline.svelte";
-
-export type ProfileTab = "posts" | "media" | "replies" | "reposts" | "likes";
-
-export const profileTabs: ProfileTab[] = [
-  "posts",
-  "media",
-  "replies",
-  "reposts",
-  "likes",
-];
-
-export interface ProfileSummary {
-  did: string;
-  handle: string;
-  displayName?: string | null;
-  avatar?: string | null;
-  banner?: string | null;
-  description?: string | null;
-  following?: string | null;
-  muted?: boolean | null;
-  blockedBy?: boolean | null;
-  blocking?: string | null;
-  pronouns?: string | null;
-  createdAt?: string | null;
-  followers: number;
-  follows: number;
-  posts: number;
-}
-
-export interface StandardSiteArticle {
-  uri: string;
-  title: string;
-  url: string;
-  siteUri: string;
-  siteName?: string | null;
-  description?: string | null;
-  publishedAt?: string | null;
-}
-
-export type ProfileStatus = "idle" | "loading" | "ready" | "error";
-
-export interface ProfileState {
-  actor: string | null;
-  status: ProfileStatus;
-  profile: ProfileSummary | null;
-  standardSite: StandardSiteArticle[];
-  posts: TimelinePost[];
-  tab: ProfileTab;
-  tabStatus: "idle" | "loading" | "ready" | "error";
-  tabError: AppError | null;
-  cursor: string | null;
-  loadingMore: boolean;
-  error: AppError | null;
-  loadMoreError: AppError | null;
-  pendingFollow: boolean;
-  followError: AppError | null;
-}
-
-function emptyProfileState(): ProfileState {
-  return {
-    actor: null,
-    status: "idle",
-    profile: null,
-    standardSite: [],
-    posts: [],
-    tab: "posts",
-    tabStatus: "idle",
-    tabError: null,
-    cursor: null,
-    loadingMore: false,
-    error: null,
-    loadMoreError: null,
-    pendingFollow: false,
-    followError: null,
-  };
-}
-
-function resetProfileState(state: ProfileState): void {
-  state.actor = null;
-  state.status = "idle";
-  state.profile = null;
-  state.standardSite = [];
-  state.posts = [];
-  state.tab = "posts";
-  state.tabStatus = "idle";
-  state.tabError = null;
-  state.cursor = null;
-  state.loadingMore = false;
-  state.error = null;
-  state.loadMoreError = null;
-  state.pendingFollow = false;
-  state.followError = null;
-}
+  followActor,
+  getAuthorFeed,
+  getProfile,
+  listStandardSiteArticles,
+  unfollowActor,
+} from "$lib/api/profile";
+import { getTimelinePage } from "$lib/api/timeline";
+import { toAppError } from "$lib/domain/errors";
+import type { WireTimelinePage } from "$lib/domain/feedWire";
+import {
+  emptyProfileState,
+  profileTabFeed,
+  resetProfileState,
+  uniquePosts,
+  type ProfileState,
+  type ProfileTab,
+} from "$lib/domain/profileModel";
+import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+import { registerColumnState } from "$lib/state/columnRegistry";
 
 /** Profile shown by the full-screen profile view. */
 export const profileState = $state<ProfileState>(emptyProfileState());
@@ -122,6 +39,11 @@ export function profileColumnState(columnId: string): ProfileState {
 export function removeProfileColumnState(columnId: string): void {
   delete columnStates[columnId];
 }
+
+registerColumnState("profile", {
+  create: createProfileColumnState,
+  remove: removeProfileColumnState,
+});
 
 async function fetchProfileInto(
   state: ProfileState,
@@ -151,13 +73,10 @@ async function fetchProfileInto(
   state.followError = null;
 
   try {
-    const articlesPromise = invoke<StandardSiteArticle[]>(
-      "list_standard_site_articles",
-      { actor },
-    ).catch(() => []);
+    const articlesPromise = listStandardSiteArticles(actor).catch(() => []);
     const [profile, page] = await Promise.all([
-      invoke<ProfileSummary>("get_profile", { actor }),
-      invoke<WireTimelinePage>("get_author_feed", { actor, cursor: null }),
+      getProfile(actor),
+      getAuthorFeed(actor, null),
     ]);
     if (
       auth.status !== "ready" ||
@@ -196,34 +115,15 @@ async function fetchProfileInto(
   }
 }
 
-function uniquePosts(posts: WirePost[]): TimelinePost[] {
-  const seen = new Set<string>();
-  const result: TimelinePost[] = [];
-  for (const post of posts) {
-    const mapped = mapWirePost(post);
-    if (seen.has(mapped.id)) continue;
-    seen.add(mapped.id);
-    result.push(mapped);
-  }
-  return result;
-}
-
-function profileTabFeed(actor: string, tab: Exclude<ProfileTab, "posts">): TimelineFeed {
-  return { kind: tab, actor };
-}
-
 function invokeProfilePage(
   actor: string,
   tab: ProfileTab,
   cursor: string | null,
 ): Promise<WireTimelinePage> {
   if (tab === "posts") {
-    return invoke<WireTimelinePage>("get_author_feed", { actor, cursor });
+    return getAuthorFeed(actor, cursor);
   }
-  return invoke<WireTimelinePage>("get_timeline", {
-    feed: profileTabFeed(actor, tab),
-    cursor,
-  });
+  return getTimelinePage(profileTabFeed(actor, tab), cursor);
 }
 
 async function loadProfileTabInto(
@@ -336,7 +236,7 @@ async function toggleProfileFollow(state: ProfileState): Promise<void> {
   state.followError = null;
   try {
     if (wasFollowing && profile.following) {
-      await invoke("unfollow_actor", { uri: profile.following });
+      await unfollowActor(profile.following);
       if (
         auth.status !== "ready" ||
         auth.selection !== selection ||
@@ -350,7 +250,7 @@ async function toggleProfileFollow(state: ProfileState): Promise<void> {
         followers: Math.max(0, profile.followers - 1),
       };
     } else {
-      const uri = await invoke<string>("follow_actor", { did: profile.did });
+      const uri = await followActor(profile.did);
       if (
         auth.status !== "ready" ||
         auth.selection !== selection ||

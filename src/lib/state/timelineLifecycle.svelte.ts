@@ -21,11 +21,13 @@ import {
   loadColumnTimelinesIfIdle,
   loadTimeline,
   refreshAllTimelines,
+  syncDeckColumns,
+} from "$lib/state/timeline.svelte";
+import {
   restartTimelineStream,
   startTimelineStream,
   stopTimelineStream,
-  syncDeckColumns,
-} from "$lib/state/timeline.svelte";
+} from "$lib/state/timelineStream.svelte";
 
 const SESSION_REFRESH_INTERVAL_MS = 15 * 60_000;
 const REFRESH_INTERVAL_MS = 20_000;

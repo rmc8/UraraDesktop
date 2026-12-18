@@ -20,7 +20,7 @@
     type ChatMember,
     type ConvoSummary,
   } from "$lib/state/chat.svelte";
-  import { columnWidth, type DeckUtilityColumn } from "$lib/state/deck.svelte";
+  import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { formatRelativeTime } from "$lib/domain/time";

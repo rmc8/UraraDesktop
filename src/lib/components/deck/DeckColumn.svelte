@@ -6,7 +6,7 @@
   import TimelineLoadMore from "../post/TimelineLoadMore.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { auth } from "$lib/state/auth.svelte";
-  import { columnWidth, type DeckColumnSettings, type DeckFeedColumn } from "$lib/state/deck.svelte";
+  import { columnWidth, type DeckColumnSettings, type DeckFeedColumn } from "$lib/domain/deckModel";
   import { displayColumnTitle } from "$lib/domain/deckPresentation";
   import { getDemoPosts } from "$lib/domain/demo";
   import { t } from "$lib/state/i18n.svelte";

@@ -67,16 +67,19 @@ The Rust backend owns the OAuth 2.1 flow via `atrium-oauth`:
 ```
 src/                          SvelteKit frontend
   app.css                     Tailwind v4 + shadcn-svelte + Urara design tokens (`--u-*`)
+  lib/api/                    Typed wrappers around Tauri commands and events (timeline, profile)
   lib/state/                  Runes state modules (`*.svelte.ts`) and their tests
-                              (auth, chat, compose, deck, deckDrag, followList, i18n, layout,
-                              menuEvents, moderation, navigation, notifications, postActions,
-                              profile, savedFeeds, savedLists, search, shortcuts, sidebar,
-                              singleView, standardSiteActions, theme, thread, timeline,
-                              timelineLifecycle)
-  lib/domain/                 Pure models, helpers, and utilities with tests
-                              (post, feedWire, richText, embedProviders, externalPlayer,
-                              notificationFormat, notificationGroups, deckPresentation,
-                              scrollMemory, clipboard, errors, time, utils, demo, dialogSize)
+                              (auth, chat, compose, deck, deckDrag, deckUi, followList, i18n,
+                              layout, menuEvents, moderation, navigation, notifications,
+                              postActions, profile, savedFeeds, savedLists, search, shortcuts,
+                              sidebar, singleView, standardSiteActions, theme, thread,
+                              timeline, timelineLifecycle, timelineStream)
+                              plus columnRegistry.ts for deck column state hooks
+  lib/domain/                 Pure models, helpers, state transitions, and utilities with tests
+                              (timelineFeed, deckModel, profileModel, post, feedWire, richText,
+                              embedProviders, externalPlayer, notificationFormat,
+                              notificationGroups, deckPresentation, scrollMemory, clipboard,
+                              errors, time, utils, demo, dialogSize)
   lib/components/app/         Sidebar, RightRail, LayoutToggle, ShortcutsDialog, LoginPanel,
                               ThemeSettingsDialog, ModerationSettingsDialog
   lib/components/compose/     Composer, ComposerDialog

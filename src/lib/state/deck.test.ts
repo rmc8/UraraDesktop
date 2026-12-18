@@ -1,32 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  DECK_COLUMN_WIDTHS,
-  addColumn,
-  closeDeckAddDialog,
-  closeDeckManage,
-  columnWidth,
-  deck,
-  deckAddUi,
-  deckManageUi,
-  deckUi,
-  ensureColumn,
-  focusColumn,
-  hasColumnKind,
-  hasFeedColumn,
-  hasTargetColumn,
-  initDeck,
-  moveColumn,
-  moveColumnTo,
-  openDeckAddDialog,
-  openDeckManage,
-  openProfileColumn,
-  openThreadColumn,
-  removeColumn,
-  removeEphemeralColumns,
-  setActiveColumn,
-  switchDeckAccount,
-  updateColumnSettings,
-} from "$lib/state/deck.svelte";
+import { DECK_COLUMN_WIDTHS, columnWidth } from "$lib/domain/deckModel";
+import { closeDeckAddDialog, closeDeckManage, deckAddUi, deckManageUi, deckUi, focusColumn, openDeckAddDialog, openDeckManage, setActiveColumn } from "$lib/state/deckUi.svelte";
+import { addColumn, deck, ensureColumn, hasColumnKind, hasFeedColumn, hasTargetColumn, initDeck, moveColumn, moveColumnTo, openProfileColumn, openThreadColumn, removeColumn, removeEphemeralColumns, switchDeckAccount, updateColumnSettings } from "$lib/state/deck.svelte";
 import { displayColumnTitle } from "$lib/domain/deckPresentation";
 
 import { searchColumnState } from "$lib/state/search.svelte";

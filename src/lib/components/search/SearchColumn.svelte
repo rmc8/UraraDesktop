@@ -8,7 +8,7 @@
   import { Input } from "$lib/components/ui/input";
   import * as Tabs from "$lib/components/ui/tabs";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
-  import { columnWidth, type DeckUtilityColumn } from "$lib/state/deck.svelte";
+  import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { openProfileView } from "$lib/state/navigation.svelte";

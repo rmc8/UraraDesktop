@@ -4,7 +4,7 @@
   import PostCard from "../post/PostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
-  import { columnWidth, type DeckThreadColumn } from "$lib/state/deck.svelte";
+  import { columnWidth, type DeckThreadColumn } from "$lib/domain/deckModel";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import {

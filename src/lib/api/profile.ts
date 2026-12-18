@@ -1,0 +1,33 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { WireTimelinePage } from "$lib/domain/feedWire";
+import type {
+  ProfileSummary,
+  StandardSiteArticle,
+} from "$lib/domain/profileModel";
+
+export function getProfile(actor: string): Promise<ProfileSummary> {
+  return invoke<ProfileSummary>("get_profile", { actor });
+}
+
+export function getAuthorFeed(
+  actor: string,
+  cursor: string | null,
+): Promise<WireTimelinePage> {
+  return invoke<WireTimelinePage>("get_author_feed", { actor, cursor });
+}
+
+export function listStandardSiteArticles(
+  actor: string,
+): Promise<StandardSiteArticle[]> {
+  return invoke<StandardSiteArticle[]>("list_standard_site_articles", {
+    actor,
+  });
+}
+
+export function followActor(did: string): Promise<string> {
+  return invoke<string>("follow_actor", { did });
+}
+
+export function unfollowActor(uri: string): Promise<void> {
+  return invoke("unfollow_actor", { uri });
+}

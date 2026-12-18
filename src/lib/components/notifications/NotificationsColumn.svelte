@@ -7,7 +7,7 @@
   import TimelineState from "../post/TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
-  import { columnWidth, type DeckUtilityColumn } from "$lib/state/deck.svelte";
+  import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { openProfileView, openThreadView } from "$lib/state/navigation.svelte";

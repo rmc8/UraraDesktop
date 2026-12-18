@@ -15,7 +15,7 @@
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { chatState, openConvoWithMember } from "$lib/state/chat.svelte";
-  import { columnWidth, type DeckProfileColumn } from "$lib/state/deck.svelte";
+  import { columnWidth, type DeckProfileColumn } from "$lib/domain/deckModel";
   import { openFollowList } from "$lib/state/followList.svelte";
   import { i18n, t } from "$lib/state/i18n.svelte";
   import { openMessagesView } from "$lib/state/navigation.svelte";

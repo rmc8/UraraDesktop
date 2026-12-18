@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { profileTabs, type ProfileTab } from "$lib/state/profile.svelte";
+  import { profileTabs, type ProfileTab } from "$lib/domain/profileModel";
   import { t } from "$lib/state/i18n.svelte";
   import { cn } from "$lib/domain/utils";
 

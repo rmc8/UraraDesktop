@@ -22,14 +22,9 @@
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/state/auth.svelte";
   import { chatUnread } from "$lib/state/chat.svelte";
-  import {
-    deck,
-    deckUi,
-    focusColumn,
-    openDeckAddDialog,
-    openDeckManage,
-    type DeckColumn,
-  } from "$lib/state/deck.svelte";
+  import { type DeckColumn } from "$lib/domain/deckModel";
+import { deckUi, focusColumn, openDeckAddDialog, openDeckManage } from "$lib/state/deckUi.svelte";
+import { deck } from "$lib/state/deck.svelte";
   import {
     sidebarColumnDrag,
     startSidebarColumnDrag,

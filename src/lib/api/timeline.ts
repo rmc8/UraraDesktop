@@ -1,0 +1,32 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { WirePost, WireTimelinePage } from "$lib/domain/feedWire";
+import type { TimelineFeed } from "$lib/domain/timelineFeed";
+
+export interface TimelinePostsEventPayload {
+  feed?: string;
+  posts: WirePost[];
+}
+
+export function getTimelinePage(
+  feed: TimelineFeed,
+  cursor: string | null,
+): Promise<WireTimelinePage> {
+  return invoke<WireTimelinePage>("get_timeline", { feed, cursor });
+}
+
+export function startFollowingStream(): Promise<void> {
+  return invoke("start_following_stream");
+}
+
+export function stopFollowingStream(): Promise<void> {
+  return invoke("stop_following_stream");
+}
+
+export function listenTimelinePosts(
+  handler: (payload: TimelinePostsEventPayload) => void,
+): Promise<UnlistenFn> {
+  return listen<TimelinePostsEventPayload>("timeline-new-posts", (event) =>
+    handler(event.payload),
+  );
+}

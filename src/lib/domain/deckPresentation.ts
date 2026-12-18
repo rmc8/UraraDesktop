@@ -1,4 +1,4 @@
-import type { DeckColumn } from "$lib/state/deck.svelte";
+import type { DeckColumn } from "$lib/domain/deckModel";
 import { t } from "$lib/state/i18n.svelte";
 import { savedFeeds } from "$lib/state/savedFeeds.svelte";
 import { savedLists } from "$lib/state/savedLists.svelte";

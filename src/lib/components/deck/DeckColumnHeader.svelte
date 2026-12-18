@@ -9,13 +9,9 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-  import {
-    deck,
-    moveColumn,
-    openColumnSettings,
-    removeColumn,
-    type DeckColumn,
-  } from "$lib/state/deck.svelte";
+  import { type DeckColumn } from "$lib/domain/deckModel";
+import { openColumnSettings } from "$lib/state/deckUi.svelte";
+import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import { startColumnDrag } from "$lib/state/deckDrag.svelte";
 

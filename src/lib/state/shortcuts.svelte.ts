@@ -1,6 +1,7 @@
 import { tick } from "svelte";
 import { openComposer } from "$lib/state/compose.svelte";
-import { deck, deckUi } from "$lib/state/deck.svelte";
+import { deck } from "$lib/state/deck.svelte";
+import { deckUi } from "$lib/state/deckUi.svelte";
 import { layout } from "$lib/state/layout.svelte";
 import {
   focusDeckColumn,

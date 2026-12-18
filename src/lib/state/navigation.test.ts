@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { deck, deckUi, initDeck, removeEphemeralColumns } from "$lib/state/deck.svelte";
+import { deckUi } from "$lib/state/deckUi.svelte";
+import { deck, initDeck, removeEphemeralColumns } from "$lib/state/deck.svelte";
 import { setLayout } from "$lib/state/layout.svelte";
 import {
   activePrimaryNav,

@@ -9,7 +9,9 @@
   import ThreadColumn from "../thread/ThreadColumn.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth } from "$lib/state/auth.svelte";
-  import { deck, deckUi, isDeckFeedColumn, openDeckAddDialog } from "$lib/state/deck.svelte";
+  import { isDeckFeedColumn } from "$lib/domain/deckModel";
+import { deckUi, openDeckAddDialog } from "$lib/state/deckUi.svelte";
+import { deck } from "$lib/state/deck.svelte";
   import { deckDrag } from "$lib/state/deckDrag.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";

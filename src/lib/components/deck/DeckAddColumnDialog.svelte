@@ -20,17 +20,9 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import { auth } from "$lib/state/auth.svelte";
-  import {
-    addColumn,
-    deck,
-    deckUi,
-    hasColumnKind,
-    hasFeedColumn,
-    hasTargetColumn,
-    openProfileColumn,
-    type DeckBuiltInKind,
-    type DeckTargetFeedKind,
-  } from "$lib/state/deck.svelte";
+  import { type DeckBuiltInKind, type DeckTargetFeedKind } from "$lib/domain/deckModel";
+import { deckUi } from "$lib/state/deckUi.svelte";
+import { addColumn, deck, hasColumnKind, hasFeedColumn, hasTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   import { displayColumnTitle } from "$lib/domain/deckPresentation";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { t } from "$lib/state/i18n.svelte";

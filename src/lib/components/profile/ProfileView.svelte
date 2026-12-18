@@ -29,11 +29,8 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { openConvoWithMember } from "$lib/state/chat.svelte";
-  import {
-    ensureTargetColumn,
-    openProfileColumn,
-    type DeckTargetFeedKind,
-  } from "$lib/state/deck.svelte";
+  import { type DeckTargetFeedKind } from "$lib/domain/deckModel";
+import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   import { toAppError } from "$lib/domain/errors";
   import { i18n, t } from "$lib/state/i18n.svelte";
   import { layout, setLayout } from "$lib/state/layout.svelte";

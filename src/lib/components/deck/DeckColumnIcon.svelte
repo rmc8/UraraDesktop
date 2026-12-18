@@ -13,7 +13,7 @@
   import Repeat from "@lucide/svelte/icons/repeat";
   import Search from "@lucide/svelte/icons/search";
   import User from "@lucide/svelte/icons/user";
-  import type { DeckColumnKind } from "$lib/state/deck.svelte";
+  import type { DeckColumnKind } from "$lib/domain/deckModel";
 
   let { kind }: { kind: DeckColumnKind } = $props();
 </script>

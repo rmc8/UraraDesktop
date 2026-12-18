@@ -22,7 +22,7 @@
   import * as Tabs from "$lib/components/ui/tabs";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { openComposer } from "$lib/state/compose.svelte";
-  import { deckAddUi } from "$lib/state/deck.svelte";
+  import { deckAddUi } from "$lib/state/deckUi.svelte";
   import { getDemoPosts } from "$lib/domain/demo";
   import { t } from "$lib/state/i18n.svelte";
   import { layout } from "$lib/state/layout.svelte";
@@ -30,12 +30,8 @@
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { singleView } from "$lib/state/singleView.svelte";
   import { initTimelineLifecycle } from "$lib/state/timelineLifecycle.svelte";
-  import {
-    applyPendingTimeline,
-    loadTimeline,
-    timelineFor,
-    type FeedKind,
-  } from "$lib/state/timeline.svelte";
+  import { type FeedKind } from "$lib/domain/timelineFeed";
+import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/timeline.svelte";
 
   const activeTab = $derived(singleView.feed);
 

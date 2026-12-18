@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+import { registerColumnState } from "$lib/state/columnRegistry";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import { mapWirePost, type WirePost } from "$lib/domain/feedWire";
 import type { TimelinePost } from "$lib/domain/post";
@@ -71,6 +72,11 @@ export function threadColumnState(columnId: string): ThreadState {
 export function removeThreadColumnState(columnId: string): void {
   delete columnStates[columnId];
 }
+
+registerColumnState("thread", {
+  create: createThreadColumnState,
+  remove: removeThreadColumnState,
+});
 
 function mapReply(reply: WireThreadReply): ThreadReply {
   return {

@@ -1,15 +1,9 @@
 <script lang="ts">
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
-  import {
-    closeColumnSettings,
-    columnWidth,
-    deck,
-    deckSettingsUi,
-    isDeckFeedColumn,
-    updateColumnSettings,
-    type DeckColumnWidth,
-  } from "$lib/state/deck.svelte";
+  import { columnWidth, isDeckFeedColumn, type DeckColumnWidth } from "$lib/domain/deckModel";
+import { closeColumnSettings, deckSettingsUi } from "$lib/state/deckUi.svelte";
+import { deck, updateColumnSettings } from "$lib/state/deck.svelte";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { t } from "$lib/state/i18n.svelte";
 

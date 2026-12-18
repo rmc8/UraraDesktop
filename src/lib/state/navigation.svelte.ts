@@ -1,12 +1,11 @@
+import { isDeckFeedColumn } from "$lib/domain/deckModel";
 import {
   deck,
-  deckUi,
   ensureColumn,
-  focusColumn,
-  isDeckFeedColumn,
   openProfileColumn,
   openThreadColumn,
 } from "$lib/state/deck.svelte";
+import { deckUi, focusColumn } from "$lib/state/deckUi.svelte";
 import { layout, setLayout, type LayoutMode } from "$lib/state/layout.svelte";
 
 export type AppView =

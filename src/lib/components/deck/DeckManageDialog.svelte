@@ -8,15 +8,8 @@
   import DeckColumnIcon from "./DeckColumnIcon.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
-  import {
-    closeDeckManage,
-    deck,
-    deckManageUi,
-    moveColumn,
-    openColumnSettings,
-    openDeckAddDialog,
-    removeColumn,
-  } from "$lib/state/deck.svelte";
+  import { closeDeckManage, deckManageUi, openColumnSettings, openDeckAddDialog } from "$lib/state/deckUi.svelte";
+import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
   import { deckColumnTitle } from "$lib/domain/deckPresentation";
   import {
     manageColumnDrag,

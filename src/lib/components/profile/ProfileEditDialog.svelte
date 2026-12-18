@@ -9,7 +9,7 @@
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { toAppError } from "$lib/domain/errors";
   import { t } from "$lib/state/i18n.svelte";
-  import type { ProfileSummary } from "$lib/state/profile.svelte";
+  import type { ProfileSummary } from "$lib/domain/profileModel";
 
   interface PickedImage {
     data: string;
