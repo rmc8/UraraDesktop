@@ -11,7 +11,7 @@
   import { auth } from "$lib/state/auth.svelte";
   import { DECK_COLUMN_WIDTHS, isDeckFeedColumn } from "$lib/domain/deckModel";
 import { deckUi, openDeckAddDialog } from "$lib/state/deckUi.svelte";
-import { deck } from "$lib/state/deck.svelte";
+import { deck, deckDisplay } from "$lib/state/deck.svelte";
   import { deckDrag } from "$lib/state/deckDrag.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
@@ -67,11 +67,14 @@ import { deck } from "$lib/state/deck.svelte";
 <section
   bind:this={scroller}
   data-deck-scroller
+  data-deck-display={deckDisplay.mode}
   aria-label={t("layout.deck")}
   use:scrollMemory={{ key: deckScrollKey, axis: "x" }}
   onpointerdown={selectColumnFromEvent}
   onfocusin={selectColumnFromEvent}
-  class="relative flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
+  class={deckDisplay.mode === "tiles"
+    ? "deck-tiles relative grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(320px,1fr))] items-stretch overflow-y-auto overflow-x-hidden"
+    : "relative flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden"}
 >
   {#each deck.columns as column, index (`${auth.selection}:${column.id}`)}
     {#if column.kind === "profile"}
@@ -110,7 +113,7 @@ import { deck } from "$lib/state/deck.svelte";
     </div>
   </div>
 
-  {#if deckDrag.dropX !== null}
+  {#if deckDrag.dropX !== null && deckDisplay.mode !== "tiles"}
     <div
       class="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 rounded-full bg-brand"
       style={`left:${deckDrag.dropX}px`}
@@ -118,3 +121,16 @@ import { deck } from "$lib/state/deck.svelte";
     ></div>
   {/if}
 </section>
+
+<style>
+  :global(.deck-tiles > *) {
+    width: auto !important;
+    min-width: 0 !important;
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  :global(.deck-tiles > * > header) {
+    border-top: 0;
+  }
+</style>

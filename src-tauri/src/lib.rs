@@ -13,8 +13,8 @@ use atproto::{
 };
 
 use atproto::chat::{
-    ChatJoinLink, ChatJoinRequestPage, ChatMemberPage, ChatMessage, ChatUnreadCounts, ConvoPage,
-    ConvoSummary, GroupJoinResult, MessagePage,
+    ChatJoinLink, ChatJoinRequestPage, ChatLogPage, ChatMemberPage, ChatMessage, ChatUnreadCounts,
+    ConvoPage, ConvoSummary, GroupJoinResult, MessagePage,
 };
 use atproto::poll::TokimekiPoll;
 use atproto::social::{
@@ -459,6 +459,16 @@ async fn update_notifications_seen(state: State<'_, AppState>) -> Result<(), App
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
     social::mark_notifications_seen(&agent).await
+}
+
+#[tauri::command]
+async fn get_chat_log(
+    cursor: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<ChatLogPage, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::fetch_chat_log(&agent, cursor).await
 }
 
 #[tauri::command]
@@ -1090,6 +1100,28 @@ async fn get_post_versions(
 }
 
 #[tauri::command]
+async fn get_post_gates(
+    uri: String,
+    state: State<'_, AppState>,
+) -> Result<actions::PostGates, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::fetch_post_gates(&agent, &uri).await
+}
+
+#[tauri::command]
+async fn update_post_gates(
+    uri: String,
+    reply_restriction: String,
+    allow_quotes: bool,
+    state: State<'_, AppState>,
+) -> Result<actions::PostGates, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::update_post_gates(&agent, &uri, &reply_restriction, allow_quotes).await
+}
+
+#[tauri::command]
 async fn delete_post(uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -1388,6 +1420,16 @@ async fn stop_explorer_stream(state: State<'_, AppState>) -> Result<(), AppError
 }
 
 #[tauri::command]
+async fn get_atmosphere_apps(
+    category: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Vec<social::AtmosphereApp>, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    social::fetch_atmosphere_apps(&agent, category).await
+}
+
+#[tauri::command]
 async fn get_bsky_status() -> atproto::status::BskyStatusResponse {
     atproto::status::fetch_bsky_status().await
 }
@@ -1552,6 +1594,7 @@ pub fn run() {
             get_activity_subscriptions,
             get_unread_count,
             update_notifications_seen,
+            get_chat_log,
             list_convos,
             list_convo_requests,
             accept_convo,
@@ -1648,6 +1691,7 @@ pub fn run() {
             unsubscribe_labeler,
             search_starter_packs,
             get_bsky_status,
+            get_atmosphere_apps,
             explore_record,
             explore_collection,
             start_explorer_stream,
@@ -1659,6 +1703,8 @@ pub fn run() {
             fetch_link_card,
             edit_post,
             get_post_versions,
+            get_post_gates,
+            update_post_gates,
             delete_post,
             follow_actor,
             unfollow_actor,

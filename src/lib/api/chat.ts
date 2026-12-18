@@ -11,6 +11,15 @@ import type {
   MessagePage,
 } from "$lib/domain/chatModel";
 
+export interface ChatLogPage {
+  cursor?: string | null;
+  logs: unknown[];
+}
+
+export function getChatLog(cursor: string | null): Promise<ChatLogPage> {
+  return invoke<ChatLogPage>("get_chat_log", { cursor });
+}
+
 export function listConvos(cursor: string | null): Promise<ConvoPage> {
   return invoke<ConvoPage>("list_convos", { cursor });
 }

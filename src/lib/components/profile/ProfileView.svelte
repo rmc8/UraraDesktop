@@ -17,6 +17,7 @@
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Radio from "@lucide/svelte/icons/radio";
   import Repeat from "@lucide/svelte/icons/repeat";
   import Search from "@lucide/svelte/icons/search";
   import Tag from "@lucide/svelte/icons/tag";
@@ -469,6 +470,24 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                       <p class="mt-1 truncate text-sm text-ink-muted">
                         @{profile.handle}
                       </p>
+                    {/if}
+                    {#if profile.liveStatus}
+                      <a
+                        href={profile.liveStatus.url ?? `https://bsky.app/profile/${profile.handle}`}
+                        onclick={(event) => {
+                          const url = profile.liveStatus?.url;
+                          if (url) void openExternalLink(event, url);
+                        }}
+                        class="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand transition-opacity hover:opacity-90"
+                      >
+                        <Radio class="size-3.5 shrink-0" aria-hidden="true" />
+                        <span class="shrink-0">{t("profile.live")}</span>
+                        {#if profile.liveStatus.title}
+                          <span class="truncate text-ink-muted">
+                            · {profile.liveStatus.title}
+                          </span>
+                        {/if}
+                      </a>
                     {/if}
                   </div>
 

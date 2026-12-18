@@ -69,6 +69,12 @@ export interface ProfileSummary {
   followedBy?: string | null;
   activitySubscription?: ActivitySubscriptionSummary | null;
   allowActivitySubscriptions?: string | null;
+  liveStatus?: {
+    uri?: string | null;
+    title?: string | null;
+    url?: string | null;
+    expiresAt?: string | null;
+  } | null;
   followers: number;
   follows: number;
   posts: number;

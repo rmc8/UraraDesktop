@@ -25,11 +25,11 @@ use atrium_api::app::bsky::notification::{
     list_notifications, put_activity_subscription,
     put_preferences_v2 as notification_put_preferences_v2, update_seen as notification_update_seen,
 };
-use atrium_api::app::bsky::unspecced::get_popular_feed_generators;
+use atrium_api::app::bsky::unspecced::{get_atmosphere_apps, get_popular_feed_generators};
 use atrium_api::chat::bsky::convo::defs::MessageView;
 use atrium_api::chat::bsky::convo::{
     accept_convo, add_reaction, delete_message_for_self, get_convo_for_members, get_convo_members,
-    get_messages, get_unread_counts as get_convo_unread_counts, leave_convo, list_convos,
+    get_log, get_messages, get_unread_counts as get_convo_unread_counts, leave_convo, list_convos,
     mute_convo, remove_reaction, send_message, unmute_convo, update_read,
 };
 use atrium_api::chat::bsky::group::{
@@ -46,7 +46,8 @@ use atrium_api::com::atproto::repo::{
     create_record, delete_record, get_record, list_records, put_record,
 };
 use atrium_api::com::atproto::server::{
-    create_app_password, get_session, list_app_passwords, revoke_app_password, update_email,
+    create_app_password, get_service_auth, get_session, list_app_passwords, revoke_app_password,
+    update_email,
 };
 use atrium_api::types::BlobRef;
 use atrium_api::types::string::{Did, Handle};
@@ -59,6 +60,50 @@ use atrium_xrpc_client::reqwest::ReqwestClient;
 use crate::auth::session_store::KeychainSessionStore;
 
 const BSKY_PUBLIC_SERVICE: &str = "https://bsky.social";
+
+fn extract_job_status(value: &serde_json::Value) -> &serde_json::Value {
+    value.get("jobStatus").unwrap_or(value)
+}
+
+fn pds_host_from_did_doc(doc: &serde_json::Value) -> Option<String> {
+    let services = doc.get("service").and_then(serde_json::Value::as_array)?;
+    for service in services {
+        let service_type = service
+            .get("type")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let id = service
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        if service_type != "AtprotoPersonalDataServer" && !id.ends_with("#atproto_pds") {
+            continue;
+        }
+        if let Some(endpoint) = service
+            .get("serviceEndpoint")
+            .and_then(serde_json::Value::as_str)
+            && let Ok(url) = url::Url::parse(endpoint)
+            && let Some(host) = url.host_str()
+        {
+            return Some(host.to_string());
+        }
+    }
+    None
+}
+
+fn video_error_message(body: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("message")
+                .or_else(|| value.get("error"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        })
+        .filter(|message| !message.is_empty())
+        .unwrap_or_else(|| "Video upload failed".to_string())
+}
 
 pub(crate) type HttpClient = DefaultHttpClient;
 pub(crate) type DidResolver = CommonDidResolver<HttpClient>;
@@ -348,6 +393,16 @@ impl ViewerAgent {
         params: get_popular_feed_generators::Parameters,
     ) -> Result<get_popular_feed_generators::OutputData, String> {
         viewer_call!(self, params, unspecced, get_popular_feed_generators)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_atmosphere_apps(
+        &self,
+        params: get_atmosphere_apps::Parameters,
+    ) -> Result<get_atmosphere_apps::OutputData, String> {
+        viewer_call!(self, params, unspecced, get_atmosphere_apps)
     }
 
     /// # Errors
@@ -857,6 +912,120 @@ impl ViewerAgent {
             .map_err(|error| error.to_string())
     }
 
+    /// Upload a video through Bluesky's video service and wait for the
+    /// processing job to produce a blob reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns the service error message as a string.
+    pub async fn upload_video(
+        &self,
+        bytes: Vec<u8>,
+        mime_type: &str,
+        name: &str,
+    ) -> Result<serde_json::Value, String> {
+        let did = self.did().await.ok_or("not authenticated")?;
+        let session = self.get_session().await?;
+        let host = session
+            .did_doc
+            .as_ref()
+            .and_then(|doc| serde_json::to_value(doc).ok())
+            .and_then(|doc| pds_host_from_did_doc(&doc))
+            .unwrap_or_else(|| "bsky.social".to_string());
+        let exp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_secs() as i64 + 1800)
+            .unwrap_or(0);
+        let lxm = atrium_api::types::string::Nsid::new("com.atproto.repo.uploadBlob".to_string())
+            .map_err(|error| error.to_string())?;
+        let input = get_service_auth::ParametersData {
+            aud: format!("did:web:{host}"),
+            exp: Some(exp),
+            lxm: Some(lxm),
+        };
+        let token = match self {
+            Self::OAuth(agent) => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .get_service_auth(input.into())
+                    .await
+            }
+            Self::Password { agent, .. } => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .get_service_auth(input.into())
+                    .await
+            }
+        }
+        .map(|output| output.data.token)
+        .map_err(|error| error.to_string())?;
+
+        let client = reqwest::Client::new();
+        let response = client
+            .post("https://video.bsky.app/xrpc/app.bsky.video.uploadVideo")
+            .query(&[("did", did.as_str()), ("name", name)])
+            .bearer_auth(&token)
+            .header(reqwest::header::CONTENT_TYPE, mime_type)
+            .body(bytes)
+            .send()
+            .await
+            .map_err(|error| error.to_string())?;
+        if !response.status().is_success() {
+            let text = response.text().await.unwrap_or_default();
+            return Err(video_error_message(&text));
+        }
+        let value: serde_json::Value = response.json().await.map_err(|error| error.to_string())?;
+        let initial = extract_job_status(&value).clone();
+        if let Some(blob) = initial.get("blob").filter(|blob| blob.is_object()) {
+            return Ok(blob.clone());
+        }
+        let job_id = initial
+            .get("jobId")
+            .and_then(serde_json::Value::as_str)
+            .ok_or("Video upload did not return a job ID")?
+            .to_string();
+        for _ in 0..45 {
+            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+            let status_response = client
+                .get("https://video.bsky.app/xrpc/app.bsky.video.getJobStatus")
+                .query(&[("jobId", job_id.as_str())])
+                .send()
+                .await
+                .map_err(|error| error.to_string())?;
+            if !status_response.status().is_success() {
+                continue;
+            }
+            let status_value: serde_json::Value = status_response
+                .json()
+                .await
+                .map_err(|error| error.to_string())?;
+            let job = extract_job_status(&status_value);
+            let state = job
+                .get("state")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            if state == "JOB_STATE_FAILED" {
+                let message = job
+                    .get("error")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("Video processing failed");
+                return Err(message.to_string());
+            }
+            if state == "JOB_STATE_COMPLETED"
+                && let Some(blob) = job.get("blob").filter(|blob| blob.is_object())
+            {
+                return Ok(blob.clone());
+            }
+        }
+        Err("Video processing timed out".to_string())
+    }
+
     /// # Errors
     ///
     /// Returns the XRPC error message as a string.
@@ -904,6 +1073,22 @@ impl ViewerAgent {
             }
         };
         result.map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn get_convo_log(
+        &self,
+        params: get_log::Parameters,
+    ) -> Result<get_log::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, get_log, params),
+            Self::Password { agent, .. } => chat_call!(agent, get_log, params),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -1503,5 +1688,38 @@ impl ViewerAgent {
         result
             .map(|output| output.data)
             .map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod upload_tests {
+    use super::{extract_job_status, pds_host_from_did_doc, video_error_message};
+    use serde_json::json;
+
+    #[test]
+    fn resolves_pds_host_from_did_doc() {
+        let doc = json!({
+            "service": [
+                {"id": "#atproto_pds", "type": "AtprotoPersonalDataServer", "serviceEndpoint": "https://pds.example.com"}
+            ]
+        });
+        assert_eq!(pds_host_from_did_doc(&doc), Some("pds.example.com".into()));
+        assert_eq!(pds_host_from_did_doc(&json!({})), None);
+        assert_eq!(
+            pds_host_from_did_doc(&json!({
+                "service": [{"id": "#atproto_labeler", "type": "AtprotoLabeler", "serviceEndpoint": "https://label.example.com"}]
+            })),
+            None
+        );
+    }
+
+    #[test]
+    fn extracts_job_status_and_video_errors() {
+        let wrapped = json!({"jobStatus": {"state": "JOB_STATE_COMPLETED"}});
+        assert_eq!(extract_job_status(&wrapped)["state"], "JOB_STATE_COMPLETED");
+        let direct = json!({"state": "JOB_STATE_FAILED"});
+        assert_eq!(extract_job_status(&direct)["state"], "JOB_STATE_FAILED");
+        assert_eq!(video_error_message("{\"message\":\"too big\"}"), "too big");
+        assert_eq!(video_error_message("not json"), "Video upload failed");
     }
 }

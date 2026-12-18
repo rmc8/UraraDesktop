@@ -8,8 +8,8 @@ use atrium_api::chat::bsky::convo::defs::{
 };
 use atrium_api::chat::bsky::convo::{
     accept_convo, add_reaction, delete_message_for_self, get_convo_for_members, get_convo_members,
-    get_messages, get_unread_counts, leave_convo, list_convos, mute_convo, remove_reaction,
-    send_message, unmute_convo, update_read,
+    get_log, get_messages, get_unread_counts, leave_convo, list_convos, mute_convo,
+    remove_reaction, send_message, unmute_convo, update_read,
 };
 use atrium_api::chat::bsky::group::defs::{JoinLinkView, JoinRequestView};
 use atrium_api::chat::bsky::group::{
@@ -348,6 +348,40 @@ fn validate_convo_id(convo_id: &str) -> Result<String, String> {
         return Err("invalid conversation id".into());
     }
     Ok(convo_id.to_string())
+}
+
+/// One page of chat log entries used for lightweight realtime sync.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatLogPage {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    pub logs: Vec<serde_json::Value>,
+}
+
+/// Fetch the chat service event log cursor and changes since a cursor.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the log request fails.
+pub async fn fetch_chat_log(
+    agent: &ViewerAgent,
+    cursor: Option<String>,
+) -> Result<ChatLogPage, AppError> {
+    let params = get_log::ParametersData { cursor };
+    let output = agent
+        .get_convo_log(params.into())
+        .await
+        .map_err(chat_error)?;
+    let logs = output
+        .logs
+        .into_iter()
+        .filter_map(|item| serde_json::to_value(item).ok())
+        .collect();
+    Ok(ChatLogPage {
+        cursor: output.cursor,
+        logs,
+    })
 }
 
 /// List conversations for the active account.

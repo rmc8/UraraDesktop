@@ -40,6 +40,7 @@
     type VideoEmbed,
   } from "$lib/domain/post";
   import { theme } from "$lib/state/theme.svelte";
+  import { localPrefs } from "$lib/state/localPrefs.svelte";
   import { cn } from "$lib/domain/utils";
 
   let {
@@ -441,6 +442,26 @@
 {:else if videoEmbed}
   <EmbedVideo embed={videoEmbed} {compact} />
 {:else if imageEmbed}
+  {#if localPrefs.imageLayoutMode === "horizontal" && images.length > 1}
+    <div class="flex gap-1 overflow-x-auto rounded-xl border border-line p-1">
+      {#each images as image, index (index)}
+        <button
+          type="button"
+          onclick={() => openImage(index)}
+          class="group relative block size-40 shrink-0 cursor-zoom-in overflow-hidden rounded-lg bg-panel"
+          aria-label={t("embed.openImage", { index: index + 1 })}
+        >
+          <img
+            src={image.url}
+            alt={image.alt}
+            loading="lazy"
+            decoding="async"
+            class="block size-full object-cover transition-opacity group-hover:opacity-95"
+          />
+        </button>
+      {/each}
+    </div>
+  {:else}
   <div
     class={cn(
       "grid gap-1 overflow-hidden rounded-xl border border-line",
@@ -480,6 +501,7 @@
       </button>
     {/each}
   </div>
+  {/if}
 {/if}
 
 <Dialog.Root bind:open={viewerOpen}>

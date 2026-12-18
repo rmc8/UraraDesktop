@@ -45,3 +45,24 @@ export function editPost(
 export function getPostVersions(uri: string): Promise<WireTimelinePost[]> {
   return invoke<WireTimelinePost[]>("get_post_versions", { uri });
 }
+
+export interface PostGates {
+  replyRestriction: string;
+  allowQuotes: boolean;
+}
+
+export function getPostGates(uri: string): Promise<PostGates> {
+  return invoke<PostGates>("get_post_gates", { uri });
+}
+
+export function updatePostGates(
+  uri: string,
+  replyRestriction: string,
+  allowQuotes: boolean,
+): Promise<PostGates> {
+  return invoke<PostGates>("update_post_gates", {
+    uri,
+    replyRestriction,
+    allowQuotes,
+  });
+}

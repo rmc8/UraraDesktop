@@ -31,6 +31,13 @@ fn deserializes_feed_names() {
     for (json, expected) in [
         (r#"{"kind":"likes"}"#, TimelineFeed::Likes { actor: None }),
         (r#"{"kind":"media"}"#, TimelineFeed::Media { actor: None }),
+        (r#"{"kind":"video"}"#, TimelineFeed::Video { actor: None }),
+        (
+            r#"{"kind":"video","actor":"alice.test"}"#,
+            TimelineFeed::Video {
+                actor: Some("alice.test".into()),
+            },
+        ),
         (
             r#"{"kind":"replies"}"#,
             TimelineFeed::Replies { actor: None },

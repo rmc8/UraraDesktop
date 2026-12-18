@@ -1,4 +1,4 @@
-use atrium_api::com::atproto::repo::{create_record, get_record, put_record};
+use atrium_api::com::atproto::repo::{create_record, delete_record, get_record, put_record};
 use atrium_api::types::string::{Cid, Datetime, Nsid, RecordKey};
 use atrium_api::types::{TryIntoUnknown, Unknown};
 use base64::Engine as _;
@@ -527,8 +527,10 @@ async fn build_video_embed(
         return Err(AppError::Compose("video alt text is too long".into()));
     }
     let bytes = decode_video_data(&video.data, &video.mime_type).map_err(AppError::Compose)?;
-    let blob = agent.upload_blob(bytes).await.map_err(AppError::Compose)?;
-    let blob = serde_json::to_value(&blob).map_err(|error| AppError::Compose(error.to_string()))?;
+    let blob = agent
+        .upload_video(bytes, &video.mime_type, "video.mp4")
+        .await
+        .map_err(AppError::Compose)?;
     let mut embed = serde_json::json!({
         "$type": "app.bsky.embed.video",
         "video": blob,
@@ -1277,6 +1279,205 @@ pub async fn create_post(
     })
 }
 
+/// Current reply and quote gate settings for one of the active account's posts.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PostGates {
+    pub reply_restriction: String,
+    pub allow_quotes: bool,
+}
+
+async fn fetch_gate_record(
+    agent: &ViewerAgent,
+    did: &atrium_api::types::string::Did,
+    collection: &str,
+    rkey: &str,
+) -> Option<(serde_json::Value, Option<atrium_api::types::string::Cid>)> {
+    let collection = Nsid::new(collection.to_string()).ok()?;
+    let rkey = RecordKey::new(rkey.to_string()).ok()?;
+    let params = get_record::ParametersData {
+        cid: None,
+        collection,
+        repo: did.clone().into(),
+        rkey,
+    };
+    let output = agent.get_record(params.into()).await.ok()?;
+    let value = serde_json::to_value(&output.value).ok()?;
+    Some((value, output.cid))
+}
+
+fn parse_threadgate_restriction(value: &serde_json::Value) -> String {
+    let Some(allow) = value.get("allow").and_then(serde_json::Value::as_array) else {
+        return "everyone".to_string();
+    };
+    if allow.is_empty() {
+        return "nobody".to_string();
+    }
+    for rule in allow {
+        let rule_type = rule
+            .get("$type")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        if rule_type.ends_with("followingRule") {
+            return "following".to_string();
+        }
+        if rule_type.ends_with("mentionRule") {
+            return "mentioned".to_string();
+        }
+        if rule_type.ends_with("listRule") {
+            return "list".to_string();
+        }
+    }
+    "everyone".to_string()
+}
+
+fn parse_allow_quotes(value: Option<&serde_json::Value>) -> bool {
+    let Some(value) = value else {
+        return true;
+    };
+    let disabled = value
+        .get("embeddingRules")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|rules| {
+            rules.iter().any(|rule| {
+                rule.get("$type")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|kind| kind.ends_with("disableRule"))
+            })
+        });
+    !disabled
+}
+
+/// Fetch the current reply and quote gate settings for the active account's post.
+///
+/// # Errors
+///
+/// Returns [`AppError::Compose`] when the post URI is invalid or not owned by the account.
+pub async fn fetch_post_gates(agent: &ViewerAgent, post_uri: &str) -> Result<PostGates, AppError> {
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let (_, rkey) =
+        super::own_record_target(post_uri, POST_COLLECTION, &did).map_err(AppError::Compose)?;
+    let rkey = rkey.as_str();
+    let threadgate = fetch_gate_record(agent, &did, THREADGATE_COLLECTION, rkey).await;
+    let postgate = fetch_gate_record(agent, &did, POSTGATE_COLLECTION, rkey).await;
+    Ok(PostGates {
+        reply_restriction: threadgate
+            .as_ref()
+            .map(|(value, _)| parse_threadgate_restriction(value))
+            .unwrap_or_else(|| "everyone".to_string()),
+        allow_quotes: parse_allow_quotes(postgate.as_ref().map(|(value, _)| value)),
+    })
+}
+
+/// Update the reply and quote gate records for the active account's post.
+///
+/// # Errors
+///
+/// Returns [`AppError::Compose`] when validation or a record write fails.
+pub async fn update_post_gates(
+    agent: &ViewerAgent,
+    post_uri: &str,
+    reply_restriction: &str,
+    allow_quotes: bool,
+) -> Result<PostGates, AppError> {
+    let restriction = reply_restriction.trim();
+    if !["everyone", "following", "mentioned", "nobody", "list"].contains(&restriction) {
+        return Err(AppError::Compose("invalid reply restriction".into()));
+    }
+    validate_post_uri(post_uri).map_err(AppError::Compose)?;
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let (_, rkey) =
+        super::own_record_target(post_uri, POST_COLLECTION, &did).map_err(AppError::Compose)?;
+    let rkey_string = rkey.as_str().to_string();
+    let threadgate = fetch_gate_record(agent, &did, THREADGATE_COLLECTION, &rkey_string).await;
+    let postgate = fetch_gate_record(agent, &did, POSTGATE_COLLECTION, &rkey_string).await;
+
+    if restriction != "list" {
+        if restriction == "everyone" {
+            if threadgate.is_some() {
+                let collection = Nsid::new(THREADGATE_COLLECTION.into())
+                    .map_err(|error| AppError::Compose(error.into()))?;
+                let input = delete_record::InputData {
+                    collection,
+                    repo: did.clone().into(),
+                    rkey: rkey.clone(),
+                    swap_commit: None,
+                    swap_record: None,
+                };
+                agent
+                    .delete_record(input.into())
+                    .await
+                    .map_err(AppError::Compose)?;
+            }
+        } else {
+            let collection = Nsid::new(THREADGATE_COLLECTION.into())
+                .map_err(|error| AppError::Compose(error.into()))?;
+            let record =
+                build_threadgate_record(post_uri, restriction).map_err(AppError::Compose)?;
+            let input = put_record::InputData {
+                collection,
+                record,
+                repo: did.clone().into(),
+                rkey: rkey.clone(),
+                swap_commit: None,
+                swap_record: threadgate.as_ref().and_then(|(_, cid)| cid.clone()),
+                validate: None,
+            };
+            agent
+                .put_record(input.into())
+                .await
+                .map_err(AppError::Compose)?;
+        }
+    }
+
+    if allow_quotes {
+        if postgate.is_some() {
+            let collection = Nsid::new(POSTGATE_COLLECTION.into())
+                .map_err(|error| AppError::Compose(error.into()))?;
+            let input = delete_record::InputData {
+                collection,
+                repo: did.clone().into(),
+                rkey: rkey.clone(),
+                swap_commit: None,
+                swap_record: None,
+            };
+            agent
+                .delete_record(input.into())
+                .await
+                .map_err(AppError::Compose)?;
+        }
+    } else {
+        let collection = Nsid::new(POSTGATE_COLLECTION.into())
+            .map_err(|error| AppError::Compose(error.into()))?;
+        let record = build_postgate_record(post_uri).map_err(AppError::Compose)?;
+        let input = put_record::InputData {
+            collection,
+            record,
+            repo: did.clone().into(),
+            rkey,
+            swap_commit: None,
+            swap_record: postgate.as_ref().and_then(|(_, cid)| cid.clone()),
+            validate: None,
+        };
+        agent
+            .put_record(input.into())
+            .await
+            .map_err(AppError::Compose)?;
+    }
+
+    Ok(PostGates {
+        reply_restriction: if restriction == "list" {
+            threadgate
+                .as_ref()
+                .map(|(value, _)| parse_threadgate_restriction(value))
+                .unwrap_or_else(|| "everyone".to_string())
+        } else {
+            restriction.to_string()
+        },
+        allow_quotes,
+    })
+}
+
 /// Edit one of the active account's posts (text, facets, and language tags).
 ///
 /// # Errors
@@ -1360,4 +1561,46 @@ pub async fn edit_post(
 /// Returns [`AppError::PostAction`] when the record cannot be deleted.
 pub async fn delete_post(agent: &ViewerAgent, post_uri: &str) -> Result<(), AppError> {
     delete_own_record(agent, post_uri, POST_COLLECTION).await
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::{parse_allow_quotes, parse_threadgate_restriction};
+    use serde_json::json;
+
+    #[test]
+    fn parses_threadgate_restriction_rules() {
+        assert_eq!(parse_threadgate_restriction(&json!({})), "everyone");
+        assert_eq!(
+            parse_threadgate_restriction(&json!({"allow": []})),
+            "nobody"
+        );
+        assert_eq!(
+            parse_threadgate_restriction(&json!({
+                "allow": [{"$type": "app.bsky.feed.threadgate#followingRule"}]
+            })),
+            "following"
+        );
+        assert_eq!(
+            parse_threadgate_restriction(&json!({
+                "allow": [{"$type": "app.bsky.feed.threadgate#mentionRule"}]
+            })),
+            "mentioned"
+        );
+        assert_eq!(
+            parse_threadgate_restriction(&json!({
+                "allow": [{"$type": "app.bsky.feed.threadgate#listRule"}]
+            })),
+            "list"
+        );
+    }
+
+    #[test]
+    fn parses_quote_gate_rules() {
+        assert!(parse_allow_quotes(None));
+        assert!(parse_allow_quotes(Some(&json!({}))));
+        assert!(!parse_allow_quotes(Some(&json!({
+            "embeddingRules": [{"$type": "app.bsky.feed.postgate#disableRule"}]
+        }))));
+    }
 }

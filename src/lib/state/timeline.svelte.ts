@@ -37,7 +37,7 @@ interface FeedSlot {
 
 interface ColumnFeedConfig {
   feed: TimelineFeed;
-  autoRefresh: boolean;
+  autoRefreshSeconds: number;
 }
 
 const IDLE_STATE: FeedState = emptyFeedState();
@@ -157,7 +157,9 @@ export function syncDeckColumns(columns: readonly DeckColumn[]): void {
     const feed = columnTimelineFeed(column);
     columnConfigs.set(column.id, {
       feed,
-      autoRefresh: column.settings?.autoRefresh !== false,
+      autoRefreshSeconds:
+        column.settings?.autoRefreshSeconds ??
+        (column.settings?.autoRefresh === false ? 0 : 20),
     });
     slotFor(key, feed);
   }
@@ -340,14 +342,39 @@ export function applyPendingColumn(id: string): void {
   if (slot) applyPending(slot.state);
 }
 
+const lastColumnRefresh = new Map<string, number>();
+
 export function refreshAllTimelines(): void {
   for (const key of Object.keys(slots)) {
     if (key.startsWith("column:")) {
       const id = key.slice("column:".length);
-      if (columnConfigs.get(id)?.autoRefresh === false) continue;
+      if ((columnConfigs.get(id)?.autoRefreshSeconds ?? 20) <= 0) continue;
     }
     void refreshSlot(key);
   }
+}
+
+/** Refresh deck columns whose configured interval has elapsed. */
+export function refreshDueColumns(now = Date.now()): void {
+  for (const key of Object.keys(slots)) {
+    if (!key.startsWith("column:")) continue;
+    const id = key.slice("column:".length);
+    const config = columnConfigs.get(id);
+    if (!config || config.autoRefreshSeconds <= 0) continue;
+    const last = lastColumnRefresh.get(id) ?? 0;
+    if (now - last < config.autoRefreshSeconds * 1000) continue;
+    lastColumnRefresh.set(id, now);
+    void refreshSlot(key);
+  }
+}
+
+/** Periodic refresh used by the page timer: singles plus due columns. */
+export function refreshAutomatedTimelines(): void {
+  for (const key of Object.keys(slots)) {
+    if (key.startsWith("column:")) continue;
+    void refreshSlot(key);
+  }
+  refreshDueColumns();
 }
 
 export function loadColumnTimelinesIfIdle(

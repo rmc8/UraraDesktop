@@ -212,6 +212,7 @@
     { tab: "content", labelKey: "settings.local.translationLanguage" },
     { tab: "content", labelKey: "settings.local.defaultPostLanguage" },
     { tab: "content", labelKey: "settings.local.contentLanguages" },
+    { tab: "content", labelKey: "settings.local.imageLayout" },
     { tab: "content", labelKey: "settings.local.regexMutes" },
     { tab: "content", labelKey: "settings.local.repostMutes" },
     { tab: "content", labelKey: "settings.local.keywordMutes" },
@@ -1117,6 +1118,28 @@
               {#each LANGUAGE_OPTIONS.filter((option) => option.id) as option (option.id)}
                 <option value={option.id}>{t(option.labelKey)}</option>
               {/each}
+            </select>
+          </div>
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
+            <span class="text-sm text-ink">
+              {t("settings.local.imageLayout")}
+            </span>
+            <select
+              value={localPrefs.imageLayoutMode}
+              aria-label={t("settings.local.imageLayout")}
+              onchange={(event) =>
+                setLocalPref(
+                  "imageLayoutMode",
+                  event.currentTarget.value === "horizontal"
+                    ? "horizontal"
+                    : "grid",
+                )}
+              class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+            >
+              <option value="grid">{t("settings.local.imageLayoutGrid")}</option>
+              <option value="horizontal">
+                {t("settings.local.imageLayoutHorizontal")}
+              </option>
             </select>
           </div>
           <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">

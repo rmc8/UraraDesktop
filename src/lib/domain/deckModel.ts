@@ -6,6 +6,7 @@ export type DeckFeedBuiltInKind =
   | "bookmarks"
   | "likes"
   | "media"
+  | "videos"
   | "replies"
   | "reposts";
 export type DeckUtilityKind = "notifications" | "messages" | "search";
@@ -69,13 +70,32 @@ export function isDeckColumnIcon(value: string): value is DeckColumnIconId {
   return (DECK_COLUMN_ICON_OPTIONS as readonly string[]).includes(value);
 }
 
+export const DECK_AUTO_REFRESH_OPTIONS = [
+  0, 10, 20, 30, 60, 300, 600, 1800,
+] as const;
+
+export type DeckDisplayMode = "columns" | "tiles";
+
 export interface DeckColumnSettings {
   width?: DeckColumnWidth;
   hideReplies?: boolean;
   hideReposts?: boolean;
+  /** Legacy boolean kept for backward compatibility; false maps to off. */
   autoRefresh?: boolean;
+  /** Refresh interval in seconds; 0 disables automatic refresh. */
+  autoRefreshSeconds?: number;
   icon?: DeckColumnIconId;
   autoScrollSeconds?: number;
+  /** Number of media tiles per row in media columns (1-3). */
+  mediaColumns?: 1 | 2 | 3;
+  /** Optional language filter for this column, e.g. "ja,en". */
+  languageFilter?: string;
+}
+
+export interface DeckWorkspace {
+  id: string;
+  name: string;
+  columns: DeckColumn[];
 }
 
 interface DeckColumnBase {
@@ -103,6 +123,7 @@ export function isDeckFeedColumn(column: DeckColumn): column is DeckFeedColumn {
     column.kind === "bookmarks" ||
     column.kind === "likes" ||
     column.kind === "media" ||
+    column.kind === "videos" ||
     column.kind === "replies" ||
     column.kind === "reposts" ||
     isDeckTargetFeedKind(column.kind)
@@ -127,6 +148,8 @@ export function columnTimelineFeed(column: DeckFeedColumn): TimelineFeed {
       return { kind: "likes" };
     case "media":
       return { kind: "media" };
+    case "videos":
+      return { kind: "video" };
     case "replies":
       return { kind: "replies" };
     case "reposts":
@@ -163,6 +186,7 @@ function isPersistedKind(
     value === "bookmarks" ||
     value === "likes" ||
     value === "media" ||
+    value === "videos" ||
     value === "replies" ||
     value === "reposts" ||
     value === "feed" ||
@@ -185,6 +209,16 @@ function sanitizeSettings(value: unknown): DeckColumnSettings | undefined {
   for (const key of ["hideReplies", "hideReposts", "autoRefresh"] as const) {
     if (typeof raw[key] === "boolean") settings[key] = raw[key];
   }
+  if (
+    typeof raw.autoRefreshSeconds === "number" &&
+    Number.isFinite(raw.autoRefreshSeconds) &&
+    raw.autoRefreshSeconds >= 0 &&
+    raw.autoRefreshSeconds <= 3600
+  ) {
+    settings.autoRefreshSeconds = Math.round(raw.autoRefreshSeconds);
+  } else if (raw.autoRefresh === false) {
+    settings.autoRefreshSeconds = 0;
+  }
   if (typeof raw.icon === "string" && isDeckColumnIcon(raw.icon)) {
     settings.icon = raw.icon;
   }
@@ -195,6 +229,20 @@ function sanitizeSettings(value: unknown): DeckColumnSettings | undefined {
     raw.autoScrollSeconds <= 600
   ) {
     settings.autoScrollSeconds = Math.round(raw.autoScrollSeconds);
+  }
+  if (
+    raw.mediaColumns === 1 ||
+    raw.mediaColumns === 2 ||
+    raw.mediaColumns === 3
+  ) {
+    settings.mediaColumns = raw.mediaColumns;
+  }
+  if (typeof raw.languageFilter === "string") {
+    const languages = raw.languageFilter
+      .split(",")
+      .map((item) => item.trim().toLowerCase())
+      .filter((item) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(item));
+    if (languages.length > 0) settings.languageFilter = languages.join(",");
   }
   return Object.keys(settings).length > 0 ? settings : undefined;
 }
@@ -243,4 +291,68 @@ export function serializeDeckColumns(columns: readonly DeckColumn[]): string {
     (column) => column.kind !== "profile" && column.kind !== "thread",
   );
   return JSON.stringify(persisted);
+}
+
+export interface StoredDeckWorkspaces {
+  workspaces: DeckWorkspace[];
+  activeId: string;
+}
+
+export function parseStoredWorkspaces(
+  raw: string | null,
+): StoredDeckWorkspaces | null {
+  if (raw === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const columns = sanitizeColumns(parsed);
+      if (!columns) return null;
+      return {
+        workspaces: [{ id: "default", name: "", columns }],
+        activeId: "default",
+      };
+    }
+    if (!parsed || typeof parsed !== "object") return null;
+    const data = parsed as Record<string, unknown>;
+    const rawDecks = data.workspaces;
+    if (!Array.isArray(rawDecks)) return null;
+    const seen = new Set<string>();
+    const workspaces: DeckWorkspace[] = [];
+    for (const item of rawDecks) {
+      if (!item || typeof item !== "object") continue;
+      const { id, name, columns } = item as Record<string, unknown>;
+      if (typeof id !== "string" || !id || seen.has(id)) continue;
+      const parsedColumns = sanitizeColumns(columns);
+      if (!parsedColumns) continue;
+      seen.add(id);
+      workspaces.push({
+        id,
+        name: typeof name === "string" ? name.trim().slice(0, 60) : "",
+        columns: parsedColumns,
+      });
+    }
+    if (workspaces.length === 0) return null;
+    const activeId =
+      typeof data.activeId === "string" &&
+      workspaces.some((workspace) => workspace.id === data.activeId)
+        ? data.activeId
+        : workspaces[0]!.id;
+    return { workspaces, activeId };
+  } catch {
+    return null;
+  }
+}
+
+export function serializeWorkspaces(
+  workspaces: readonly DeckWorkspace[],
+  activeId: string,
+): string {
+  return JSON.stringify({
+    workspaces: workspaces.map((workspace) => ({
+      id: workspace.id,
+      name: workspace.name,
+      columns: JSON.parse(serializeDeckColumns(workspace.columns)),
+    })),
+    activeId,
+  });
 }

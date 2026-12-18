@@ -1,0 +1,178 @@
+<script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import PostCard from "../post/PostCard.svelte";
+  import TimelineState from "../post/TimelineState.svelte";
+  import { Button } from "$lib/components/ui/button";
+  import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+  import { toAppError } from "$lib/domain/errors";
+  import { searchPosts } from "$lib/api/search";
+  import { mapPosts } from "$lib/domain/timelineFeed";
+  import type { TimelinePost } from "$lib/domain/post";
+  import { t } from "$lib/state/i18n.svelte";
+  import { goBack } from "$lib/state/navigation.svelte";
+  import { cn } from "$lib/domain/utils";
+
+  let { topic }: { topic: string } = $props();
+
+  type TopicTab = "top" | "latest";
+  const tabs: { id: TopicTab; labelKey: string }[] = [
+    { id: "top", labelKey: "topic.top" },
+    { id: "latest", labelKey: "topic.latest" },
+  ];
+
+  let tab = $state<TopicTab>("top");
+  let posts = $state<TimelinePost[]>([]);
+  let cursor = $state<string | null>(null);
+  let status = $state<"idle" | "loading" | "ready" | "error">("idle");
+  let error = $state("");
+  let loadingMore = $state(false);
+  let loadMoreError = $state("");
+  let requestId = 0;
+  let loadedKey = "";
+  let reloadKey = $state(0);
+
+  $effect(() => {
+    const currentTopic = topic;
+    const currentTab = tab;
+    const selection = auth.selection;
+    const authStatus = auth.status;
+    const retry = reloadKey;
+    const key = `${currentTopic}\n${currentTab}\n${selection}\n${authStatus}\n${retry}`;
+    if (key === loadedKey) return;
+    loadedKey = key;
+    const token = ++requestId;
+    posts = [];
+    cursor = null;
+    error = "";
+    loadingMore = false;
+    loadMoreError = "";
+    if (!isTauriRuntime() || authStatus !== "ready") {
+      status = "error";
+      return;
+    }
+    status = "loading";
+    void searchPosts(
+      currentTopic,
+      null,
+      currentTab ? { sort: currentTab } : undefined,
+    )
+      .then((page) => {
+        if (token !== requestId) return;
+        posts = mapPosts(page.posts);
+        cursor = page.cursor ?? null;
+        status = "ready";
+      })
+      .catch((cause) => {
+        if (token !== requestId) return;
+        error = toAppError(cause, "search").detail ?? "";
+        status = "error";
+      });
+  });
+
+  async function loadMore() {
+    if (loadingMore || !cursor || status !== "ready") return;
+    const token = requestId;
+    loadingMore = true;
+    loadMoreError = "";
+    try {
+      const page = await searchPosts(topic, cursor, { sort: tab });
+      if (token !== requestId) return;
+      const existing = new Set(posts.map((post) => post.id));
+      posts = [
+        ...posts,
+        ...mapPosts(page.posts).filter((post) => !existing.has(post.id)),
+      ];
+      cursor = page.cursor ?? null;
+    } catch (cause) {
+      if (token === requestId) {
+        loadMoreError = toAppError(cause, "search").detail ?? "";
+      }
+    } finally {
+      if (token === requestId) loadingMore = false;
+    }
+  }
+</script>
+
+<main class="flex min-w-0 flex-1">
+  <section class="flex min-w-0 flex-1 flex-col border-r border-line">
+    <header class="shrink-0 border-b border-line bg-canvas">
+      <div class="mx-auto flex h-11 w-full max-w-content items-center gap-2 px-6">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("feed.back")}
+          title={t("feed.back")}
+          onclick={goBack}
+          class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink"
+        >
+          <ArrowLeft />
+        </Button>
+        <h1 class="min-w-0 flex-1 truncate text-base font-medium">
+          {topic}
+        </h1>
+      </div>
+      <div class="mx-auto flex w-full max-w-content gap-1 px-6 pb-2">
+        {#each tabs as item (item.id)}
+          <button
+            type="button"
+            aria-pressed={tab === item.id}
+            onclick={() => (tab = item.id)}
+            class={cn(
+              "h-8 rounded-lg px-3 text-xs transition-colors",
+              tab === item.id
+                ? "bg-brand-soft font-medium text-brand"
+                : "text-ink-muted hover:bg-panel-2 hover:text-ink",
+            )}
+          >
+            {t(item.labelKey)}
+          </button>
+        {/each}
+      </div>
+    </header>
+
+    <div class="flex-1 overflow-y-auto">
+      <div class="mx-auto w-full max-w-content">
+        {#if status === "loading"}
+          <TimelineState loading message={t("search.loading")} />
+        {:else if status === "error"}
+          <TimelineState
+            message={t("search.error", { detail: error })}
+            onRetry={() => {
+              reloadKey += 1;
+            }}
+          />
+        {:else if posts.length === 0}
+          <TimelineState message={t("search.empty")} />
+        {:else}
+          <div>
+            {#each posts as post (post.id)}
+              <PostCard {post} />
+            {/each}
+          </div>
+          {#if cursor}
+            <div class="flex flex-col items-center gap-2 px-6 py-4">
+              {#if loadMoreError}
+                <p class="text-xs text-ink-faint">
+                  {t("search.error", { detail: loadMoreError })}
+                </p>
+              {/if}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loadingMore}
+                onclick={() => void loadMore()}
+                class="h-8 gap-1.5 rounded-lg border-line px-3 text-xs"
+              >
+                {#if loadingMore}
+                  <LoaderCircle class="size-3.5 animate-spin" />
+                {/if}
+                {loadingMore ? t("timeline.loadingMore") : t("common.loadMore")}
+              </Button>
+            </div>
+          {/if}
+        {/if}
+      </div>
+    </div>
+  </section>
+</main>

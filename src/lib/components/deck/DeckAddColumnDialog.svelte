@@ -7,6 +7,7 @@
   import Heart from "@lucide/svelte/icons/heart";
   import House from "@lucide/svelte/icons/house";
   import Image from "@lucide/svelte/icons/image";
+  import Film from "@lucide/svelte/icons/film";
   import Layers from "@lucide/svelte/icons/layers";
   import ListIcon from "@lucide/svelte/icons/list";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
@@ -78,6 +79,7 @@ import { addColumn, deck, hasColumnKind, hasFeedColumn, hasTargetColumn, openPro
     { kind: "following", labelKey: "tabs.following", icon: House },
     { kind: "discover", labelKey: "tabs.discover", icon: Globe },
     { kind: "likes", labelKey: "deck.likes", icon: Heart },
+    { kind: "videos", labelKey: "deck.videos", icon: Film },
     { kind: "bookmarks", labelKey: "nav.bookmarks", icon: Bookmark },
     { kind: "notifications", labelKey: "nav.notifications", icon: Bell },
     { kind: "search", labelKey: "nav.search", icon: SearchIcon },

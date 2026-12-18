@@ -21,7 +21,9 @@ export type AppView =
   | { kind: "feed"; feed: TimelineFeed; title: string }
   | { kind: "starterPack"; uri: string }
   | { kind: "explore" }
-  | { kind: "explorer" };
+  | { kind: "explorer" }
+  | { kind: "topic"; topic: string }
+  | { kind: "atmosphere" };
 
 export type PrimaryNavId = "home" | "search" | "notifications" | "messages";
 
@@ -42,6 +44,7 @@ function sameView(a: AppView, b: AppView): boolean {
   if (a.kind === "starterPack" && b.kind === "starterPack") {
     return a.uri === b.uri;
   }
+  if (a.kind === "topic" && b.kind === "topic") return a.topic === b.topic;
   return true;
 }
 
@@ -156,6 +159,17 @@ export function switchLayout(mode: LayoutMode): void {
   }
 }
 
+/** Open a dedicated hashtag/topic page with top and latest tabs. */
+export function openTopicView(topic: string): void {
+  const value = topic.trim();
+  if (!value) return;
+  navigate({ kind: "topic", topic: value });
+}
+
+export function openAtmosphereView(): void {
+  navigate({ kind: "atmosphere" });
+}
+
 export function openSearchView(): string | null {
   if (layout.mode === "deck") {
     return openDeckColumn("search");
@@ -206,6 +220,9 @@ export function openFeedView(feed: TimelineFeed, title: string): void {
         return;
       case "bookmarks":
         ensureColumn("bookmarks");
+        return;
+      case "video":
+        ensureColumn("videos");
         return;
       case "likes":
       case "media":

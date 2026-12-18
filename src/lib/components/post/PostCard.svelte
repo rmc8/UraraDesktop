@@ -69,6 +69,8 @@
   import { postFocus } from "$lib/state/postFocus.svelte";
   import { openPostReactions } from "$lib/state/postReactions.svelte";
   import { canEditPost } from "$lib/domain/postEdit";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import { openPostGates } from "$lib/state/postGates.svelte";
   import {
     openEditPost,
     openPostHistory,
@@ -393,6 +395,13 @@
                   <Pin data-icon="inline-start" />
                 {/if}
                 {isPinned ? t("post.unpin") : t("post.pin")}
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                disabled={!post.cid}
+                onSelect={() => openPostGates(post)}
+              >
+                <SlidersHorizontal data-icon="inline-start" />
+                {t("post.gates")}
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 disabled={!post.cid}

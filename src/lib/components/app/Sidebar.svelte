@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Compass from "@lucide/svelte/icons/compass";
   import Globe from "@lucide/svelte/icons/globe";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import Monitor from "@lucide/svelte/icons/monitor";
@@ -41,6 +42,7 @@ import { deck } from "$lib/state/deck.svelte";
   import {
     focusDeckColumn,
     nav,
+    openAtmosphereView,
     openPrimaryView,
     selectView,
   } from "$lib/state/navigation.svelte";
@@ -135,6 +137,11 @@ import { deck } from "$lib/state/deck.svelte";
     auth.account ? `@${auth.account.handle}` : t("sidebar.notConnected"),
   );
   const accountInitial = $derived(accountName.slice(0, 1).toUpperCase() || "U");
+  const activeDeckName = $derived(
+    deck.workspaces.find(
+      (workspace) => workspace.id === deck.activeWorkspaceId,
+    )?.name.trim() || t("deck.columnsTitle"),
+  );
   const collapsed = $derived(
     sidebarCollapsedFor(sidebar.collapsed, viewport.width),
   );
@@ -230,7 +237,9 @@ import { deck } from "$lib/state/deck.svelte";
       </div>
     {:else}
       <div class="flex h-8 items-center justify-between pl-3 pr-1">
-        <span class="text-xs text-ink-faint">{t("deck.columnsTitle")}</span>
+        <span class="min-w-0 flex-1 truncate text-xs text-ink-faint">
+          {activeDeckName}
+        </span>
         <div class="flex items-center gap-0.5">
           <Button
             variant="ghost"
@@ -420,6 +429,22 @@ import { deck } from "$lib/state/deck.svelte";
       <ShieldBan />
       {#if !collapsed}
         <span>{t("sidebar.moderation")}</span>
+      {/if}
+    </Button>
+
+    <Button
+      variant="ghost"
+      aria-label={t("atmosphere.title")}
+      title={collapsed ? t("atmosphere.title") : undefined}
+      onclick={openAtmosphereView}
+      class={cn(
+        "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
+        collapsed ? "w-full justify-center px-0" : "w-full justify-start gap-2.5 px-3",
+      )}
+    >
+      <Compass />
+      {#if !collapsed}
+        <span>{t("atmosphere.title")}</span>
       {/if}
     </Button>
 
