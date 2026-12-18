@@ -1507,7 +1507,18 @@
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.account.email")}
             </h2>
-            {#if settingsState.accountEmail.email}
+            {#if settingsState.authKind === "oauth"}
+              <p class="text-xs leading-relaxed text-ink-faint">
+                {t("settings.account.oauthEmailNote")}
+              </p>
+              {#if settingsState.accountEmail.email}
+                <div
+                  class="rounded-lg border border-line px-3 py-2 text-xs text-ink-faint"
+                >
+                  {settingsState.accountEmail.email}
+                </div>
+              {/if}
+            {:else if settingsState.accountEmail.email}
               <div
                 class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
               >
@@ -1633,7 +1644,12 @@
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.account.appPasswords")}
           </h2>
-          {#if createdPassword}
+          {#if settingsState.authKind === "oauth"}
+            <p class="text-xs leading-relaxed text-ink-faint">
+              {t("settings.account.oauthAppPasswordsNote")}
+            </p>
+          {:else}
+            {#if createdPassword}
             <div
               class="flex flex-col gap-2 rounded-lg border border-line bg-panel-2 px-3 py-3"
             >
@@ -1707,6 +1723,7 @@
                 {/each}
               </div>
             {/if}
+          {/if}
           {/if}
         </section>
       {/if}

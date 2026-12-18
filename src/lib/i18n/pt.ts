@@ -478,6 +478,10 @@ export const pt = {
   "settings.account.handle": "Identificador",
   "settings.account.did": "DID",
   "settings.account.appPasswords": "Senhas de aplicativo",
+  "settings.account.oauthAppPasswordsNote":
+    "Não é possível gerenciar senhas de aplicativo com uma sessão OAuth. Faça login com uma senha de aplicativo ou gerencie-as em bsky.app.",
+  "settings.account.oauthEmailNote":
+    "As configurações de e-mail não podem ser alteradas com uma sessão OAuth. Gerencie-as em bsky.app.",
   "settings.account.appPasswordName": "Nome da senha de aplicativo",
   "settings.account.create": "Criar senha de aplicativo",
   "settings.account.emptyPasswords": "Nenhuma senha de aplicativo",

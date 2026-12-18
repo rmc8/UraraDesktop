@@ -478,6 +478,10 @@ export const fr = {
   "settings.account.handle": "Identifiant",
   "settings.account.did": "DID",
   "settings.account.appPasswords": "Mots de passe d'application",
+  "settings.account.oauthAppPasswordsNote":
+    "Les mots de passe d'application ne peuvent pas être gérés avec une session OAuth. Connectez-vous avec un mot de passe d'application ou gérez-les sur bsky.app.",
+  "settings.account.oauthEmailNote":
+    "Les paramètres d'e-mail ne peuvent pas être modifiés avec une session OAuth. Gérez-les sur bsky.app.",
   "settings.account.appPasswordName": "Nom du mot de passe d'application",
   "settings.account.create": "Créer un mot de passe d'application",
   "settings.account.emptyPasswords": "Aucun mot de passe d'application",

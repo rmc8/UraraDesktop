@@ -434,10 +434,14 @@ pub async fn fetch_atmosphere_apps(
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty());
     let params = get_atmosphere_apps::ParametersData { category };
-    let output = agent
-        .get_atmosphere_apps(params.into())
-        .await
-        .map_err(AppError::Timeline)?;
+    let output = match agent.get_atmosphere_apps(params.clone().into()).await {
+        Ok(output) => output,
+        Err(error) if error.contains("OAuth credentials are not supported") => agent
+            .get_atmosphere_apps_direct(params.into())
+            .await
+            .map_err(AppError::Timeline)?,
+        Err(error) => return Err(AppError::Timeline(error)),
+    };
     Ok(output
         .apps
         .into_iter()

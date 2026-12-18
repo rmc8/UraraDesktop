@@ -478,6 +478,10 @@ export const ko = {
   "settings.account.handle": "핸들",
   "settings.account.did": "DID",
   "settings.account.appPasswords": "앱 비밀번호",
+  "settings.account.oauthAppPasswordsNote":
+    "OAuth 로그인 중에는 앱 비밀번호를 관리할 수 없습니다. 앱 비밀번호로 로그인하거나 bsky.app에서 관리하세요.",
+  "settings.account.oauthEmailNote":
+    "OAuth 로그인 중에는 이메일 설정을 변경할 수 없습니다. bsky.app에서 관리하세요.",
   "settings.account.appPasswordName": "앱 비밀번호 이름",
   "settings.account.create": "앱 비밀번호 만들기",
   "settings.account.emptyPasswords": "앱 비밀번호가 없습니다",

@@ -355,6 +355,16 @@ impl AuthService {
         }
     }
 
+    /// Whether the active session uses OAuth or an app-password token.
+    pub async fn active_auth_kind(&self) -> Option<&'static str> {
+        let state = self.state.lock().await;
+        let did = state.active.as_ref()?;
+        state.sessions.get(did).map(|agent| match agent {
+            ViewerAgent::OAuth(_) => "oauth",
+            ViewerAgent::Password { .. } => "password",
+        })
+    }
+
     /// Return the authenticated agent, or `NotAuthenticated` when signed out.
     pub(crate) async fn viewer_agent(&self) -> Result<ViewerAgent, AppError> {
         let state = self.state.lock().await;

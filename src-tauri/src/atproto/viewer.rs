@@ -396,6 +396,78 @@ impl ViewerAgent {
         viewer_call!(self, params, unspecced, get_atmosphere_apps)
     }
 
+    /// Fetch Atmosphere apps directly from the `AppView` using a PDS
+    /// service-auth token when the PDS proxy rejects an OAuth session.
+    ///
+    /// # Errors
+    ///
+    /// Returns the XRPC or transport error message as a string.
+    pub async fn get_atmosphere_apps_direct(
+        &self,
+        params: get_atmosphere_apps::Parameters,
+    ) -> Result<get_atmosphere_apps::OutputData, String> {
+        let exp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| {
+                i64::try_from(duration.as_secs())
+                    .unwrap_or(i64::MAX)
+                    .saturating_add(1800)
+            });
+        let lxm = atrium_api::types::string::Nsid::new(
+            "app.bsky.unspecced.getAtmosphereApps".to_string(),
+        )
+        .map_err(std::string::ToString::to_string)?;
+        let input = get_service_auth::ParametersData {
+            aud: "did:web:api.bsky.app".to_string(),
+            exp: Some(exp),
+            lxm: Some(lxm),
+        };
+        let token = match self {
+            Self::OAuth(agent) => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .get_service_auth(input.into())
+                    .await
+            }
+            Self::Password { agent, .. } => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .get_service_auth(input.into())
+                    .await
+            }
+        }
+        .map(|output| output.data.token)
+        .map_err(|error| error.to_string())?;
+
+        let client = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .map_err(|error| error.to_string())?;
+        let mut request = client
+            .get("https://api.bsky.app/xrpc/app.bsky.unspecced.getAtmosphereApps")
+            .bearer_auth(token);
+        if let Some(category) = params.data.category.as_deref() {
+            request = request.query(&[("category", category)]);
+        }
+        let response = request.send().await.map_err(|error| error.to_string())?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(format!("{status}: {body}"));
+        }
+        response
+            .json::<get_atmosphere_apps::OutputData>()
+            .await
+            .map_err(|error| error.to_string())
+    }
+
     /// # Errors
     ///
     /// Returns the XRPC error message as a string.

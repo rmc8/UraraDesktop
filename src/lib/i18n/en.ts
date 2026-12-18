@@ -478,6 +478,10 @@ export const en = {
   "settings.account.handle": "Handle",
   "settings.account.did": "DID",
   "settings.account.appPasswords": "App passwords",
+  "settings.account.oauthAppPasswordsNote":
+    "App passwords can't be managed while signed in with OAuth. Sign in with an app password, or manage them on bsky.app.",
+  "settings.account.oauthEmailNote":
+    "Email settings can't be changed while signed in with OAuth. Manage them on bsky.app.",
   "settings.account.appPasswordName": "App password name",
   "settings.account.create": "Create app password",
   "settings.account.emptyPasswords": "No app passwords",

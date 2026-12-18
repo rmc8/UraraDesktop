@@ -1,4 +1,5 @@
 import * as api from "$lib/api/settings";
+import { getAuthKind, type AuthKind } from "$lib/api/auth";
 import { toAppError } from "$lib/domain/errors";
 import type {
   AccountEmailInfo,
@@ -59,6 +60,7 @@ export const settingsState = $state<{
   hiddenPosts: string[] | null;
   accountEmail: AccountEmailInfo | null;
   appPasswords: AppPasswordSummary[] | null;
+  authKind: AuthKind | null;
   errors: Partial<Record<SettingsTab, string>>;
 }>({
   loaded: false,
@@ -76,6 +78,7 @@ export const settingsState = $state<{
   hiddenPosts: null,
   accountEmail: null,
   appPasswords: null,
+  authKind: null,
   errors: {},
 });
 
@@ -99,6 +102,7 @@ export function clearSettings(): void {
   settingsState.hiddenPosts = null;
   settingsState.accountEmail = null;
   settingsState.appPasswords = null;
+  settingsState.authKind = null;
   settingsState.errors = {};
 }
 
@@ -107,6 +111,9 @@ export async function loadSettings(): Promise<void> {
   const selection = auth.selection;
   settingsState.loading = true;
   settingsState.errors = {};
+  const authKind = await getAuthKind().catch(() => null);
+  if (auth.status !== "ready" || auth.selection !== selection) return;
+  settingsState.authKind = authKind;
   const results = await Promise.allSettled([
     api.getNotificationPrefs(),
     api.getChatSettings(),
@@ -116,7 +123,7 @@ export async function loadSettings(): Promise<void> {
     api.getContentSettings(),
     api.getInterestsSettings(),
     api.getVerificationSettings(),
-    api.listAppPasswords(),
+    authKind === "password" ? api.listAppPasswords() : Promise.resolve(null),
     api.getHiddenPosts(),
     api.getPostInteractionPrefs(),
     api.getAccountEmailInfo(),
@@ -169,13 +176,14 @@ export async function loadSettings(): Promise<void> {
     settingsState.interests = interests.value;
   if (verification.status === "fulfilled")
     settingsState.verification = verification.value;
-  if (passwords.status === "fulfilled")
+  if (passwords.status === "fulfilled") {
     settingsState.appPasswords = passwords.value;
-  else
+  } else if (settingsState.authKind === "password") {
     settingsState.errors.account = formatError(
       passwords.reason,
       "settings.loadError",
     );
+  }
   if (hidden.status === "fulfilled") settingsState.hiddenPosts = hidden.value;
   if (post.status === "fulfilled") settingsState.postInteraction = post.value;
   else

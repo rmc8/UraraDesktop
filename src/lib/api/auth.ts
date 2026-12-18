@@ -44,6 +44,12 @@ export function refreshSession(): Promise<AccountSummary> {
   return invoke<AccountSummary>("refresh_session");
 }
 
+export type AuthKind = "oauth" | "password";
+
+export function getAuthKind(): Promise<AuthKind | null> {
+  return invoke<AuthKind | null>("get_auth_kind");
+}
+
 export function logout(): Promise<void> {
   return invoke("oauth_logout");
 }

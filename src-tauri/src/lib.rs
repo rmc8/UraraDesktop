@@ -112,6 +112,14 @@ async fn refresh_session(state: State<'_, AppState>) -> Result<AccountSummary, A
 }
 
 #[tauri::command]
+async fn get_auth_kind(state: State<'_, AppState>) -> Result<Option<String>, AppError> {
+    let Some(service) = state.auth.get() else {
+        return Ok(None);
+    };
+    Ok(service.active_auth_kind().await.map(str::to_string))
+}
+
+#[tauri::command]
 async fn oauth_current_account(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
@@ -1589,6 +1597,7 @@ pub fn run() {
             password_login,
             oauth_complete,
             refresh_session,
+            get_auth_kind,
             oauth_current_account,
             list_accounts,
             remove_account,

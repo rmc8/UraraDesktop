@@ -478,6 +478,10 @@ export const de = {
   "settings.account.handle": "Handle",
   "settings.account.did": "DID",
   "settings.account.appPasswords": "App-Passwörter",
+  "settings.account.oauthAppPasswordsNote":
+    "App-Passwörter können mit einer OAuth-Anmeldung nicht verwaltet werden. Melde dich mit einem App-Passwort an oder verwalte sie auf bsky.app.",
+  "settings.account.oauthEmailNote":
+    "E-Mail-Einstellungen können mit einer OAuth-Anmeldung nicht geändert werden. Verwalte sie auf bsky.app.",
   "settings.account.appPasswordName": "Name des App-Passworts",
   "settings.account.create": "App-Passwort erstellen",
   "settings.account.emptyPasswords": "Keine App-Passwörter",

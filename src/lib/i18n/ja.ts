@@ -478,6 +478,10 @@ export const ja = {
   "settings.account.handle": "ハンドル",
   "settings.account.did": "DID",
   "settings.account.appPasswords": "アプリパスワード",
+  "settings.account.oauthAppPasswordsNote":
+    "OAuthでサインイン中はアプリパスワードを管理できません。アプリパスワードでサインインするか、bsky.appで管理してください。",
+  "settings.account.oauthEmailNote":
+    "OAuthでサインイン中はメール設定を変更できません。bsky.appで管理してください。",
   "settings.account.appPasswordName": "アプリパスワードの名前",
   "settings.account.create": "アプリパスワードを作成",
   "settings.account.emptyPasswords": "アプリパスワードはありません",
