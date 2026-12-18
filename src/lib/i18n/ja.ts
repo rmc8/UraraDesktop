@@ -204,11 +204,6 @@ export const ja = {
   "auth.error.callbackDenied": "認可が拒否されました（{detail}）",
   "auth.error.initFailed": "ログインの初期化に失敗しました：{detail}",
   "auth.error.missingTauri": "ログインはTauriデスクトップアプリで実行してください（{command}）",
-  "demo.p1.text": "Urara Desktopのデザインシェルを組みました。落ち着いた既定の見た目で、必要なときにだけ機能が寄り添う感じにしたい。",
-  "demo.p1.embedTitle": "Blueskyのクライアントアプリを作った",
-  "demo.p1.embedDescription": "古き良きTwitterのように多機能で、自分好みにカスタマイズできるクライアントを目指して。Android版の記録と、これからの展望。",
-  "demo.p2.text": "PC版はキーボードだけで流し読みできるのが心地いい。Zenモードと組み合わせると、静かにタイムラインを眺められる。",
-  "demo.p3.text": "OAuth + DPoPでログインするデスクトップクライアント、セキュリティ的にも安心感がある。Standard.siteの記事カードもそのまま読めるのが良い。",
   "timeline.loading": "タイムラインを読み込んでいます…",
   "timeline.empty": "まだ投稿はありません",
   "timeline.signedOut": "アカウントを接続するとタイムラインが表示されます",
@@ -835,4 +830,5 @@ export const ja = {
   "localFeeds.delete": "ローカルフィードを削除",
   "localFeeds.select": "ローカルフィード",
   "localFeeds.new": "新しいローカルフィード",
+  "messages.backToList": "会話一覧に戻る",
 } as const;

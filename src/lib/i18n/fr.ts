@@ -204,11 +204,6 @@ export const fr = {
   "auth.error.callbackDenied": "L'autorisation a été refusée ({detail})",
   "auth.error.initFailed": "Impossible d'initialiser la connexion : {detail}",
   "auth.error.missingTauri": "La connexion s'effectue dans l'application de bureau Tauri ({command})",
-  "demo.p1.text": "J'ai assemblé la coque de design d'Urara Desktop. Je veux que l'apparence par défaut reste calme, avec des fonctions qui n'interviennent qu'au besoin.",
-  "demo.p1.embedTitle": "J'ai créé une application cliente pour Bluesky",
-  "demo.p1.embedDescription": "Un client aussi complet que l'ancien Twitter, personnalisable à son goût. Notes sur la version Android et la suite.",
-  "demo.p2.text": "L'application de bureau se parcourt agréablement au clavier. Avec le mode Zen, on consulte le fil en toute tranquillité.",
-  "demo.p3.text": "Un client de bureau qui se connecte avec OAuth + DPoP, c'est rassurant côté sécurité. J'aime aussi pouvoir lire les cartes d'article Standard.site directement.",
   "timeline.loading": "Chargement du fil…",
   "timeline.empty": "Aucune publication pour l'instant",
   "timeline.signedOut": "Connectez votre compte pour voir votre fil",
@@ -835,4 +830,5 @@ export const fr = {
   "localFeeds.delete": "Supprimer le fil local",
   "localFeeds.select": "Fils locaux",
   "localFeeds.new": "Nouveau fil local",
+  "messages.backToList": "Retour aux conversations",
 } as const;

@@ -204,11 +204,6 @@ export const de = {
   "auth.error.callbackDenied": "Autorisierung wurde abgelehnt ({detail})",
   "auth.error.initFailed": "Anmeldung konnte nicht initialisiert werden: {detail}",
   "auth.error.missingTauri": "Die Anmeldung läuft in der Tauri-Desktop-App ({command})",
-  "demo.p1.text": "Die Design-Hülle von Urara Desktop steht. Die Standardansicht soll ruhig bleiben, und Funktionen sollen nur erscheinen, wenn sie gebraucht werden.",
-  "demo.p1.embedTitle": "Ich habe eine Bluesky-Client-App gebaut",
-  "demo.p1.embedDescription": "Ein Client so funktionsreich wie das alte Twitter und nach eigenen Wünschen anpassbar. Notizen zur Android-Version und wie es weitergeht.",
-  "demo.p2.text": "Die Desktop-App lässt sich angenehm nur mit der Tastatur überfliegen. Zusammen mit dem Zen-Modus kann man die Timeline in Ruhe ansehen.",
-  "demo.p3.text": "Ein Desktop-Client mit OAuth + DPoP beim Login gibt Sicherheit. Schön ist auch, dass sich Standard.site-Artikelkarten direkt lesen lassen.",
   "timeline.loading": "Timeline wird geladen…",
   "timeline.empty": "Noch keine Beiträge",
   "timeline.signedOut": "Verbinde dein Konto, um deine Timeline zu sehen",
@@ -835,4 +830,5 @@ export const de = {
   "localFeeds.delete": "Lokalen Feed löschen",
   "localFeeds.select": "Lokale Feeds",
   "localFeeds.new": "Neuer lokaler Feed",
+  "messages.backToList": "Zurück zu den Gesprächen",
 } as const;

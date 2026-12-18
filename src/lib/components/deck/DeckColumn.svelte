@@ -8,7 +8,6 @@
   import { auth } from "$lib/state/auth.svelte";
   import { columnWidth, type DeckColumnSettings, type DeckFeedColumn } from "$lib/domain/deckModel";
   import { displayColumnTitle } from "$lib/domain/deckPresentation";
-  import { getDemoPosts } from "$lib/domain/demo";
   import { t } from "$lib/state/i18n.svelte";
   import type { TimelinePost } from "$lib/domain/post";
   import { actionFor } from "$lib/state/postActions.svelte";
@@ -101,19 +100,11 @@
   }
 
   function postsFor(column: DeckFeedColumn): TimelinePost[] {
-    if (!preview) {
-      const posts = timelineForColumn(column.id).posts;
-      const bookmarked =
-        column.kind === "bookmarks"
-          ? posts.filter((post) => actionFor(post).bookmarked)
-          : posts;
-      return filterPosts(bookmarked, column.settings);
-    }
-    const demo = getDemoPosts();
+    const posts = timelineForColumn(column.id).posts;
     const bookmarked =
       column.kind === "bookmarks"
-        ? demo.filter((post) => actionFor(post).bookmarked)
-        : demo;
+        ? posts.filter((post) => actionFor(post).bookmarked)
+        : posts;
     return filterPosts(bookmarked, column.settings);
   }
 

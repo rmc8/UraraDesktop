@@ -204,11 +204,6 @@ export const ko = {
   "auth.error.callbackDenied": "인증이 거부되었습니다 ({detail})",
   "auth.error.initFailed": "로그인 초기화에 실패했습니다: {detail}",
   "auth.error.missingTauri": "로그인은 Tauri 데스크톱 앱에서 실행됩니다 ({command})",
-  "demo.p1.text": "Urara Desktop의 디자인 셸을 만들었습니다. 기본 화면은 차분하게 두고, 필요할 때만 기능이 곁들이면 좋겠습니다.",
-  "demo.p1.embedTitle": "Bluesky 클라이언트 앱을 만들었습니다",
-  "demo.p1.embedDescription": "예전 Twitter처럼 기능이 많고 취향대로 꾸밀 수 있는 클라이언트를 목표로 합니다. Android 버전 기록과 앞으로의 계획.",
-  "demo.p2.text": "데스크톱 앱은 키보드만으로 훑어보기 편합니다. Zen 모드와 함께 쓰면 타임라인을 조용히 바라볼 수 있어요.",
-  "demo.p3.text": "OAuth + DPoP로 로그인하는 데스크톱 클라이언트라 안심됩니다. Standard.site 글 카드도 그대로 읽을 수 있어 좋습니다.",
   "timeline.loading": "타임라인을 불러오는 중…",
   "timeline.empty": "아직 게시물이 없습니다",
   "timeline.signedOut": "계정을 연결하면 타임라인이 표시됩니다",
@@ -835,4 +830,5 @@ export const ko = {
   "localFeeds.delete": "로컬 피드 삭제",
   "localFeeds.select": "로컬 피드",
   "localFeeds.new": "새 로컬 피드",
+  "messages.backToList": "대화 목록으로 돌아가기",
 } as const;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Bell from "@lucide/svelte/icons/bell";
   import BellOff from "@lucide/svelte/icons/bell-off";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
@@ -22,6 +23,7 @@
     acceptConvoRequest,
     chatState,
     chatUnread,
+    clearActiveConvo,
     loadConvoRequests,
     loadConvos,
     loadMessages,
@@ -44,12 +46,16 @@
   import { messagesUi, selectMessagesTab } from "$lib/state/messagesUi.svelte";
   import { formatRelativeTime } from "$lib/domain/time";
   import { cn } from "$lib/domain/utils";
+  import { viewport } from "$lib/state/viewport.svelte";
 
   let draft = $state("");
   let messageScroll = $state<HTMLDivElement | null>(null);
   let newGroupOpen = $state(false);
   let groupSettingsOpen = $state(false);
   const listTab = $derived(messagesUi.listTab);
+  const singlePane = $derived(viewport.narrow);
+  const showList = $derived(!singlePane || !chatState.activeConvoId);
+  const showThread = $derived(!singlePane || Boolean(chatState.activeConvoId));
   let acceptingId = $state<string | null>(null);
 
   const selectedConvo = $derived(
@@ -142,6 +148,11 @@
     void loadMessages(convo.id);
   }
 
+  function closeThread(): void {
+    clearActiveConvo();
+    void loadConvos();
+  }
+
   function retryList(): void {
     if (listTab === "requests") void loadConvoRequests(true);
     else void loadConvos(true);
@@ -201,7 +212,10 @@
 {/snippet}
 
 <main class="flex min-w-0 flex-1">
-  <section class="flex w-80 min-w-80 shrink-0 flex-col border-r border-line">
+  {#if showList}
+  <section
+    class="flex w-full min-w-0 shrink-0 flex-col border-line lg:w-80 lg:min-w-80 lg:border-r"
+  >
     <header
       class="flex h-11 shrink-0 items-center justify-between border-b border-line bg-canvas px-4"
     >
@@ -390,13 +404,27 @@
       {/if}
     </div>
   </section>
+  {/if}
 
+  {#if showThread}
   <section class="flex min-w-0 flex-1 flex-col">
     {#if selectedConvo}
       <header class="flex h-11 shrink-0 items-center border-b border-line bg-canvas">
         <div
-          class="mx-auto flex h-full w-full max-w-content items-center gap-2 px-6"
+          class="mx-auto flex h-full w-full max-w-content items-center gap-2 px-4 sm:px-6"
         >
+          {#if singlePane}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("messages.backToList")}
+              title={t("messages.backToList")}
+              onclick={closeThread}
+              class="size-8 shrink-0 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+            >
+              <ArrowLeft />
+            </Button>
+          {/if}
           {#if selectedConvo}
             {@render convoAvatar(selectedConvo, "size-7")}
           {/if}
@@ -578,6 +606,7 @@
       <TimelineState message={t("messages.select")} />
     {/if}
   </section>
+  {/if}
 </main>
 
 <NewGroupDialog bind:open={newGroupOpen} />

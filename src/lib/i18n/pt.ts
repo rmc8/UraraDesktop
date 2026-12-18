@@ -204,11 +204,6 @@ export const pt = {
   "auth.error.callbackDenied": "A autorização foi negada ({detail})",
   "auth.error.initFailed": "Falha ao inicializar o login: {detail}",
   "auth.error.missingTauri": "O login é executado no app de desktop Tauri ({command})",
-  "demo.p1.text": "Montei a base visual do Urara Desktop. Quero que a aparência padrão seja calma e que os recursos apareçam só quando forem necessários.",
-  "demo.p1.embedTitle": "Criei um aplicativo cliente do Bluesky",
-  "demo.p1.embedDescription": "Um cliente tão completo quanto o antigo Twitter e personalizável do seu jeito. Notas sobre a versão Android e os próximos planos.",
-  "demo.p2.text": "O app de desktop é agradável de folhear só com o teclado. Com o modo Zen, dá para olhar a linha do tempo com calma.",
-  "demo.p3.text": "Um cliente de desktop que entra com OAuth + DPoP traz tranquilidade. Também gosto de poder ler os cartões de artigo do Standard.site ali mesmo.",
   "timeline.loading": "Carregando a linha do tempo…",
   "timeline.empty": "Nenhuma publicação ainda",
   "timeline.signedOut": "Conecte sua conta para ver sua linha do tempo",
@@ -835,4 +830,5 @@ export const pt = {
   "localFeeds.delete": "Excluir feed local",
   "localFeeds.select": "Feeds locais",
   "localFeeds.new": "Novo feed local",
+  "messages.backToList": "Voltar às conversas",
 } as const;

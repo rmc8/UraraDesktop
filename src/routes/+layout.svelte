@@ -14,6 +14,7 @@
   import { startScheduledPostRunner } from "$lib/state/scheduledPosts.svelte";
   import { startBskyStatusPolling } from "$lib/state/status.svelte";
   import { initTheme } from "$lib/state/theme.svelte";
+  import { initViewport } from "$lib/state/viewport.svelte";
 
   setLucideProps({ size: 16, strokeWidth: 1.5 });
 
@@ -31,8 +32,10 @@
     const teardownNotifications = initDesktopNotificationEvents();
     const teardownScheduled = startScheduledPostRunner();
     const teardownStatus = startBskyStatusPolling();
+    const teardownViewport = initViewport();
     void initAuthListener();
     return () => {
+      teardownViewport();
       teardownStatus();
       teardownShortcuts();
       teardownMenu();

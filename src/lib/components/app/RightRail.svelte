@@ -25,7 +25,7 @@
 </script>
 
 <aside
-  class="hidden h-full w-80 shrink-0 flex-col gap-4 overflow-y-auto px-4 py-4 lg:flex"
+  class="hidden h-full w-72 shrink-0 flex-col gap-4 overflow-y-auto px-4 py-4 lg:flex xl:w-80"
 >
   <form onsubmit={submitSearch} class="relative shrink-0">
     <Search

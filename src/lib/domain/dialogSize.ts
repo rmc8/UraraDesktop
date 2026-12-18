@@ -11,7 +11,8 @@ const DIALOG_SIZES: Record<DialogSize, string> = {
     "h-[55vh] w-[min(92vw,27rem)] max-w-[min(92vw,27rem)] sm:max-w-[min(92vw,27rem)]",
   medium:
     "h-[72vh] w-[min(88vw,52rem)] max-w-[min(88vw,52rem)] sm:max-w-[min(88vw,52rem)]",
-  large: "h-[80vh] w-[80vw] max-w-[80vw] sm:max-w-[80vw]",
+  large:
+    "h-[80vh] w-[min(92vw,64rem)] max-w-[min(92vw,64rem)] sm:max-w-[min(92vw,64rem)]",
 };
 
 export function settingsDialogClass(size: DialogSize): string {

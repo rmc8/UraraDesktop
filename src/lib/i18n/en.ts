@@ -204,11 +204,6 @@ export const en = {
   "auth.error.callbackDenied": "Authorization was denied ({detail})",
   "auth.error.initFailed": "Failed to initialize sign-in: {detail}",
   "auth.error.missingTauri": "Sign-in runs in the Tauri desktop app ({command})",
-  "demo.p1.text": "Built the Urara Desktop design shell. I want the default look to stay calm, with features only stepping in when needed.",
-  "demo.p1.embedTitle": "I built a Bluesky client app",
-  "demo.p1.embedDescription": "Aiming for a client as full-featured as the old Twitter and customizable to your taste. Notes on the Android version and what comes next.",
-  "demo.p2.text": "The desktop app feels good to skim with just the keyboard. Paired with Zen mode, it is a calm way to watch the timeline.",
-  "demo.p3.text": "A desktop client that signs in with OAuth + DPoP gives me peace of mind. I also like that Standard.site article cards can be read right there.",
   "timeline.loading": "Loading timeline…",
   "timeline.empty": "No posts yet",
   "timeline.signedOut": "Connect your account to see your timeline",
@@ -835,4 +830,5 @@ export const en = {
   "localFeeds.delete": "Delete local feed",
   "localFeeds.select": "Local feeds",
   "localFeeds.new": "New local feed",
+  "messages.backToList": "Back to conversations",
 } as const;

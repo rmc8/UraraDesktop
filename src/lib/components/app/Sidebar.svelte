@@ -56,7 +56,9 @@ import { deck } from "$lib/state/deck.svelte";
     t,
     type Locale,
   } from "$lib/state/i18n.svelte";
+  import { sidebarCollapsedFor } from "$lib/domain/responsive";
   import { cn } from "$lib/domain/utils";
+  import { viewport } from "$lib/state/viewport.svelte";
 
   function isColumnActive(column: DeckColumn): boolean {
     if (layout.mode === "deck") return deckUi.activeColumnId === column.id;
@@ -133,7 +135,9 @@ import { deck } from "$lib/state/deck.svelte";
     auth.account ? `@${auth.account.handle}` : t("sidebar.notConnected"),
   );
   const accountInitial = $derived(accountName.slice(0, 1).toUpperCase() || "U");
-  const collapsed = $derived(sidebar.collapsed);
+  const collapsed = $derived(
+    sidebarCollapsedFor(sidebar.collapsed, viewport.width),
+  );
 </script>
 
 {#snippet appearanceIcon()}
@@ -162,20 +166,22 @@ import { deck } from "$lib/state/deck.svelte";
     {#if !collapsed}
       <div class="min-w-0 flex-1 truncate text-lg font-semibold">Urara</div>
     {/if}
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
-      title={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
-      onclick={toggleSidebar}
-      class="size-7 shrink-0 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-    >
-      {#if collapsed}
-        <PanelLeftOpen />
-      {:else}
-        <PanelLeftClose />
-      {/if}
-    </Button>
+    {#if !viewport.compact}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
+        title={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
+        onclick={toggleSidebar}
+        class="size-7 shrink-0 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+      >
+        {#if collapsed}
+          <PanelLeftOpen />
+        {:else}
+          <PanelLeftClose />
+        {/if}
+      </Button>
+    {/if}
   </div>
 
   <Button

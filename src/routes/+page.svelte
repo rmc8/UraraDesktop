@@ -36,7 +36,6 @@
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { openComposer } from "$lib/state/compose.svelte";
   import { deckAddUi } from "$lib/state/deckUi.svelte";
-  import { getDemoPosts } from "$lib/domain/demo";
   import { t } from "$lib/state/i18n.svelte";
   import { layout } from "$lib/state/layout.svelte";
   import { nav } from "$lib/state/navigation.svelte";
@@ -52,16 +51,11 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
   const activeTab = $derived(singleView.feed);
 
   const preview = !isTauriRuntime();
-  const demoPosts = $derived(preview ? getDemoPosts() : []);
-  const posts = $derived(
-    preview ? demoPosts : timelineFor(activeTab).posts,
-  );
+  const posts = $derived(timelineFor(activeTab).posts);
   const visiblePosts = $derived(
     posts.filter((post) => passesQuickFilters(post, quickFilterState.active)),
   );
-  const pendingCount = $derived(
-    preview ? 0 : timelineFor(activeTab).pending.length,
-  );
+  const pendingCount = $derived(timelineFor(activeTab).pending.length);
   const timelineScrollKey = $derived(
     accountScrollKey(auth.account?.did, `feed:${activeTab}`),
   );
@@ -98,7 +92,6 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
   });
 
   type FeedState =
-    | "preview"
     | "loading"
     | "signed-out"
     | "error"
@@ -106,7 +99,6 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     | "ready";
 
   const feedState = $derived.by((): FeedState => {
-    if (preview) return "preview";
     if (isAuthInProgress()) return "loading";
     if (auth.status !== "ready") return "signed-out";
     const status = timelineFor(activeTab).status;
@@ -123,7 +115,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
   const errorDetail = $derived(timelineFor(activeTab).error?.detail ?? "");
 </script>
 
-<div class="flex h-screen overflow-hidden">
+<div class="flex h-dvh overflow-hidden">
   {#if !localPrefs.zenMode}
     <Sidebar onCompose={openComposer} />
   {/if}
@@ -171,7 +163,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     </main>
   {:else}
     <main class="flex min-w-0 flex-1">
-      <section class="flex min-w-0 flex-1 flex-col border-r border-line">
+      <section class="flex min-w-0 flex-1 flex-col border-line lg:border-r">
         <div
           class="flex shrink-0 items-center border-b border-line bg-canvas"
         >
@@ -227,7 +219,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
               <Composer />
             </div>
 
-            {#if feedState === "preview" || feedState === "ready"}
+            {#if feedState === "ready"}
               {#if visiblePosts.length === 0 && posts.length > 0}
                 <TimelineState message={t("timeline.filteredEmpty")} />
               {:else}
