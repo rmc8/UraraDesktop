@@ -45,6 +45,8 @@ Ad-hoc signed debug bundles change their signature on every rebuild, so macOS as
 ```bash
 scripts/macos-dev-signing.sh setup   # creates state under ~/Library/Application Support/UraraDesktop/dev-signing
 scripts/macos-dev-signing.sh trust   # once, from a terminal; approve the password/Touch ID prompt
+# if trust fails with "no user interaction was possible", run:
+scripts/macos-dev-signing.sh trust-admin   # once, asks for your login password (sudo)
 pnpm tauri build --debug --bundles app
 scripts/macos-dev-signing.sh sign    # signs the debug .app bundle
 ```

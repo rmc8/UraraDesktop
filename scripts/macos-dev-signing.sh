@@ -6,6 +6,7 @@
 # Usage:
 #   scripts/macos-dev-signing.sh setup
 #   scripts/macos-dev-signing.sh trust
+#   scripts/macos-dev-signing.sh trust-admin
 #   scripts/macos-dev-signing.sh sign [app-path]
 #
 # State is stored outside the repository under
@@ -99,11 +100,36 @@ trust() {
     echo "Certificate is already trusted for code signing."
     return
   fi
-  security add-trusted-cert -r trustRoot -p codeSign -k "$KEYCHAIN" "$CERT"
+  if security add-trusted-cert -r trustRoot -p codeSign -k "$KEYCHAIN" "$CERT"; then
+    if is_trusted; then
+      echo "Certificate is now trusted for code signing."
+      return
+    fi
+  fi
+  cat >&2 <<EOF
+Could not add the certificate to the user trust settings from this terminal.
+Run the admin-trust command once instead (it asks for your login password):
+
+  scripts/macos-dev-signing.sh trust-admin
+
+Or open "$CERT" in Keychain Access and set Code Signing to Always Trust.
+EOF
+  exit 1
+}
+
+trust_admin() {
+  require_macos
+  setup
+  if is_trusted; then
+    echo "Certificate is already trusted for code signing."
+    return
+  fi
+  sudo security add-trusted-cert -d -r trustRoot -p codeSign \
+    -k /Library/Keychains/System.keychain "$CERT"
   if is_trusted; then
     echo "Certificate is now trusted for code signing."
   else
-    echo "Trust was not applied. In Keychain Access, open cert.pem in $STATE_DIR and set Code Signing to Always Trust." >&2
+    echo "Trust was not applied. Check the sudo output or set Code Signing to Always Trust in Keychain Access." >&2
     exit 1
   fi
 }
@@ -133,12 +159,13 @@ command="${1:-setup}"
 case "$command" in
   setup) setup ;;
   trust) trust ;;
+  trust-admin) trust_admin ;;
   sign)
     shift
     sign_app "${1:-$DEFAULT_APP}"
     ;;
   *)
-    echo "Usage: $0 [setup|trust|sign [app-path]]" >&2
+    echo "Usage: $0 [setup|trust|trust-admin|sign [app-path]]" >&2
     exit 2
     ;;
 esac

@@ -22,7 +22,7 @@
 
 ## Key Conventions
 
-- macOS local builds use the self-signed `Urara Desktop Dev` identity via `scripts/macos-dev-signing.sh` (state under `~/Library/Application Support/UraraDesktop/dev-signing`; run `scripts/macos-dev-signing.sh trust` once from a terminal). Do not commit certificates, keychains, or passwords.
+- macOS local builds use the self-signed `Urara Desktop Dev` identity via `scripts/macos-dev-signing.sh` (state under `~/Library/Application Support/UraraDesktop/dev-signing`; run `scripts/macos-dev-signing.sh trust` once from a terminal, or `trust-admin` if user-domain trust fails). Do not commit certificates, keychains, or passwords.
 - Never commit `.env` or real credentials. Use the third test account only for non-visible verification (DM/backend checks), never in visible UI, logs, screenshots, or commits.
 - Frontend (pnpm) is UI only. Put network, AT Protocol, OAuth, DPoP, and chat logic in Rust behind Tauri commands registered in `src-tauri/src/lib.rs`. ATrium owns OAuth and XRPC (`src-tauri/src/auth/mod.rs`, `src-tauri/src/atproto/viewer.rs`). Chat XRPC calls must use `api_with_proxy(did:web:api.bsky.chat, AtprotoServiceType::BskyChat)`.
 - Sessions/DPoP keys persist per DID in the OS keychain via `KeychainSessionStore` (`session_store.rs`); never call the real keychain from tests. Password sessions stay in memory only. Debug builds auto-login `.env` accounts via `dev_login.rs` (`URARA_ENV_FILE` overrides the path), logging only counts. The browser preview disables Tauri-dependent auth.
