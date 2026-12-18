@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Set up and use a local self-signed code-signing certificate for macOS builds.
+# A stable signing identity keeps the Keychain ACL trusted across rebuilds,
+# so macOS stops asking for permission after every binary change.
+#
+# Usage:
+#   scripts/macos-dev-signing.sh setup
+#   scripts/macos-dev-signing.sh trust
+#   scripts/macos-dev-signing.sh sign [app-path]
+#
+# State is stored outside the repository under
+# ~/Library/Application Support/UraraDesktop/dev-signing.
+set -euo pipefail
+
+IDENTITY="Urara Desktop Dev"
+BUNDLE_ID="com.rmc8.desktop.urara"
+STATE_DIR="$HOME/Library/Application Support/UraraDesktop/dev-signing"
+KEYCHAIN="$STATE_DIR/urara-dev.keychain-db"
+PASSWORD_FILE="$STATE_DIR/keychain-password"
+CERT="$STATE_DIR/cert.pem"
+DEFAULT_APP="src-tauri/target/debug/bundle/macos/Urara Desktop.app"
+
+require_macos() {
+  if [ "$(uname -s)" != "Darwin" ]; then
+    echo "This script only runs on macOS." >&2
+    exit 1
+  fi
+}
+
+read_password() {
+  if [ ! -f "$PASSWORD_FILE" ]; then
+    echo "Signing keychain is not initialized. Run: $0 setup" >&2
+    exit 1
+  fi
+  cat "$PASSWORD_FILE"
+}
+
+is_trusted() {
+  [ -f "$KEYCHAIN" ] || return 1
+  security find-identity -v -p codesigning "$KEYCHAIN" 2>/dev/null |
+    grep -Fq "$IDENTITY"
+}
+
+setup() {
+  require_macos
+  mkdir -p "$STATE_DIR"
+  chmod 700 "$STATE_DIR"
+
+  if [ -f "$KEYCHAIN" ] && [ -f "$CERT" ] && [ -f "$PASSWORD_FILE" ]; then
+    echo "Signing identity already exists: $IDENTITY"
+  else
+    umask 077
+    local password tmp
+    tmp="$(mktemp -d)"
+    # shellcheck disable=SC2064
+    trap "rm -rf '$tmp'" EXIT
+    password="$(openssl rand -hex 24)"
+    printf '%s' "$password" > "$PASSWORD_FILE"
+    chmod 600 "$PASSWORD_FILE"
+
+    openssl req -x509 -newkey rsa:2048 \
+      -keyout "$tmp/key.pem" -out "$CERT" -days 3650 -nodes \
+      -subj "/CN=$IDENTITY" \
+      -addext "keyUsage=critical,digitalSignature" \
+      -addext "extendedKeyUsage=critical,codeSigning" \
+      -addext "basicConstraints=critical,CA:FALSE" >/dev/null 2>&1
+    openssl pkcs12 -export -legacy \
+      -out "$tmp/cert.p12" -inkey "$tmp/key.pem" -in "$CERT" \
+      -passout "pass:$password" >/dev/null 2>&1
+
+    security create-keychain -p "$password" "$KEYCHAIN"
+    security unlock-keychain -p "$password" "$KEYCHAIN"
+    security import "$tmp/cert.p12" -k "$KEYCHAIN" -P "$password" \
+      -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+    security set-key-partition-list \
+      -S apple-tool:,apple:,codesign: -s -k "$password" "$KEYCHAIN" >/dev/null
+    echo "Created signing identity: $IDENTITY"
+  fi
+
+  if is_trusted; then
+    echo "Certificate is trusted for code signing."
+  else
+    cat <<EOF
+The certificate is not trusted yet. Run this once from your terminal
+(it may ask for your login password or Touch ID):
+
+  scripts/macos-dev-signing.sh trust
+
+Then launch the app once and choose "Always Allow" when macOS asks for
+Keychain access. Future rebuilds signed with this identity will not prompt.
+EOF
+  fi
+}
+
+trust() {
+  require_macos
+  setup
+  if is_trusted; then
+    echo "Certificate is already trusted for code signing."
+    return
+  fi
+  security add-trusted-cert -r trustRoot -p codeSign -k "$KEYCHAIN" "$CERT"
+  if is_trusted; then
+    echo "Certificate is now trusted for code signing."
+  else
+    echo "Trust was not applied. In Keychain Access, open cert.pem in $STATE_DIR and set Code Signing to Always Trust." >&2
+    exit 1
+  fi
+}
+
+sign_app() {
+  require_macos
+  setup
+  local app="${1:-$DEFAULT_APP}"
+  if [ ! -d "$app" ]; then
+    echo "App bundle not found: $app" >&2
+    exit 1
+  fi
+  local password
+  password="$(read_password)"
+  security unlock-keychain -p "$password" "$KEYCHAIN"
+  codesign --force --keychain "$KEYCHAIN" --sign "$IDENTITY" \
+    --identifier "$BUNDLE_ID" --timestamp=none "$app"
+  codesign --verify --strict --verbose=2 "$app"
+  echo "Signed: $app"
+  codesign -d -r- "$app" 2>&1 | tail -n 1
+  if ! is_trusted; then
+    echo "Note: certificate is not trusted yet. Run: $0 trust" >&2
+  fi
+}
+
+command="${1:-setup}"
+case "$command" in
+  setup) setup ;;
+  trust) trust ;;
+  sign)
+    shift
+    sign_app "${1:-$DEFAULT_APP}"
+    ;;
+  *)
+    echo "Usage: $0 [setup|trust|sign [app-path]]" >&2
+    exit 2
+    ;;
+esac
