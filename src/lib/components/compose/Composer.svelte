@@ -19,7 +19,9 @@
   import { Card, CardContent } from "$lib/components/ui/card";
   import { Textarea } from "$lib/components/ui/textarea";
   import { Input } from "$lib/components/ui/input";
-  import { auth } from "$lib/state/auth.svelte";
+  import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+  import { searchActors } from "$lib/api/search";
+  import type { ActorResult } from "$lib/domain/actorModel";
   import { publishPost } from "$lib/state/compose.svelte";
   import {
     LANGUAGE_OPTIONS,
@@ -28,6 +30,7 @@
     QUOTE_RESTRICTIONS,
     REPLY_RESTRICTIONS,
     SELF_LABEL_OPTIONS,
+    splitThreadText,
     type ComposeImage,
     type ComposeMode,
     type PollDuration,
@@ -105,6 +108,13 @@
   let draftsOpen = $state(false);
   let scheduleOpen = $state(false);
   let imageSeq = 0;
+  let mentionStart = $state<number | null>(null);
+  let mentionQuery = $state("");
+  let mentionSuggestions = $state<ActorResult[]>([]);
+  let mentionIndex = $state(0);
+  let mentionLoading = $state(false);
+  let mentionTimer: ReturnType<typeof setTimeout> | null = null;
+  let mentionRequest = 0;
 
   const length = $derived([...draft].length);
   const accountInitial = $derived(
@@ -122,6 +132,14 @@
     images.length > 0 && images.some((image) => !image.alt.trim()),
   );
   const showPostSettings = $derived(mode !== "reply" && !threadRoot);
+  const canSplit = $derived(
+    !submitting &&
+      mode === "new" &&
+      length > maxLength &&
+      images.length === 0 &&
+      !pollActive &&
+      draft.trim().length > 0,
+  );
 
   $effect(() => {
     const pref = settingsState.postInteraction?.replyRestriction;
@@ -188,6 +206,7 @@
 
   onDestroy(() => {
     for (const image of images) URL.revokeObjectURL(image.url);
+    if (mentionTimer) clearTimeout(mentionTimer);
   });
 
   function clearImages() {
@@ -252,7 +271,7 @@
       "everyone";
     allowQuotes = stored.allowQuotes ?? true;
     selfLabels = stored.selfLabels ?? [];
-    postLang = stored.langs?.[0] ?? "";
+    postLang = stored.langs?.[0] ?? localPrefs.defaultPostLanguage;
     error = null;
     imageError = null;
     clearImages();
@@ -410,6 +429,93 @@
     return comma >= 0 ? result.slice(comma + 1) : result;
   }
 
+  function closeMentions(): void {
+    mentionStart = null;
+    mentionQuery = "";
+    mentionSuggestions = [];
+    mentionIndex = 0;
+    mentionLoading = false;
+    if (mentionTimer) {
+      clearTimeout(mentionTimer);
+      mentionTimer = null;
+    }
+    mentionRequest += 1;
+  }
+
+  function updateMentionFromInput(element: HTMLTextAreaElement): void {
+    const cursor = element.selectionStart ?? element.value.length;
+    const before = element.value.slice(0, cursor);
+    const match = before.match(/(?:^|\s)@([A-Za-z0-9._-]*)$/);
+    if (!match) {
+      closeMentions();
+      return;
+    }
+    const query = match[1] ?? "";
+    mentionStart = cursor - query.length - 1;
+    mentionQuery = query;
+    if (!isTauriRuntime() || auth.status !== "ready" || query.length === 0) {
+      mentionSuggestions = [];
+      mentionLoading = false;
+      return;
+    }
+    mentionLoading = true;
+    if (mentionTimer) clearTimeout(mentionTimer);
+    const request = ++mentionRequest;
+    mentionTimer = setTimeout(() => {
+      void (async () => {
+        try {
+          const page = await searchActors(query, null);
+          if (request !== mentionRequest) return;
+          mentionSuggestions = page.actors.slice(0, 6);
+          mentionIndex = 0;
+        } catch {
+          if (request === mentionRequest) mentionSuggestions = [];
+        } finally {
+          if (request === mentionRequest) mentionLoading = false;
+        }
+      })();
+    }, 180);
+  }
+
+  function insertMention(actor: ActorResult): void {
+    if (mentionStart === null) return;
+    const element = textInput;
+    const cursor = element?.selectionStart ?? draft.length;
+    const replacement = `@${actor.handle} `;
+    const next =
+      draft.slice(0, mentionStart) + replacement + draft.slice(cursor);
+    if ([...next].length > maxLength) return;
+    const position = mentionStart + replacement.length;
+    draft = next;
+    closeMentions();
+    void tick().then(() => {
+      textInput?.focus();
+      textInput?.setSelectionRange(position, position);
+    });
+  }
+
+  function handleMentionKeydown(event: KeyboardEvent): void {
+    if (mentionStart === null || mentionSuggestions.length === 0) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      mentionIndex = (mentionIndex + 1) % mentionSuggestions.length;
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      mentionIndex =
+        (mentionIndex - 1 + mentionSuggestions.length) %
+        mentionSuggestions.length;
+    } else if (event.key === "Enter") {
+      const actor = mentionSuggestions[mentionIndex];
+      if (actor) {
+        event.preventDefault();
+        insertMention(actor);
+      }
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeMentions();
+    }
+  }
+
   async function insertAtCursor(value: string) {
     const element = textInput;
     const start = element?.selectionStart ?? draft.length;
@@ -457,7 +563,7 @@
       settingsState.postInteraction?.replyRestriction ?? "everyone";
     allowQuotes = true;
     selfLabels = [];
-    postLang = "";
+    postLang = localPrefs.defaultPostLanguage;
     emojiOpen = false;
     gifOpen = false;
     draftId = newDraftId();
@@ -519,6 +625,45 @@
       submitting = false;
     }
   }
+
+  async function splitThread() {
+    if (!canSplit) return;
+    const chunks = splitThreadText(draft, maxLength);
+    if (chunks.length < 2) return;
+    submitting = true;
+    error = null;
+    try {
+      let root = threadRoot;
+      let parent = threadParent;
+      for (const [index, chunk] of chunks.entries()) {
+        const appliesSettings = showPostSettings && index === 0;
+        const created = await publishPost(chunk, "new", null, {
+          ...(root && parent ? { replyRoot: root, replyParent: parent } : {}),
+          ...(appliesSettings
+            ? {
+                langs: postLang ? [postLang] : undefined,
+                replyRestriction,
+                allowQuotes,
+                selfLabels,
+              }
+            : {}),
+        });
+        root = root ?? created;
+        parent = created;
+      }
+      draft = "";
+      images = [];
+      threadRoot = root;
+      threadParent = parent;
+      threadActive = true;
+      selfLabels = [];
+      imageError = null;
+    } catch (splitError) {
+      error = toAppError(splitError, "compose");
+    } finally {
+      submitting = false;
+    }
+  }
 </script>
 
 {#snippet body()}
@@ -575,8 +720,59 @@
         disabled={submitting}
         placeholder={t("compose.placeholder")}
         aria-label={t("compose.placeholder")}
+        oninput={(event) => updateMentionFromInput(event.currentTarget)}
+        onkeydown={handleMentionKeydown}
         class="min-h-0 resize-none border-0 bg-transparent px-0 py-0 text-sm leading-relaxed text-ink placeholder:text-ink-faint focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-60"
       ></Textarea>
+      {#if mentionStart !== null && (mentionLoading || mentionSuggestions.length > 0)}
+        <div
+          class="mt-1 rounded-lg border border-line bg-panel p-1 shadow-sm"
+          role="listbox"
+          aria-label={t("compose.mentions")}
+        >
+          {#if mentionLoading && mentionSuggestions.length === 0}
+            <div class="flex items-center gap-2 px-2 py-1.5 text-xs text-ink-faint">
+              <LoaderCircle class="size-3.5 animate-spin" />
+              {t("timeline.loading")}
+            </div>
+          {:else}
+            {#each mentionSuggestions as actor, index (actor.did)}
+              <button
+                type="button"
+                role="option"
+                aria-selected={index === mentionIndex}
+                onmousedown={(event) => event.preventDefault()}
+                onclick={() => insertMention(actor)}
+                class={cn(
+                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs",
+                  index === mentionIndex
+                    ? "bg-panel-2 text-ink"
+                    : "text-ink-muted hover:bg-panel-2 hover:text-ink",
+                )}
+              >
+                {#if actor.avatar}
+                  <img
+                    src={actor.avatar}
+                    alt=""
+                    class="size-5 shrink-0 rounded-full object-cover"
+                  />
+                {:else}
+                  <span
+                    class="grid size-5 shrink-0 place-items-center rounded-full bg-brand-soft text-[10px] font-medium text-brand"
+                  >
+                    {[...(actor.displayName?.trim() || actor.handle)][0]?.toUpperCase() ||
+                      "U"}
+                  </span>
+                {/if}
+                <span class="truncate font-medium">
+                  {actor.displayName?.trim() || actor.handle}
+                </span>
+                <span class="truncate text-ink-faint">@{actor.handle}</span>
+              </button>
+            {/each}
+          {/if}
+        </div>
+      {/if}
       {#if pollActive}
         <div
           class="mt-2 flex flex-col gap-2 rounded-lg border border-line bg-panel-2/40 p-3"
@@ -903,6 +1099,22 @@
           {images.length} / {maxImages}
         </span>
         <div class="ml-auto flex items-center gap-3">
+          {#if mode === "new" && length > maxLength}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canSplit}
+              onclick={() => void splitThread()}
+              aria-label={t("compose.splitThread")}
+              title={canSplit
+                ? t("compose.splitThread")
+                : t("compose.splitThreadUnavailable")}
+              class="h-8 rounded-lg px-3 text-xs"
+            >
+              {t("compose.splitThread")}
+            </Button>
+          {/if}
           <span
             class="font-mono text-xs tabular-nums"
             class:text-danger={length > maxLength}

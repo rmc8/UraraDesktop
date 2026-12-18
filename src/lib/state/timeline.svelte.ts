@@ -413,3 +413,18 @@ export function clearTimeline(): void {
     resetFeedState(slot.state);
   }
 }
+
+/** Drop cached feed pages and reset loaded timeline slots to idle. */
+export function clearFeedCache(): void {
+  clearTimeline();
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith("urara-desktop.feed-cache.")) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // storage may be unavailable in private contexts
+  }
+}

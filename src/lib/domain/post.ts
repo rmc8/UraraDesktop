@@ -65,6 +65,20 @@ export interface QuotedPost {
   media?: ExternalEmbed | ImagesEmbed | VideoEmbed | null;
 }
 
+export type QuotedCollectionKind = "feed" | "list" | "starterPack";
+
+export interface QuotedCollection {
+  kind: QuotedCollectionKind;
+  uri: string;
+  name: string;
+  description?: string | null;
+  creatorHandle: string;
+  creatorName?: string | null;
+  creatorAvatar?: string | null;
+  avatar?: string | null;
+  count?: number | null;
+}
+
 export type QuoteUnavailable =
   | "blocked"
   | "detached"
@@ -74,12 +88,14 @@ export type QuoteUnavailable =
 export interface RecordEmbed {
   kind: "record";
   record?: QuotedPost | null;
+  collection?: QuotedCollection | null;
   unavailable?: QuoteUnavailable | null;
 }
 
 export interface RecordWithMediaEmbed {
   kind: "recordWithMedia";
   record?: QuotedPost | null;
+  collection?: QuotedCollection | null;
   unavailable?: QuoteUnavailable | null;
   media: ExternalEmbed | ImagesEmbed | VideoEmbed;
 }

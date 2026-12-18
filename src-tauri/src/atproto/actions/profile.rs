@@ -17,6 +17,7 @@ const MAX_PROFILE_LINKS: usize = 10;
 const MAX_LINK_TITLE_CHARS: usize = 30;
 const MAX_DISPLAY_NAME_CHARS: usize = 64;
 const MAX_DESCRIPTION_CHARS: usize = 2560;
+const MAX_PRONOUNS_CHARS: usize = 100;
 
 /// Image bytes for profile avatar/banner updates.
 #[derive(Debug, Clone, Deserialize)]
@@ -34,6 +35,8 @@ pub struct ProfileUpdateInput {
     pub display_name: String,
     #[serde(default)]
     pub description: String,
+    #[serde(default)]
+    pub pronouns: String,
     #[serde(default)]
     pub avatar: Option<ProfileImageInput>,
     #[serde(default)]
@@ -149,6 +152,10 @@ pub async fn update_profile(
     if description.chars().count() > MAX_DESCRIPTION_CHARS {
         return Err(AppError::Profile("description is too long".into()));
     }
+    let pronouns = input.pronouns.trim();
+    if pronouns.chars().count() > MAX_PRONOUNS_CHARS {
+        return Err(AppError::Profile("pronouns are too long".into()));
+    }
     let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
     let (collection, rkey, mut record) = load_profile_record(agent, &did).await?;
     if display_name.is_empty() {
@@ -160,6 +167,11 @@ pub async fn update_profile(
         record.remove("description");
     } else {
         record.insert("description".into(), serde_json::json!(description));
+    }
+    if pronouns.is_empty() {
+        record.remove("pronouns");
+    } else {
+        record.insert("pronouns".into(), serde_json::json!(pronouns));
     }
     if input.remove_avatar {
         record.remove("avatar");

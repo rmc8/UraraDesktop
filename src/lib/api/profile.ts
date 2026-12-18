@@ -48,6 +48,7 @@ export interface ProfileImageUpload {
 export interface UpdateProfileInput {
   displayName: string;
   description: string;
+  pronouns: string;
   avatar: ProfileImageUpload | null;
   banner: ProfileImageUpload | null;
   removeAvatar: boolean;

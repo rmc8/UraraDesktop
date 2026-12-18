@@ -9,10 +9,18 @@
 {#if embed.kind === "external" || embed.kind === "images" || embed.kind === "video"}
   <EmbedMedia {embed} />
 {:else if embed.kind === "record"}
-  <QuoteEmbed record={embed.record} unavailable={embed.unavailable} />
+  <QuoteEmbed
+    record={embed.record}
+    collection={embed.collection}
+    unavailable={embed.unavailable}
+  />
 {:else}
   <div class="flex flex-col gap-2">
     <EmbedMedia embed={embed.media} />
-    <QuoteEmbed record={embed.record} unavailable={embed.unavailable} />
+    <QuoteEmbed
+      record={embed.record}
+      collection={embed.collection}
+      unavailable={embed.unavailable}
+    />
   </div>
 {/if}

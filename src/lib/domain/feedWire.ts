@@ -6,6 +6,7 @@ import {
   type PostAuthor,
   type PostEmbed,
   type PostFacet,
+  type QuotedCollection,
   type QuotedPost,
   type QuoteUnavailable,
   type TimelinePost,
@@ -31,12 +32,14 @@ export interface WireQuotedPost {
 interface WireRecordEmbed {
   kind: "record";
   record?: WireQuotedPost | null;
+  collection?: QuotedCollection | null;
   unavailable?: QuoteUnavailable | null;
 }
 
 interface WireRecordWithMediaEmbed {
   kind: "recordWithMedia";
   record?: WireQuotedPost | null;
+  collection?: QuotedCollection | null;
   unavailable?: QuoteUnavailable | null;
   media: WireExternalEmbed | ImagesEmbed | VideoEmbed;
 }
@@ -117,12 +120,14 @@ export function mapWireEmbed(
         kind: "record",
         unavailable: embed.unavailable,
         record: embed.record ? mapWireQuotedPost(embed.record) : embed.record,
+        collection: embed.collection,
       };
     case "recordWithMedia":
       return {
         kind: "recordWithMedia",
         unavailable: embed.unavailable,
         record: embed.record ? mapWireQuotedPost(embed.record) : embed.record,
+        collection: embed.collection,
         media: mapWireMedia(embed.media),
       };
     default:

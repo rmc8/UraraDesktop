@@ -15,6 +15,8 @@ export interface LocalPrefs {
   autoTranslate: boolean;
   /** Target language tag for post translation. */
   translationLanguage: string;
+  /** Default language tag applied to new posts when empty. */
+  defaultPostLanguage: string;
   /** Device-local keyword mute rules applied on top of server muted words. */
   localMutedKeywords: string[];
 }
@@ -28,6 +30,7 @@ export const DEFAULT_LOCAL_PREFS: LocalPrefs = {
   showQuickFilterBar: false,
   autoTranslate: false,
   translationLanguage: "en",
+  defaultPostLanguage: "",
   localMutedKeywords: [],
 };
 
@@ -62,6 +65,15 @@ export function parseLocalPrefs(raw: string | null): LocalPrefs {
       /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(data.translationLanguage.trim())
         ? data.translationLanguage.trim()
         : DEFAULT_LOCAL_PREFS.translationLanguage;
+    const rawPostLanguage =
+      typeof data.defaultPostLanguage === "string"
+        ? data.defaultPostLanguage.trim()
+        : "";
+    const defaultPostLanguage =
+      rawPostLanguage === "" ||
+      /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(rawPostLanguage)
+        ? rawPostLanguage
+        : DEFAULT_LOCAL_PREFS.defaultPostLanguage;
     return {
       requireAltText:
         typeof data.requireAltText === "boolean"
@@ -92,6 +104,7 @@ export function parseLocalPrefs(raw: string | null): LocalPrefs {
           ? data.autoTranslate
           : DEFAULT_LOCAL_PREFS.autoTranslate,
       translationLanguage: language,
+      defaultPostLanguage,
       localMutedKeywords: cleanKeywords(data.localMutedKeywords),
     };
   } catch {

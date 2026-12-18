@@ -7,6 +7,8 @@
   import Flag from "@lucide/svelte/icons/flag";
   import Heart from "@lucide/svelte/icons/heart";
   import Image from "@lucide/svelte/icons/image";
+  import Link from "@lucide/svelte/icons/link";
+  import List from "@lucide/svelte/icons/list";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Mail from "@lucide/svelte/icons/mail";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
@@ -19,7 +21,9 @@
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import UserRound from "@lucide/svelte/icons/user-round";
+  import Users from "@lucide/svelte/icons/users";
   import VolumeX from "@lucide/svelte/icons/volume-x";
+  import ProfileCollectionDialog from "./ProfileCollectionDialog.svelte";
   import ProfileEditDialog from "./ProfileEditDialog.svelte";
   import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
@@ -28,6 +32,7 @@
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { openUrl } from "$lib/api/opener";
+  import { copyToClipboard } from "$lib/domain/clipboard";
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
@@ -68,8 +73,16 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   let messageError = $state("");
   let editOpen = $state(false);
   let reportOpen = $state(false);
+  let listDialogOpen = $state(false);
+  let starterPackDialogOpen = $state(false);
   let moderationPending = $state(false);
   let moderationError = $state("");
+
+  async function copyProfileLink(): Promise<void> {
+    const profile = profileState.profile;
+    if (!profile) return;
+    await copyToClipboard(`https://bsky.app/profile/${profile.handle}`);
+  }
 
   async function toggleMute() {
     const profile = profileState.profile;
@@ -432,6 +445,31 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                           {/snippet}
                         </DropdownMenu.Trigger>
                         <DropdownMenu.Content align="end" class="w-52">
+                          <DropdownMenu.Item
+                            onSelect={() => void copyProfileLink()}
+                          >
+                            <Link data-icon="inline-start" />
+                            {t("profile.copyLink")}
+                          </DropdownMenu.Item>
+                          {#if auth.account?.did !== profile.did}
+                            <DropdownMenu.Item
+                              disabled={!isTauriRuntime() ||
+                                auth.status !== "ready"}
+                              onSelect={() => (listDialogOpen = true)}
+                            >
+                              <List data-icon="inline-start" />
+                              {t("profile.addToList")}
+                            </DropdownMenu.Item>
+                            <DropdownMenu.Item
+                              disabled={!isTauriRuntime() ||
+                                auth.status !== "ready"}
+                              onSelect={() => (starterPackDialogOpen = true)}
+                            >
+                              <Users data-icon="inline-start" />
+                              {t("profile.addToStarterPack")}
+                            </DropdownMenu.Item>
+                          {/if}
+                          <DropdownMenu.Separator />
                           <DropdownMenu.Label>
                             {t("profile.columnsMenu")}
                           </DropdownMenu.Label>
@@ -796,6 +834,26 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
     bind:open={editOpen}
     profile={profileState.profile}
     onSaved={() => void loadProfile(actor, true)}
+  />
+  <ProfileCollectionDialog
+    bind:open={listDialogOpen}
+    mode="list"
+    actor={profileState.profile
+      ? {
+          did: profileState.profile.did,
+          handle: profileState.profile.handle,
+        }
+      : null}
+  />
+  <ProfileCollectionDialog
+    bind:open={starterPackDialogOpen}
+    mode="starterPack"
+    actor={profileState.profile
+      ? {
+          did: profileState.profile.did,
+          handle: profileState.profile.handle,
+        }
+      : null}
   />
   <ReportDialog
     bind:open={reportOpen}

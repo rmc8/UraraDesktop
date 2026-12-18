@@ -740,6 +740,7 @@ fn maps_quote_and_record_with_media_embeds() {
         record,
         unavailable,
         media,
+        ..
     }) = post.embed
     else {
         panic!("expected recordWithMedia embed");
@@ -782,6 +783,7 @@ fn marks_unavailable_quote_embeds() {
     let Some(PostEmbed::Record {
         record,
         unavailable,
+        ..
     }) = post.embed
     else {
         panic!("expected record embed");

@@ -215,6 +215,17 @@
               </select>
             </label>
             <label class="flex flex-col gap-1">
+              <span class="text-xs text-ink-muted">{t("search.domain")}</span>
+              <Input
+                type="text"
+                value={searchState.filters.domain}
+                oninput={(event) =>
+                  (searchState.filters.domain = event.currentTarget.value)}
+                placeholder={t("search.domainPlaceholder")}
+                class="h-8 rounded-lg border-line bg-panel-2 px-2 text-xs"
+              />
+            </label>
+            <label class="flex flex-col gap-1">
               <span class="text-xs text-ink-muted">{t("search.author")}</span>
               <Input
                 type="text"

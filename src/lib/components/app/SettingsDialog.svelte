@@ -51,6 +51,7 @@
   import { t } from "$lib/state/i18n.svelte";
   import { loadModerationLists } from "$lib/state/moderation.svelte";
   import { openSupportDialog } from "$lib/state/support.svelte";
+  import { clearFeedCache } from "$lib/state/timeline.svelte";
   import {
     addLocalMutedKeyword,
     localPrefs,
@@ -152,6 +153,7 @@
   ];
   let createdPassword = $state<CreatedAppPassword | null>(null);
   let copied = $state(false);
+  let cacheCleared = $state(false);
   let exportingRepo = $state(false);
   let exportError = $state<string | null>(null);
   let backupError = $state<string | null>(null);
@@ -188,6 +190,7 @@
     { tab: "content", labelKey: "settings.local.quickFilterBar" },
     { tab: "content", labelKey: "settings.local.autoTranslate" },
     { tab: "content", labelKey: "settings.local.translationLanguage" },
+    { tab: "content", labelKey: "settings.local.defaultPostLanguage" },
     { tab: "content", labelKey: "settings.local.keywordMutes" },
     { tab: "moderation", labelKey: "moderation.labelersTitle" },
     { tab: "moderation", labelKey: "moderation.muted" },
@@ -199,6 +202,7 @@
     { tab: "account", labelKey: "settings.account.email2fa" },
     { tab: "account", labelKey: "settings.account.appPasswords" },
     { tab: "account", labelKey: "settings.account.exportRepo" },
+    { tab: "account", labelKey: "settings.account.clearCache" },
     { tab: "account", labelKey: "settings.account.backupTitle" },
     { tab: "account", labelKey: "settings.account.exportSettings" },
     { tab: "account", labelKey: "settings.account.importSettings" },
@@ -430,6 +434,11 @@
   async function copyPassword() {
     if (!createdPassword) return;
     copied = await copyToClipboard(createdPassword.password);
+  }
+
+  function clearLocalCache(): void {
+    clearFeedCache();
+    cacheCleared = true;
   }
 </script>
 
@@ -1006,6 +1015,22 @@
               {/each}
             </select>
           </div>
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
+            <span class="text-sm text-ink">
+              {t("settings.local.defaultPostLanguage")}
+            </span>
+            <select
+              value={localPrefs.defaultPostLanguage}
+              aria-label={t("settings.local.defaultPostLanguage")}
+              onchange={(event) =>
+                setLocalPref("defaultPostLanguage", event.currentTarget.value)}
+              class="h-8 rounded-md border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+            >
+              {#each LANGUAGE_OPTIONS as option (option.id)}
+                <option value={option.id}>{t(option.labelKey)}</option>
+              {/each}
+            </select>
+          </div>
         </section>
       {:else if settingsUi.tab === "shortcuts"}
         <section class="flex flex-col gap-2">
@@ -1174,6 +1199,21 @@
           {#if exportError}
             <p class="text-xs leading-relaxed text-danger">{exportError}</p>
           {/if}
+          <div class="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onclick={clearLocalCache}
+              class="h-8 rounded-lg border-line px-3 text-xs"
+            >
+              {t("settings.account.clearCache")}
+            </Button>
+            {#if cacheCleared}
+              <span class="text-xs text-ink-faint">
+                {t("settings.account.cacheCleared")}
+              </span>
+            {/if}
+          </div>
         </section>
 
         <section class="flex flex-col gap-2">

@@ -32,11 +32,13 @@
 
   const maxDisplayName = 64;
   const maxDescription = 2560;
+  const maxPronouns = 100;
   const maxImageBytes = 1_000_000;
   const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
 
   let displayName = $state("");
   let description = $state("");
+  let pronouns = $state("");
   let avatarData = $state<PickedImage | null>(null);
   let bannerData = $state<PickedImage | null>(null);
   let avatarRemoved = $state(false);
@@ -58,6 +60,7 @@
     const current = profile;
     displayName = current?.displayName ?? "";
     description = current?.description ?? "";
+    pronouns = current?.pronouns ?? "";
     links = (current?.links ?? []).map((link) => ({
       uri: link.uri,
       cid: link.cid,
@@ -80,10 +83,12 @@
   );
   const nameLength = $derived([...displayName].length);
   const descriptionLength = $derived([...description].length);
+  const pronounsLength = $derived([...pronouns].length);
   const canSave = $derived(
     !saving &&
       nameLength <= maxDisplayName &&
-      descriptionLength <= maxDescription,
+      descriptionLength <= maxDescription &&
+      pronounsLength <= maxPronouns,
   );
 
   function readImage(file: File): Promise<PickedImage> {
@@ -181,6 +186,7 @@
       await updateProfile({
         displayName: displayName.trim(),
         description: description.trim(),
+        pronouns: pronouns.trim(),
         avatar: avatarData
           ? { data: avatarData.data, mimeType: avatarData.mimeType }
           : null,
@@ -359,6 +365,18 @@
           >
             {nameLength} / {maxDisplayName}
           </span>
+        </label>
+
+        <label class="flex flex-col gap-1.5">
+          <span class="text-xs font-medium text-ink-muted">
+            {t("profile.pronounsLabel")}
+          </span>
+          <Input
+            bind:value={pronouns}
+            maxlength={maxPronouns}
+            disabled={saving}
+            class="h-9 rounded-lg"
+          />
         </label>
 
         <label class="flex flex-col gap-1.5">

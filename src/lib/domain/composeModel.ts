@@ -122,6 +122,58 @@ export function pollEndsAt(
   return new Date(now + hours * 60 * 60 * 1000).toISOString();
 }
 
+/**
+ * Split text into thread-sized chunks no longer than maxLength code points.
+ * Breaks prefer paragraph, then line, then whitespace boundaries, and fall
+ * back to a hard cut when a single token is too long.
+ */
+export function splitThreadText(text: string, maxLength = 300): string[] {
+  const limit = Math.max(1, Math.floor(maxLength));
+  const normalized = text.trim();
+  if (!normalized) return [];
+  const chars = [...normalized];
+  if (chars.length <= limit) return [normalized];
+  const chunks: string[] = [];
+  let start = 0;
+  while (start < chars.length) {
+    const end = Math.min(start + limit, chars.length);
+    if (end === chars.length) {
+      const chunk = chars.slice(start, end).join("").trim();
+      if (chunk) chunks.push(chunk);
+      break;
+    }
+    let cut = -1;
+    for (let index = end - 1; index > start; index -= 1) {
+      if (chars[index] === "\n" && chars[index - 1] === "\n") {
+        cut = index - 1;
+        break;
+      }
+    }
+    if (cut <= start) {
+      for (let index = end - 1; index > start; index -= 1) {
+        if (chars[index] === "\n") {
+          cut = index;
+          break;
+        }
+      }
+    }
+    if (cut <= start) {
+      for (let index = end - 1; index > start; index -= 1) {
+        if (/\s/.test(chars[index] ?? "")) {
+          cut = index;
+          break;
+        }
+      }
+    }
+    if (cut <= start) cut = end;
+    const chunk = chars.slice(start, cut).join("").trim();
+    if (chunk) chunks.push(chunk);
+    start = cut;
+    while (start < chars.length && /\s/.test(chars[start] ?? "")) start += 1;
+  }
+  return chunks;
+}
+
 export interface StoredDraftImage {
   dataUrl: string;
   mimeType: string;

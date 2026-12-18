@@ -14,6 +14,7 @@ use atrium_api::app::bsky::feed::defs::{
     FeedViewPost, FeedViewPostReasonRefs, PostView, PostViewEmbedRefs,
 };
 use atrium_api::app::bsky::feed::post;
+use atrium_api::app::bsky::graph::starterpack::RecordData as StarterPackRecord;
 use atrium_api::app::bsky::richtext::facet;
 use atrium_api::app::bsky::richtext::facet::MainFeaturesItem;
 use atrium_api::com::atproto::repo::strong_ref;
@@ -425,16 +426,28 @@ fn map_quoted_media(embed: Union<ViewRecordEmbedsItem>) -> Option<PostEmbed> {
     }
 }
 
-fn map_record_view(view: RecordView) -> (Option<QuotedPost>, Option<QuoteUnavailable>) {
+fn clean_collection_text(value: Option<String>) -> Option<String> {
+    value
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+}
+
+fn map_record_view(
+    view: RecordView,
+) -> (
+    Option<QuotedPost>,
+    Option<QuotedCollection>,
+    Option<QuoteUnavailable>,
+) {
     let Object { data: view, .. } = view;
     let Union::Refs(refs) = view.record else {
-        return (None, Some(QuoteUnavailable::Unsupported));
+        return (None, None, Some(QuoteUnavailable::Unsupported));
     };
     match refs {
         ViewRecordRefs::ViewRecord(record) => {
             let Object { data: record, .. } = *record;
             let Ok(post_record) = post::RecordData::try_from_unknown(record.value) else {
-                return (None, Some(QuoteUnavailable::Unsupported));
+                return (None, None, Some(QuoteUnavailable::Unsupported));
             };
             let media = record
                 .embeds
@@ -450,19 +463,83 @@ fn map_record_view(view: RecordView) -> (Option<QuotedPost>, Option<QuoteUnavail
                     media: media.map(Box::new),
                 }),
                 None,
+                None,
             )
         }
-        ViewRecordRefs::ViewBlocked(_) => (None, Some(QuoteUnavailable::Blocked)),
-        ViewRecordRefs::ViewDetached(_) => (None, Some(QuoteUnavailable::Detached)),
-        ViewRecordRefs::ViewNotFound(_) => (None, Some(QuoteUnavailable::NotFound)),
-        _ => (None, Some(QuoteUnavailable::Unsupported)),
+        ViewRecordRefs::AppBskyFeedDefsGeneratorView(view) => {
+            let Object {
+                data: generator, ..
+            } = *view;
+            let Object { data: creator, .. } = generator.creator;
+            (
+                None,
+                Some(QuotedCollection {
+                    kind: "feed".into(),
+                    uri: generator.uri,
+                    name: generator.display_name,
+                    description: clean_collection_text(generator.description),
+                    creator_handle: creator.handle.as_str().to_string(),
+                    creator_name: clean_collection_text(creator.display_name),
+                    creator_avatar: creator.avatar.filter(|url| is_http_url(url)),
+                    avatar: generator.avatar.filter(|url| is_http_url(url)),
+                    count: generator.like_count,
+                }),
+                None,
+            )
+        }
+        ViewRecordRefs::AppBskyGraphDefsListView(view) => {
+            let Object { data: list, .. } = *view;
+            let Object { data: creator, .. } = list.creator;
+            (
+                None,
+                Some(QuotedCollection {
+                    kind: "list".into(),
+                    uri: list.uri,
+                    name: list.name,
+                    description: clean_collection_text(list.description),
+                    creator_handle: creator.handle.as_str().to_string(),
+                    creator_name: clean_collection_text(creator.display_name),
+                    creator_avatar: creator.avatar.filter(|url| is_http_url(url)),
+                    avatar: list.avatar.filter(|url| is_http_url(url)),
+                    count: list.list_item_count,
+                }),
+                None,
+            )
+        }
+        ViewRecordRefs::AppBskyGraphDefsStarterPackViewBasic(view) => {
+            let Object { data: pack, .. } = *view;
+            let Ok(record) = StarterPackRecord::try_from_unknown(pack.record) else {
+                return (None, None, Some(QuoteUnavailable::Unsupported));
+            };
+            let Object { data: creator, .. } = pack.creator;
+            (
+                None,
+                Some(QuotedCollection {
+                    kind: "starterPack".into(),
+                    uri: pack.uri,
+                    name: record.name,
+                    description: clean_collection_text(record.description),
+                    creator_handle: creator.handle.as_str().to_string(),
+                    creator_name: clean_collection_text(creator.display_name),
+                    creator_avatar: creator.avatar.filter(|url| is_http_url(url)),
+                    avatar: None,
+                    count: pack.list_item_count.or(pack.joined_all_time_count),
+                }),
+                None,
+            )
+        }
+        ViewRecordRefs::ViewBlocked(_) => (None, None, Some(QuoteUnavailable::Blocked)),
+        ViewRecordRefs::ViewDetached(_) => (None, None, Some(QuoteUnavailable::Detached)),
+        ViewRecordRefs::ViewNotFound(_) => (None, None, Some(QuoteUnavailable::NotFound)),
+        _ => (None, None, Some(QuoteUnavailable::Unsupported)),
     }
 }
 
 fn map_record_embed(view: RecordView) -> PostEmbed {
-    let (record, unavailable) = map_record_view(view);
+    let (record, collection, unavailable) = map_record_view(view);
     PostEmbed::Record {
         record,
+        collection,
         unavailable,
     }
 }
@@ -471,21 +548,25 @@ fn map_record_with_media_view(
     view: atrium_api::app::bsky::embed::record_with_media::View,
 ) -> Option<PostEmbed> {
     let Object { data: view, .. } = view;
-    let (record, unavailable) = map_record_view(view.record);
+    let (record, collection, unavailable) = map_record_view(view.record);
     let media = map_media_union(view.media);
     match media {
-        Some(media) if record.is_some() || unavailable.is_some() => {
+        Some(media) if record.is_some() || collection.is_some() || unavailable.is_some() => {
             Some(PostEmbed::RecordWithMedia {
                 record,
+                collection,
                 unavailable,
                 media: Box::new(media),
             })
         }
         Some(media) => Some(media),
-        None if record.is_some() || unavailable.is_some() => Some(PostEmbed::Record {
-            record,
-            unavailable,
-        }),
+        None if record.is_some() || collection.is_some() || unavailable.is_some() => {
+            Some(PostEmbed::Record {
+                record,
+                collection,
+                unavailable,
+            })
+        }
         None => None,
     }
 }

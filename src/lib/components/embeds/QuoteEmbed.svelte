@@ -1,28 +1,105 @@
 <script lang="ts">
+  import List from "@lucide/svelte/icons/list";
+  import Rss from "@lucide/svelte/icons/rss";
+  import Users from "@lucide/svelte/icons/users";
   import EmbedMedia from "./EmbedMedia.svelte";
   import PostAvatar from "../post/PostAvatar.svelte";
   import RichText from "../post/RichText.svelte";
   import { t } from "$lib/state/i18n.svelte";
-  import { openThreadView } from "$lib/state/navigation.svelte";
+  import {
+    navigate,
+    openFeedView,
+    openThreadView,
+  } from "$lib/state/navigation.svelte";
   import { formatRelativeTime } from "$lib/domain/time";
-  import type { QuotedPost, QuoteUnavailable } from "$lib/domain/post";
+  import type {
+    QuotedCollection,
+    QuotedCollectionKind,
+    QuotedPost,
+    QuoteUnavailable,
+  } from "$lib/domain/post";
 
   let {
     record = null,
+    collection = null,
     unavailable = null,
   }: {
     record?: QuotedPost | null;
+    collection?: QuotedCollection | null;
     unavailable?: QuoteUnavailable | null;
   } = $props();
 
-  const reason = $derived(unavailable ?? (record ? null : "unsupported"));
+  const reason = $derived(
+    unavailable ?? (record || collection ? null : "unsupported"),
+  );
 
   function openQuoted() {
     if (record?.uri) openThreadView(record.uri);
   }
+
+  function openCollection() {
+    if (!collection?.uri) return;
+    if (collection.kind === "feed") {
+      openFeedView({ kind: "feed", uri: collection.uri }, collection.name);
+    } else if (collection.kind === "list") {
+      openFeedView({ kind: "list", uri: collection.uri }, collection.name);
+    } else {
+      navigate({ kind: "starterPack", uri: collection.uri });
+    }
+  }
+
+  function collectionIcon(kind: QuotedCollectionKind) {
+    return kind === "feed" ? Rss : kind === "list" ? List : Users;
+  }
 </script>
 
-{#if record}
+{#if collection}
+  {@const Icon = collectionIcon(collection.kind)}
+  <div class="overflow-hidden rounded-xl border border-line bg-panel-2/60">
+    <div class="p-4">
+      <button
+        type="button"
+        onclick={openCollection}
+        class="group flex w-full items-center gap-3 text-left"
+      >
+        <span
+          class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-panel text-ink-muted"
+        >
+          {#if collection.avatar}
+            <img
+              src={collection.avatar}
+              alt=""
+              loading="lazy"
+              class="size-full object-cover"
+            />
+          {:else}
+            <Icon />
+          {/if}
+        </span>
+        <span class="min-w-0 flex-1">
+          <span
+            class="block truncate text-sm font-medium text-ink group-hover:underline"
+          >
+            {collection.name}
+          </span>
+          <span class="block truncate text-xs text-ink-faint">
+            @{collection.creatorHandle}
+          </span>
+        </span>
+        <span
+          class="shrink-0 rounded-md border border-line bg-panel px-2 py-0.5 text-[11px] text-ink-muted"
+        >
+          {t(`embed.collection.${collection.kind}`)}
+        </span>
+      </button>
+      {#if collection.description}
+        <p class="mt-2 line-clamp-3 whitespace-pre-wrap text-xs leading-relaxed text-ink-muted">
+          {collection.description}
+        </p>
+      {/if}
+    </div>
+  </div>
+{:else if record}
   <div class="overflow-hidden rounded-xl border border-line bg-panel-2/60">
     <div class="p-4">
       <button

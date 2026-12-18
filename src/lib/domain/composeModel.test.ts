@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseStoredDraft, pollEndsAt } from "$lib/domain/composeModel";
+import { parseStoredDraft, pollEndsAt, splitThreadText } from "$lib/domain/composeModel";
 
 describe("composeModel", () => {
   it("computes poll end times from the chosen duration", () => {
@@ -51,5 +51,24 @@ describe("composeModel", () => {
   it("keeps legacy plain-text drafts readable", () => {
     expect(parseStoredDraft("old draft")).toEqual({ text: "old draft" });
     expect(parseStoredDraft(null)).toEqual({ text: "" });
+  });
+
+  it("splits long text into thread chunks at natural boundaries", () => {
+    expect(splitThreadText("short text", 300)).toEqual(["short text"]);
+    expect(splitThreadText("   ", 300)).toEqual([]);
+    const paragraphs = "First paragraph.\n\nSecond paragraph.\n\nThird.";
+    expect(splitThreadText(paragraphs, 20)).toEqual([
+      "First paragraph.",
+      "Second paragraph.",
+      "Third.",
+    ]);
+    const words = "alpha beta gamma delta";
+    expect(splitThreadText(words, 12)).toEqual(["alpha beta", "gamma delta"]);
+    const unbroken = "あ".repeat(25);
+    expect(splitThreadText(unbroken, 10)).toEqual([
+      "あ".repeat(10),
+      "あ".repeat(10),
+      "あ".repeat(5),
+    ]);
   });
 });

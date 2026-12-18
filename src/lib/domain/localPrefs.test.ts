@@ -44,4 +44,19 @@ describe("parseLocalPrefs", () => {
         .translationLanguage,
     ).toBe(DEFAULT_LOCAL_PREFS.translationLanguage);
   });
+
+  it("validates the default post language and allows auto", () => {
+    expect(
+      parseLocalPrefs(JSON.stringify({ defaultPostLanguage: " ja " }))
+        .defaultPostLanguage,
+    ).toBe("ja");
+    expect(
+      parseLocalPrefs(JSON.stringify({ defaultPostLanguage: "" }))
+        .defaultPostLanguage,
+    ).toBe("");
+    expect(
+      parseLocalPrefs(JSON.stringify({ defaultPostLanguage: "bad!" }))
+        .defaultPostLanguage,
+    ).toBe(DEFAULT_LOCAL_PREFS.defaultPostLanguage);
+  });
 });

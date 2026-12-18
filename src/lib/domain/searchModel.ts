@@ -10,6 +10,7 @@ export interface SearchFilters {
   since: string;
   until: string;
   lang: string;
+  domain: string;
   author: string;
   mentions: string;
   sort: SearchPostSort;
@@ -21,6 +22,7 @@ export function emptySearchFilters(): SearchFilters {
     since: "",
     until: "",
     lang: "",
+    domain: "",
     author: "",
     mentions: "",
     sort: "",
@@ -43,6 +45,7 @@ export type SearchPostsFiltersPayload = Partial<{
   since: string;
   until: string;
   lang: string;
+  domain: string;
   author: string;
   mentions: string;
   sort: string;
@@ -55,12 +58,14 @@ export function searchFiltersPayload(
   const since = filters.since.trim();
   const until = filters.until.trim();
   const lang = filters.lang.trim();
+  const domain = filters.domain.trim();
   const author = filters.author.trim().replace(/^@/, "");
   const mentions = filters.mentions.trim().replace(/^@/, "");
   const sort = filters.sort.trim();
   if (since) payload.since = since;
   if (until) payload.until = until;
   if (lang) payload.lang = lang;
+  if (domain) payload.domain = domain;
   if (author) payload.author = author;
   if (mentions) payload.mentions = mentions;
   if (sort) payload.sort = sort;

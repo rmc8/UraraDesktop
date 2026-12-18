@@ -216,11 +216,15 @@ pub enum PostEmbed {
         #[serde(skip_serializing_if = "Option::is_none")]
         record: Option<QuotedPost>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        collection: Option<QuotedCollection>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         unavailable: Option<QuoteUnavailable>,
     },
     RecordWithMedia {
         #[serde(skip_serializing_if = "Option::is_none")]
         record: Option<QuotedPost>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        collection: Option<QuotedCollection>,
         #[serde(skip_serializing_if = "Option::is_none")]
         unavailable: Option<QuoteUnavailable>,
         media: Box<PostEmbed>,
@@ -259,6 +263,26 @@ pub struct QuotedPost {
     pub created_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<Box<PostEmbed>>,
+}
+
+/// Quoted feed, list, or starter pack preview shown inside a record embed.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotedCollection {
+    pub kind: String,
+    pub uri: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub creator_handle: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub count: Option<usize>,
 }
 
 /// Why a quoted record cannot be shown.
