@@ -1,6 +1,7 @@
 import {
   listenNotificationOpen,
   showDesktopNotification,
+  type DesktopNotificationTarget,
   type UnlistenFn,
 } from "$lib/api/desktop";
 import { getNotifications } from "$lib/api/notifications";
@@ -9,6 +10,7 @@ import type { WireNotification } from "$lib/domain/notificationModel";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { t } from "$lib/state/i18n.svelte";
 import { selectView } from "$lib/state/navigation.svelte";
+import { selectMessagesTab } from "$lib/state/messagesUi.svelte";
 import { settingsState } from "$lib/state/settings.svelte";
 
 const STORAGE_KEY = "urara-desktop.desktopNotifications";
@@ -98,7 +100,7 @@ export function notificationBody(item: WireNotification): string {
 async function notify(
   title: string,
   body: string,
-  target: "notifications" | "messages",
+  target: DesktopNotificationTarget,
 ): Promise<void> {
   if (!isTauriRuntime()) return;
   try {
@@ -173,7 +175,7 @@ export function trackChatUnread(accepted: number, requests: number): void {
     void notify(
       t("notifications.desktop.requestTitle"),
       t("notifications.desktop.requestBody"),
-      "messages",
+      "messages-requests",
     );
   } else if (next.accepted > previous.accepted) {
     void notify(
@@ -190,8 +192,15 @@ export function initDesktopNotificationEvents(): () => void {
   let disposed = false;
   let unlisten: UnlistenFn | null = null;
   void listenNotificationOpen((target) => {
-    if (target === "messages") selectView({ kind: "messages" });
-    else selectView({ kind: "notifications" });
+    if (target === "messages-requests") {
+      selectMessagesTab("requests");
+      selectView({ kind: "messages" });
+    } else if (target === "messages") {
+      selectMessagesTab("chats");
+      selectView({ kind: "messages" });
+    } else {
+      selectView({ kind: "notifications" });
+    }
   })
     .then((fn) => {
       if (disposed) fn();

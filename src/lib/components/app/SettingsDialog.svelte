@@ -13,6 +13,7 @@
     THREAD_SORTS,
     labelVisibility,
     type AllowIncoming,
+    type ChatNotificationPrefName,
     type CreatedAppPassword,
     type FeedViewSettings,
   } from "$lib/domain/settingsModel";
@@ -38,6 +39,7 @@
     setThreadSort,
     settingsState,
     settingsUi,
+    updateChatNotificationPref,
     updateFeedViewPref,
     updateNotificationPref,
     type SettingsTab,
@@ -57,6 +59,22 @@
     { id: "all", labelKey: "settings.chat.everyone" },
     { id: "following", labelKey: "settings.chat.following" },
     { id: "none", labelKey: "settings.chat.none" },
+  ];
+
+  const chatNotificationRows: {
+    key: ChatNotificationPrefName;
+    labelKey: string;
+  }[] = [
+    { key: "chat", labelKey: "settings.chat.chatNotifications" },
+    { key: "chatRequest", labelKey: "settings.chat.requestNotifications" },
+  ];
+
+  const chatNotificationIncludes: {
+    id: "all" | "follows";
+    labelKey: string;
+  }[] = [
+    { id: "all", labelKey: "settings.chat.everyone" },
+    { id: "follows", labelKey: "settings.chat.following" },
   ];
 
   const feedDisplayRows: {
@@ -297,6 +315,60 @@
                     class={cn(
                       "h-8 rounded-md px-2 text-xs transition-colors",
                       current === option.id
+                        ? "bg-brand-soft font-medium text-brand"
+                        : "text-ink-muted hover:bg-canvas hover:text-ink",
+                    )}
+                  >
+                    {t(option.labelKey)}
+                  </button>
+                {/each}
+              </div>
+            </section>
+          {/each}
+        {/if}
+        {#if settingsState.chatNotifications}
+          {@const chatNotif = settingsState.chatNotifications}
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.chat.notificationDescription")}
+          </p>
+          {#each chatNotificationRows as row (row.key)}
+            {@const pref =
+              row.key === "chat" ? chatNotif.chat : chatNotif.chatRequest}
+            <section class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="text-xs font-medium text-ink-muted">
+                  {t(row.labelKey)}
+                </h2>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs text-ink-muted">
+                    {t("settings.chat.push")}
+                  </span>
+                  {@render toggle(
+                    pref.push,
+                    () =>
+                      void updateChatNotificationPref(row.key, {
+                        push: !pref.push,
+                      }),
+                    t("settings.chat.push"),
+                  )}
+                </div>
+              </div>
+              <div
+                class="grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel-2 p-1"
+                role="group"
+                aria-label={t(row.labelKey)}
+              >
+                {#each chatNotificationIncludes as option (option.id)}
+                  <button
+                    type="button"
+                    aria-pressed={pref.include === option.id}
+                    onclick={() =>
+                      void updateChatNotificationPref(row.key, {
+                        include: option.id,
+                      })}
+                    class={cn(
+                      "h-8 rounded-md px-2 text-xs transition-colors",
+                      pref.include === option.id
                         ? "bg-brand-soft font-medium text-brand"
                         : "text-ink-muted hover:bg-canvas hover:text-ink",
                     )}

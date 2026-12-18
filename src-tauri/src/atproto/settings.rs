@@ -12,6 +12,10 @@ use atrium_api::app::bsky::notification::defs::{
 };
 use atrium_api::app::bsky::notification::put_preferences_v2;
 use atrium_api::chat::bsky::actor::declaration::RecordData as ChatDeclarationData;
+use atrium_api::chat::bsky::notification::defs::{
+    ChatPreference, ChatPreferenceData, Preferences as ChatNotificationPreferences,
+};
+use atrium_api::chat::bsky::notification::put_preferences as chat_notification_put_preferences;
 use atrium_api::com::atproto::repo::{get_record, put_record};
 use atrium_api::com::atproto::server::create_app_password;
 use atrium_api::types::string::{AtIdentifier, Did, Nsid, RecordKey};
@@ -34,6 +38,28 @@ const THREAD_SORTS: [&str; 5] = ["hotness", "oldest", "newest", "most-likes", "r
 pub struct ChatSettings {
     pub allow_incoming: String,
     pub allow_group_invites: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatNotificationPref {
+    pub include: String,
+    pub push: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatNotificationPrefs {
+    pub chat: ChatNotificationPref,
+    pub chat_request: ChatNotificationPref,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatNotificationPrefInput {
+    pub name: String,
+    pub include: String,
+    pub push: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -328,6 +354,76 @@ pub async fn update_chat_settings(
         allow_incoming: allow_incoming.to_string(),
         allow_group_invites: allow_group_invites.to_string(),
     })
+}
+
+fn chat_notification_pref(pref: &Object<ChatPreferenceData>) -> ChatNotificationPref {
+    ChatNotificationPref {
+        include: pref.data.include.clone(),
+        push: pref.data.push,
+    }
+}
+
+fn map_chat_notification_prefs(prefs: &ChatNotificationPreferences) -> ChatNotificationPrefs {
+    let data = &prefs.data;
+    ChatNotificationPrefs {
+        chat: chat_notification_pref(&data.chat),
+        chat_request: chat_notification_pref(&data.chat_request),
+    }
+}
+
+/// Fetch chat notification preferences from the chat service.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the request fails.
+pub async fn fetch_chat_notification_prefs(
+    agent: &ViewerAgent,
+) -> Result<ChatNotificationPrefs, AppError> {
+    let output = agent
+        .chat_notification_get_preferences()
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(map_chat_notification_prefs(&output.preferences))
+}
+
+/// Update one chat notification preference and return all of them.
+///
+/// # Errors
+///
+/// Returns [`AppError::Settings`] when the input is invalid or the request fails.
+pub async fn update_chat_notification_pref(
+    agent: &ViewerAgent,
+    input: ChatNotificationPrefInput,
+) -> Result<ChatNotificationPrefs, AppError> {
+    let name = input.name.trim();
+    let include = validate_choice(
+        &input.include,
+        &["all", "follows"],
+        "chat notification filter",
+    )?;
+    let pref: ChatPreference = ChatPreferenceData {
+        include: include.to_string(),
+        push: input.push,
+    }
+    .into();
+    let mut data = chat_notification_put_preferences::InputData {
+        chat: None,
+        chat_request: None,
+    };
+    match name {
+        "chat" => data.chat = Some(pref),
+        "chatRequest" => data.chat_request = Some(pref),
+        _ => {
+            return Err(AppError::Settings(format!(
+                "invalid chat notification type: {name}"
+            )));
+        }
+    }
+    let output = agent
+        .chat_notification_put_preferences(data.into())
+        .await
+        .map_err(AppError::Settings)?;
+    Ok(map_chat_notification_prefs(&output.preferences))
 }
 
 async fn load_preferences(agent: &ViewerAgent) -> Result<Vec<Union<PreferencesItem>>, AppError> {
@@ -986,5 +1082,19 @@ mod tests {
         assert!(validate_muted_word("  ").is_err());
         assert!(validate_muted_word(&"a".repeat(101)).is_err());
         assert_eq!(validate_muted_word(" spoil ").unwrap(), "spoil");
+    }
+
+    #[test]
+    fn maps_chat_notification_preferences() {
+        let prefs: ChatNotificationPreferences = serde_json::from_value(serde_json::json!({
+            "chat": {"include": "all", "push": true},
+            "chatRequest": {"include": "follows", "push": false}
+        }))
+        .expect("valid chat notification preferences");
+        let mapped = map_chat_notification_prefs(&prefs);
+        assert_eq!(mapped.chat.include, "all");
+        assert!(mapped.chat.push);
+        assert_eq!(mapped.chat_request.include, "follows");
+        assert!(!mapped.chat_request.push);
     }
 }

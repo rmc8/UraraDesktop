@@ -20,6 +20,7 @@ import {
   removeGroupMember,
   renameGroupChat,
   sendChatMessage,
+  setConvoMuted,
   toggleMessageReaction,
 } from "$lib/state/chat.svelte";
 
@@ -361,5 +362,26 @@ describe("chat state", () => {
     expect(ok).toBe(false);
     expect(chatState.sendError?.detail).toBe("offline");
     expect(chatState.messages).toHaveLength(2);
+  });
+
+  it("mutes and unmutes a conversation", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "list_convos") {
+        return Promise.resolve({ convos: [convo], cursor: null });
+      }
+      if (command === "set_convo_muted") {
+        return Promise.resolve({ ...convo, muted: true });
+      }
+      return Promise.resolve({ unreadAcceptedConvos: 0, unreadRequestConvos: 0 });
+    });
+    await loadConvos();
+
+    expect(await setConvoMuted("convo-1", true)).toBe(true);
+
+    expect(invokeMock).toHaveBeenCalledWith("set_convo_muted", {
+      convo: "convo-1",
+      muted: true,
+    });
+    expect(chatState.convos[0]?.muted).toBe(true);
   });
 });

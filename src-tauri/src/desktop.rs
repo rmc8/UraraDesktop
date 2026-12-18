@@ -258,8 +258,8 @@ fn setup_tray(app: &mut App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Update the tray title and tooltip with the total unread count.
-pub fn set_tray_unread(app: &AppHandle, count: u32) {
+/// Update the tray title with the unread count and the localized tooltip text.
+pub fn set_tray_unread(app: &AppHandle, count: u32, tooltip: &str) {
     let Some(tray) = app.tray_by_id("main-tray") else {
         return;
     };
@@ -273,11 +273,6 @@ pub fn set_tray_unread(app: &AppHandle, count: u32) {
         None
     };
     let _ = tray.set_title(title);
-    let tooltip = if count > 0 {
-        format!("Urara ({count})")
-    } else {
-        "Urara".to_string()
-    };
     let _ = tray.set_tooltip(Some(tooltip));
 }
 

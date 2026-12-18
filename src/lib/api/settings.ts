@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AppNotificationPrefs,
   AppPasswordSummary,
+  ChatNotificationPrefName,
+  ChatNotificationPrefs,
   ChatSettings,
   ContentSettings,
   CreatedAppPassword,
@@ -23,6 +25,20 @@ export function setChatSettings(
   return invoke<ChatSettings>("set_chat_settings", {
     allowIncoming,
     allowGroupInvites,
+  });
+}
+
+export function getChatNotificationPrefs(): Promise<ChatNotificationPrefs> {
+  return invoke<ChatNotificationPrefs>("get_chat_notification_prefs");
+}
+
+export function updateChatNotificationPref(input: {
+  name: ChatNotificationPrefName;
+  include: "all" | "follows";
+  push: boolean;
+}): Promise<ChatNotificationPrefs> {
+  return invoke<ChatNotificationPrefs>("update_chat_notification_pref", {
+    input,
   });
 }
 

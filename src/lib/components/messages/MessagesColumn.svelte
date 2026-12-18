@@ -1,7 +1,11 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import Bell from "@lucide/svelte/icons/bell";
+  import BellOff from "@lucide/svelte/icons/bell-off";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import LogOut from "@lucide/svelte/icons/log-out";
+  import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
   import Send from "@lucide/svelte/icons/send";
   import Settings2 from "@lucide/svelte/icons/settings-2";
   import Users from "@lucide/svelte/icons/users";
@@ -12,6 +16,7 @@
   import TimelineState from "../post/TimelineState.svelte";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { Input } from "$lib/components/ui/input";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import {
@@ -25,7 +30,9 @@
     loadMoreConvoRequests,
     loadMoreConvos,
     loadMoreMessages,
+    leaveChatConvo,
     sendChatMessage,
+    setConvoMuted,
     toggleMessageReaction,
   } from "$lib/state/chat.svelte";
   import {
@@ -37,6 +44,7 @@
   import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { errorText } from "$lib/state/errorText";
   import { t } from "$lib/state/i18n.svelte";
+  import { messagesUi, selectMessagesTab } from "$lib/state/messagesUi.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { formatRelativeTime } from "$lib/domain/time";
   import { cn } from "$lib/domain/utils";
@@ -55,7 +63,7 @@
   let messageScroll = $state<HTMLDivElement | null>(null);
   let newGroupOpen = $state(false);
   let groupSettingsOpen = $state(false);
-  let listTab = $state<"chats" | "requests">("chats");
+  const listTab = $derived(messagesUi.listTab);
   let acceptingId = $state<string | null>(null);
 
   const selectedConvo = $derived(
@@ -161,6 +169,14 @@
     acceptingId = null;
   }
 
+  function toggleMute(convo: ConvoSummary): void {
+    void setConvoMuted(convo.id, !convo.muted);
+  }
+
+  function leaveConversation(convo: ConvoSummary): void {
+    void leaveChatConvo(convo.id);
+  }
+
   function refresh() {
     if (preview) return;
     if (chatState.activeConvoId) {
@@ -244,7 +260,7 @@
         type="button"
         role="tab"
         aria-selected={listTab === "chats"}
-        onclick={() => (listTab = "chats")}
+        onclick={() => selectMessagesTab("chats")}
         class={cn(
           "h-7 rounded-lg px-2 text-xs transition-colors",
           listTab === "chats"
@@ -258,10 +274,7 @@
         type="button"
         role="tab"
         aria-selected={listTab === "requests"}
-        onclick={() => {
-          listTab = "requests";
-          if (chatState.requestsStatus === "idle") void loadConvoRequests();
-        }}
+        onclick={() => selectMessagesTab("requests")}
         class={cn(
           "inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs transition-colors",
           listTab === "requests"
@@ -348,8 +361,16 @@
                 {@render convoAvatar(convo, "size-9")}
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline justify-between gap-2">
-                    <span class="truncate text-sm font-medium">
-                      {convoTitle(convo)}
+                    <span class="flex min-w-0 items-center gap-1.5">
+                      <span class="truncate text-sm font-medium">
+                        {convoTitle(convo)}
+                      </span>
+                      {#if convo.muted}
+                        <BellOff
+                          class="size-3.5 shrink-0 text-ink-faint"
+                          aria-label={t("messages.mutedConvo")}
+                        />
+                      {/if}
                     </span>
                     {#if convo.lastSentAt}
                       <span class="shrink-0 text-xs tabular-nums text-ink-faint">
@@ -434,6 +455,45 @@
         >
           <Settings2 />
         </Button>
+      {/if}
+      {#if selectedConvo}
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("messages.convoMenu")}
+                title={t("messages.convoMenu")}
+                class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+              >
+                <MoreHorizontal />
+              </Button>
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end" class="w-52">
+            <DropdownMenu.Item onSelect={() => toggleMute(selectedConvo)}>
+              {#if selectedConvo.muted}
+                <Bell data-icon="inline-start" />
+              {:else}
+                <BellOff data-icon="inline-start" />
+              {/if}
+              {selectedConvo.muted
+                ? t("messages.unmuteConvo")
+                : t("messages.muteConvo")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item
+              onSelect={() => leaveConversation(selectedConvo)}
+            >
+              <LogOut data-icon="inline-start" />
+              {activeIsGroup
+                ? t("messages.leaveGroup")
+                : t("messages.leaveConvo")}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
       {/if}
     </div>
 

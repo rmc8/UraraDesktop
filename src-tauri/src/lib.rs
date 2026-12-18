@@ -537,6 +537,17 @@ async fn leave_convo(convo: String, state: State<'_, AppState>) -> Result<(), Ap
 }
 
 #[tauri::command]
+async fn set_convo_muted(
+    convo: String,
+    muted: bool,
+    state: State<'_, AppState>,
+) -> Result<ConvoSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::set_convo_muted(&agent, &convo, muted).await
+}
+
+#[tauri::command]
 async fn get_post_thread(uri: String, state: State<'_, AppState>) -> Result<ThreadView, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -744,6 +755,25 @@ async fn get_chat_settings(state: State<'_, AppState>) -> Result<settings::ChatS
 }
 
 #[tauri::command]
+async fn get_chat_notification_prefs(
+    state: State<'_, AppState>,
+) -> Result<settings::ChatNotificationPrefs, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::fetch_chat_notification_prefs(&agent).await
+}
+
+#[tauri::command]
+async fn update_chat_notification_pref(
+    input: settings::ChatNotificationPrefInput,
+    state: State<'_, AppState>,
+) -> Result<settings::ChatNotificationPrefs, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    settings::update_chat_notification_pref(&agent, input).await
+}
+
+#[tauri::command]
 async fn set_chat_settings(
     allow_incoming: String,
     allow_group_invites: String,
@@ -933,8 +963,8 @@ async fn revoke_app_password(
 }
 
 #[tauri::command]
-fn update_tray_unread(count: u32, app: tauri::AppHandle) {
-    desktop::set_tray_unread(&app, count);
+fn update_tray_unread(count: u32, tooltip: String, app: tauri::AppHandle) {
+    desktop::set_tray_unread(&app, count, &tooltip);
 }
 
 #[tauri::command]
@@ -1009,6 +1039,7 @@ pub fn run() {
             remove_group_member,
             edit_group_name,
             leave_convo,
+            set_convo_muted,
             get_post_thread,
             like_post,
             unlike_post,
@@ -1025,6 +1056,8 @@ pub fn run() {
             list_mutes,
             list_blocks,
             get_chat_settings,
+            get_chat_notification_prefs,
+            update_chat_notification_pref,
             set_chat_settings,
             get_notification_prefs,
             update_notification_pref,

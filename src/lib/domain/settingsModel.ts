@@ -11,6 +11,18 @@ export interface ChatSettings {
   allowGroupInvites: AllowIncoming;
 }
 
+export interface ChatNotificationPreference {
+  include: "all" | "follows";
+  push: boolean;
+}
+
+export interface ChatNotificationPrefs {
+  chat: ChatNotificationPreference;
+  chatRequest: ChatNotificationPreference;
+}
+
+export type ChatNotificationPrefName = "chat" | "chatRequest";
+
 export type NotificationPrefName =
   | "like"
   | "reply"

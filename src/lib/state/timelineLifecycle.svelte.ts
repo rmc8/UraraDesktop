@@ -24,6 +24,8 @@ import { clearStandardSiteActions } from "$lib/state/standardSiteActions.svelte"
 import { clearSavedFeeds } from "$lib/state/savedFeeds.svelte";
 import { clearSavedLists } from "$lib/state/savedLists.svelte";
 import { clearExploreFeeds } from "$lib/state/explore.svelte";
+import { t } from "$lib/state/i18n.svelte";
+import { resetMessagesUi } from "$lib/state/messagesUi.svelte";
 import { clearSearch, switchSearchAccount } from "$lib/state/search.svelte";
 import {
   clearSettings,
@@ -78,6 +80,7 @@ export function initTimelineLifecycle(preview: boolean): void {
           clearSavedLists();
           clearNotifications();
           clearChat();
+          resetMessagesUi();
           removeEphemeralColumns();
           clearProfile();
           clearFollowList();
@@ -106,6 +109,7 @@ export function initTimelineLifecycle(preview: boolean): void {
         clearSavedLists();
         clearNotifications();
         clearChat();
+        resetMessagesUi();
         removeEphemeralColumns();
         clearProfile();
         clearFollowList();
@@ -182,8 +186,18 @@ export function initTimelineLifecycle(preview: boolean): void {
 
   $effect(() => {
     if (preview) return;
-    const count =
-      notificationUnread.count + chatUnread.accepted + chatUnread.requests;
-    untrack(() => void updateTrayUnread(Math.max(0, count)));
+    const notifications = Math.max(0, notificationUnread.count);
+    const accepted = Math.max(0, chatUnread.accepted);
+    const requests = Math.max(0, chatUnread.requests);
+    const total = notifications + accepted + requests;
+    const parts: string[] = [];
+    if (notifications > 0) {
+      parts.push(t("tray.notifications", { count: notifications }));
+    }
+    if (accepted > 0) parts.push(t("tray.messages", { count: accepted }));
+    if (requests > 0) parts.push(t("tray.requests", { count: requests }));
+    const tooltip =
+      parts.length > 0 ? `Urara (${parts.join(", ")})` : "Urara";
+    untrack(() => void updateTrayUnread(total, tooltip));
   });
 }

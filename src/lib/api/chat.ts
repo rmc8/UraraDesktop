@@ -107,3 +107,10 @@ export function editGroupName(
 export function leaveConvo(convo: string): Promise<void> {
   return invoke("leave_convo", { convo });
 }
+
+export function setConvoMuted(
+  convo: string,
+  muted: boolean,
+): Promise<ConvoSummary> {
+  return invoke<ConvoSummary>("set_convo_muted", { convo, muted });
+}

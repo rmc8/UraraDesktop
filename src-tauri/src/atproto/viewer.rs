@@ -24,13 +24,15 @@ use atrium_api::app::bsky::unspecced::get_popular_feed_generators;
 use atrium_api::chat::bsky::convo::defs::MessageView;
 use atrium_api::chat::bsky::convo::{
     accept_convo, add_reaction, get_convo_for_members, get_convo_members, get_messages,
-    get_unread_counts as get_convo_unread_counts, leave_convo, list_convos, remove_reaction,
-    send_message, update_read,
+    get_unread_counts as get_convo_unread_counts, leave_convo, list_convos, mute_convo,
+    remove_reaction, send_message, unmute_convo, update_read,
 };
 use atrium_api::chat::bsky::group::{
     add_members as group_add_members, create_group, edit_group,
     remove_members as group_remove_members,
 };
+use atrium_api::chat::bsky::notification::get_preferences as chat_get_preferences;
+use atrium_api::chat::bsky::notification::put_preferences as chat_put_preferences;
 use atrium_api::com::atproto::identity::resolve_handle;
 use atrium_api::com::atproto::repo::{
     create_record, delete_record, get_record, list_records, put_record,
@@ -952,6 +954,85 @@ impl ViewerAgent {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, leave_convo, input),
             Self::Password { agent, .. } => chat_call!(agent, leave_convo, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn mute_convo(
+        &self,
+        input: mute_convo::Input,
+    ) -> Result<mute_convo::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, mute_convo, input),
+            Self::Password { agent, .. } => chat_call!(agent, mute_convo, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn unmute_convo(
+        &self,
+        input: unmute_convo::Input,
+    ) -> Result<unmute_convo::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, unmute_convo, input),
+            Self::Password { agent, .. } => chat_call!(agent, unmute_convo, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Fetch chat notification preferences over the chat service proxy.
+    ///
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn chat_notification_get_preferences(
+        &self,
+    ) -> Result<chat_get_preferences::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => {
+                let api = agent.api_with_proxy(chat_service_did(), AtprotoServiceType::BskyChat);
+                api.chat.bsky.notification.get_preferences().await
+            }
+            Self::Password { agent, .. } => {
+                let api = agent.api_with_proxy(chat_service_did(), AtprotoServiceType::BskyChat);
+                api.chat.bsky.notification.get_preferences().await
+            }
+        };
+        result
+            .map(|output| output.data)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Update chat notification preferences over the chat service proxy.
+    ///
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn chat_notification_put_preferences(
+        &self,
+        input: chat_put_preferences::Input,
+    ) -> Result<chat_put_preferences::OutputData, String> {
+        let result = match self {
+            Self::OAuth(agent) => {
+                let api = agent.api_with_proxy(chat_service_did(), AtprotoServiceType::BskyChat);
+                api.chat.bsky.notification.put_preferences(input).await
+            }
+            Self::Password { agent, .. } => {
+                let api = agent.api_with_proxy(chat_service_did(), AtprotoServiceType::BskyChat);
+                api.chat.bsky.notification.put_preferences(input).await
+            }
         };
         result
             .map(|output| output.data)

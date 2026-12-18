@@ -3,6 +3,8 @@ import { toAppError } from "$lib/domain/errors";
 import type {
   AppNotificationPrefs,
   AppPasswordSummary,
+  ChatNotificationPrefName,
+  ChatNotificationPrefs,
   ChatSettings,
   ContentSettings,
   CreatedAppPassword,
@@ -41,6 +43,7 @@ export const settingsState = $state<{
   pending: string | null;
   notificationPrefs: AppNotificationPrefs | null;
   chat: ChatSettings | null;
+  chatNotifications: ChatNotificationPrefs | null;
   postInteraction: PostInteractionSettings | null;
   mutedWords: MutedWord[] | null;
   display: DisplaySettings | null;
@@ -54,6 +57,7 @@ export const settingsState = $state<{
   pending: null,
   notificationPrefs: null,
   chat: null,
+  chatNotifications: null,
   postInteraction: null,
   mutedWords: null,
   display: null,
@@ -73,6 +77,7 @@ export function clearSettings(): void {
   settingsState.pending = null;
   settingsState.notificationPrefs = null;
   settingsState.chat = null;
+  settingsState.chatNotifications = null;
   settingsState.postInteraction = null;
   settingsState.mutedWords = null;
   settingsState.display = null;
@@ -90,6 +95,7 @@ export async function loadSettings(): Promise<void> {
   const results = await Promise.allSettled([
     api.getNotificationPrefs(),
     api.getChatSettings(),
+    api.getChatNotificationPrefs(),
     api.getMutedWords(),
     api.getDisplaySettings(),
     api.getContentSettings(),
@@ -98,8 +104,17 @@ export async function loadSettings(): Promise<void> {
     api.getPostInteractionPrefs(),
   ]);
   if (auth.status !== "ready" || auth.selection !== selection) return;
-  const [notif, chat, muted, display, content, passwords, hidden, post] =
-    results;
+  const [
+    notif,
+    chat,
+    chatNotifications,
+    muted,
+    display,
+    content,
+    passwords,
+    hidden,
+    post,
+  ] = results;
   if (notif.status === "fulfilled") settingsState.notificationPrefs = notif.value;
   else
     settingsState.errors.notifications = formatError(
@@ -108,6 +123,13 @@ export async function loadSettings(): Promise<void> {
     );
   if (chat.status === "fulfilled") settingsState.chat = chat.value;
   else settingsState.errors.chat = formatError(chat.reason, "settings.loadError");
+  if (chatNotifications.status === "fulfilled")
+    settingsState.chatNotifications = chatNotifications.value;
+  else if (!settingsState.errors.chat)
+    settingsState.errors.chat = formatError(
+      chatNotifications.reason,
+      "settings.loadError",
+    );
   if (muted.status === "fulfilled") settingsState.mutedWords = muted.value;
   else settingsState.errors.muted = formatError(muted.reason, "settings.loadError");
   if (display.status === "fulfilled") settingsState.display = display.value;
@@ -209,6 +231,21 @@ export function setChatSettings(patch: Partial<ChatSettings>): Promise<boolean> 
       next.allowIncoming,
       next.allowGroupInvites,
     );
+  });
+}
+
+export function updateChatNotificationPref(
+  name: ChatNotificationPrefName,
+  patch: Partial<ChatNotificationPrefs[ChatNotificationPrefName]>,
+): Promise<boolean> {
+  return runAction(`chatNotification:${name}`, "chat", async () => {
+    const current = settingsState.chatNotifications?.[name];
+    if (!current) return;
+    const next = { ...current, ...patch };
+    settingsState.chatNotifications = await api.updateChatNotificationPref({
+      name,
+      ...next,
+    });
   });
 }
 

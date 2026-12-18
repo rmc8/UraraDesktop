@@ -3,17 +3,22 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type { UnlistenFn } from "@tauri-apps/api/event";
 
+export type DesktopNotificationTarget =
+  | "notifications"
+  | "messages"
+  | "messages-requests";
+
 export function showDesktopNotification(input: {
   id: number;
   title: string;
   body: string;
-  target: "notifications" | "messages";
+  target: DesktopNotificationTarget;
 }): Promise<void> {
   return invoke("show_desktop_notification", input);
 }
 
-export function updateTrayUnread(count: number): Promise<void> {
-  return invoke("update_tray_unread", { count });
+export function updateTrayUnread(count: number, tooltip: string): Promise<void> {
+  return invoke("update_tray_unread", { count, tooltip });
 }
 
 export function listenNotificationOpen(

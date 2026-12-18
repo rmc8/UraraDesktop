@@ -7,7 +7,8 @@ use atrium_api::chat::bsky::convo::defs::{
 };
 use atrium_api::chat::bsky::convo::{
     accept_convo, add_reaction, get_convo_for_members, get_convo_members, get_messages,
-    get_unread_counts, leave_convo, list_convos, remove_reaction, send_message, update_read,
+    get_unread_counts, leave_convo, list_convos, mute_convo, remove_reaction, send_message,
+    unmute_convo, update_read,
 };
 use atrium_api::chat::bsky::group::{add_members, create_group, edit_group, remove_members};
 use atrium_api::types::string::Did;
@@ -616,6 +617,35 @@ pub async fn rename_group_chat(
     };
     let output = agent.edit_group(input.into()).await.map_err(chat_error)?;
     Ok(map_convo(output.convo))
+}
+
+/// Mute or unmute notifications for a conversation.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation id is invalid or the request fails.
+pub async fn set_convo_muted(
+    agent: &ViewerAgent,
+    convo_id: &str,
+    muted: bool,
+) -> Result<ConvoSummary, AppError> {
+    let convo_id = validate_convo_id(convo_id).map_err(AppError::Chat)?;
+    let convo = if muted {
+        let input = mute_convo::InputData { convo_id };
+        agent
+            .mute_convo(input.into())
+            .await
+            .map_err(chat_error)?
+            .convo
+    } else {
+        let input = unmute_convo::InputData { convo_id };
+        agent
+            .unmute_convo(input.into())
+            .await
+            .map_err(chat_error)?
+            .convo
+    };
+    Ok(map_convo(convo))
 }
 
 /// Leave a conversation.

@@ -14,6 +14,7 @@ import {
   removeGroupMember as requestRemoveGroupMember,
   removeMessageReaction as requestRemoveReaction,
   sendMessage,
+  setConvoMuted as requestSetConvoMuted,
   startConvo,
 } from "$lib/api/chat";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
@@ -530,7 +531,7 @@ export function fetchGroupMembers(
   return requestGetConvoMembers(convoId, cursor);
 }
 
-export async function leaveGroupChat(convoId: string): Promise<boolean> {
+export async function leaveChatConvo(convoId: string): Promise<boolean> {
   if (!isTauriRuntime() || auth.status !== "ready") return false;
   const selection = auth.selection;
   chatState.actionError = null;
@@ -540,6 +541,31 @@ export async function leaveGroupChat(convoId: string): Promise<boolean> {
     chatState.convos = chatState.convos.filter((convo) => convo.id !== convoId);
     if (chatState.activeConvoId === convoId) clearActiveConvo();
     void refreshChatUnread();
+    return true;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      chatState.actionError = toAppError(error, "chat");
+    }
+    return false;
+  }
+}
+
+export function leaveGroupChat(convoId: string): Promise<boolean> {
+  return leaveChatConvo(convoId);
+}
+
+/** Mute or unmute notifications for a conversation. */
+export async function setConvoMuted(
+  convoId: string,
+  muted: boolean,
+): Promise<boolean> {
+  if (!isTauriRuntime() || auth.status !== "ready") return false;
+  const selection = auth.selection;
+  chatState.actionError = null;
+  try {
+    const updated = await requestSetConvoMuted(convoId, muted);
+    if (auth.status !== "ready" || auth.selection !== selection) return false;
+    upsertConvo(updated);
     return true;
   } catch (error) {
     if (auth.status === "ready" && auth.selection === selection) {
