@@ -23,6 +23,7 @@ import {
 } from "$lib/state/notifications.svelte";
 import { nav } from "$lib/state/navigation.svelte";
 import { clearModeration, loadModerationFilter } from "$lib/state/moderation.svelte";
+import { layout } from "$lib/state/layout.svelte";
 import { clearPostActions } from "$lib/state/postActions.svelte";
 import { clearProfile } from "$lib/state/profile.svelte";
 import { clearStandardSiteActions } from "$lib/state/standardSiteActions.svelte";
@@ -51,8 +52,8 @@ import {
   loadColumnTimeline,
   loadColumnTimelinesIfIdle,
   loadTimeline,
-  refreshAutomatedTimelines,
   refreshDueColumns,
+  refreshSingleTimelines,
   setTimelineCacheAccount,
   syncDeckColumns,
 } from "$lib/state/timeline.svelte";
@@ -203,7 +204,9 @@ export function initTimelineLifecycle(preview: boolean): void {
   $effect(() => {
     if (preview || auth.status !== "ready") return;
     const refreshTick = () => {
-      if (document.visibilityState === "visible") refreshAutomatedTimelines();
+      if (document.visibilityState !== "visible") return;
+      if (layout.mode === "deck") refreshDueColumns();
+      else refreshSingleTimelines();
     };
     const interval = window.setInterval(refreshTick, REFRESH_INTERVAL_MS);
     return () => window.clearInterval(interval);
@@ -212,10 +215,24 @@ export function initTimelineLifecycle(preview: boolean): void {
   $effect(() => {
     if (preview || auth.status !== "ready") return;
     const columnTick = () => {
-      if (document.visibilityState === "visible") refreshDueColumns();
+      if (
+        document.visibilityState === "visible" &&
+        layout.mode === "deck"
+      ) {
+        refreshDueColumns();
+      }
     };
     const interval = window.setInterval(columnTick, COLUMN_REFRESH_TICK_MS);
     return () => window.clearInterval(interval);
+  });
+
+  $effect(() => {
+    if (preview || auth.status !== "ready") return;
+    const mode = layout.mode;
+    untrack(() => {
+      if (mode === "deck") refreshDueColumns();
+      else refreshSingleTimelines();
+    });
   });
 
   $effect(() => {

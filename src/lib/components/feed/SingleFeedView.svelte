@@ -2,7 +2,7 @@
   import { tick, untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import TimelineLoadMore from "../post/TimelineLoadMore.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
@@ -121,8 +121,8 @@
           <TimelineState message={t("timeline.empty")} />
         {:else}
           <div>
-            {#each posts as post (post.id)}
-              <PostCard {post} />
+            {#each posts as post, index (post.id)}
+              <LazyPostCard {post} eager={index < 8} />
             {/each}
           </div>
           <TimelineLoadMore singleFeed={feed} />

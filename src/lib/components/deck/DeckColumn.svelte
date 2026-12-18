@@ -2,7 +2,7 @@
   import { tick, untrack } from "svelte";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import DeckColumnHeader from "./DeckColumnHeader.svelte";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import MediaGallery from "./MediaGallery.svelte";
   import TimelineLoadMore from "../post/TimelineLoadMore.svelte";
   import TimelineState from "../post/TimelineState.svelte";
@@ -21,6 +21,7 @@
   import { actionFor } from "$lib/state/postActions.svelte";
   import { savedFeeds } from "$lib/state/savedFeeds.svelte";
   import { savedLists } from "$lib/state/savedLists.svelte";
+  import { layout } from "$lib/state/layout.svelte";
   import { settingsState } from "$lib/state/settings.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { isRendered } from "$lib/domain/visibility";
@@ -237,8 +238,13 @@
         />
       {:else}
         <div>
-          {#each posts as post (post.id)}
-            <PostCard {post} compact />
+          {#each posts as post, index (post.id)}
+            <LazyPostCard
+              {post}
+              compact
+              eager={index < 6}
+              active={layout.mode === "deck"}
+            />
           {/each}
         </div>
       {/if}

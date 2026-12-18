@@ -14,7 +14,7 @@
   import KnownFollowersDialog from "$lib/components/profile/KnownFollowersDialog.svelte";
   import MessagesView from "$lib/components/messages/MessagesView.svelte";
   import NotificationsView from "$lib/components/notifications/NotificationsView.svelte";
-  import PostCard from "$lib/components/post/PostCard.svelte";
+  import LazyPostCard from "$lib/components/post/LazyPostCard.svelte";
   import QuickFilterBar from "$lib/components/feed/QuickFilterBar.svelte";
   import PostReactionsDialog from "$lib/components/post/PostReactionsDialog.svelte";
   import EditPostDialog from "$lib/components/post/EditPostDialog.svelte";
@@ -274,8 +274,12 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
                 <TimelineState message={t("timeline.filteredEmpty")} />
               {:else}
                 <div>
-                  {#each visiblePosts as post (post.id)}
-                    <PostCard {post} />
+                  {#each visiblePosts as post, index (post.id)}
+                    <LazyPostCard
+                      {post}
+                      eager={index < 8}
+                      active={layout.mode === "single"}
+                    />
                   {/each}
                 </div>
               {/if}

@@ -368,12 +368,17 @@ export function refreshDueColumns(now = Date.now()): void {
   }
 }
 
-/** Periodic refresh used by the page timer: singles plus due columns. */
-export function refreshAutomatedTimelines(): void {
+/** Refresh only the single-layout timeline slots. */
+export function refreshSingleTimelines(): void {
   for (const key of Object.keys(slots)) {
     if (key.startsWith("column:")) continue;
     void refreshSlot(key);
   }
+}
+
+/** Periodic refresh used by the page timer: singles plus due columns. */
+export function refreshAutomatedTimelines(): void {
+  refreshSingleTimelines();
   refreshDueColumns();
 }
 

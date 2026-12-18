@@ -104,14 +104,14 @@ export function queueUnseen(state: FeedState, wirePosts: WirePost[]): void {
   const replacements = new Map<string, TimelinePost>();
   const fresh: TimelinePost[] = [];
   for (const post of wirePosts) {
-    const mapped = mapWirePost(post);
-    if (optimisticIds.has(mapped.id)) {
+    if (optimisticIds.has(post.id)) {
+      const mapped = mapWirePost(post);
       if (!replacements.has(mapped.id)) replacements.set(mapped.id, mapped);
       continue;
     }
-    if (seen.has(mapped.id)) continue;
-    seen.add(mapped.id);
-    fresh.push(mapped);
+    if (seen.has(post.id)) continue;
+    seen.add(post.id);
+    fresh.push(mapWirePost(post));
   }
   if (replacements.size > 0) {
     state.posts = state.posts.map(
