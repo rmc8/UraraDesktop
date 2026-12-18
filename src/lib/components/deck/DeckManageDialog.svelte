@@ -280,6 +280,14 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
         <h3 class="text-xs font-medium text-ink-muted">
           {t("deck.customFeeds")}
         </h3>
+        {#if savedFeeds.error && savedFeeds.items.length > 0}
+          <p class="px-1 text-xs leading-relaxed text-danger">
+            {t("deck.feedsError")}
+            {#if savedFeeds.error.detail}
+              <span>: {savedFeeds.error.detail}</span>
+            {/if}
+          </p>
+        {/if}
         {#if savedFeeds.loading && !savedFeeds.loaded}
           <p class="px-1 py-2 text-xs text-ink-faint">
             {t("deck.loadingFeeds")}

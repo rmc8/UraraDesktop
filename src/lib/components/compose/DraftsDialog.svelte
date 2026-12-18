@@ -66,21 +66,22 @@
                 : "border-line",
             )}
           >
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onclick={() => {
-                onOpenDraft(entry);
                 open = false;
+                onOpenDraft(entry);
               }}
-              class="min-w-0 flex-1 text-left"
+              class="h-auto min-w-0 flex-1 flex-col items-start justify-center gap-0.5 whitespace-normal rounded-lg px-2 py-1 text-left font-normal"
             >
               <span class="line-clamp-2 break-words text-sm text-ink">
                 {preview(entry)}
               </span>
-              <span class="mt-1 block text-xs tabular-nums text-ink-faint">
+              <span class="block text-xs tabular-nums text-ink-faint">
                 {formatRelativeTime(new Date(entry.updatedAt).toISOString())}
               </span>
-            </button>
+            </Button>
             <Button
               variant="ghost"
               size="icon-sm"
