@@ -19,7 +19,7 @@ Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAu
 - Tauri prerequisites for your OS: see <https://v2.tauri.app/start/prerequisites/>
   - macOS: Xcode Command Line Tools
   - Windows: WebView2 + MSVC build tools
-  - Linux: `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`
+  - Linux: `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libxdo-dev`, `libssl-dev`, `patchelf`, `build-essential`, `file`
 
 ## Commands
 
@@ -30,7 +30,9 @@ Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAu
 | Check frontend types | `pnpm check` |
 | Run frontend tests | `pnpm test` |
 | Build frontend | `pnpm build` |
+| Check version sync | `pnpm version:check` |
 | Build desktop bundle | `pnpm tauri build` |
+| Build desktop bundle (debug) | `pnpm tauri build --debug` |
 | Rust format check | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` |
 | Rust lint | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` |
 | Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` |
@@ -159,7 +161,7 @@ src-tauri/                    Tauri + Rust backend
 - [x] Starter pack creation dialog and saved local feed filter presets
 - [x] Repost menu with quote posting
 - [x] Replace remaining demo data in the UI with live backend data
-- [ ] Release workflows (macOS notarization, Windows signing, Linux packages)
+- [x] Release workflows (macOS notarization, Windows signing, Linux packages)
 - [x] Tablet-responsive layouts (Tauri mobile targets later)
 
 Feature gap inventory against the reference clients: `docs/feature-gaps.md`.
@@ -168,13 +170,29 @@ Feature gap inventory against the reference clients: `docs/feature-gaps.md`.
 
 Pushing a tag like `v1.2.3` triggers `.github/workflows/release.yml`, which builds
 macOS (Apple Silicon and Intel), Linux, and Windows bundles with `tauri-action`
-and publishes them to a draft GitHub Release. Keep `version` in `package.json` and
-`src-tauri/tauri.conf.json` in sync before tagging.
+and publishes them to a draft GitHub Release:
 
-Signing is optional and driven by repository secrets: `TAURI_SIGNING_PRIVATE_KEY`
-and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` for updater artifacts, and the
-`APPLE_*`/`KEYCHAIN_PASSWORD` secrets for macOS signing and notarization. Without
-them the workflow still produces unsigned draft builds.
+- macOS: `.dmg` (Apple Silicon and Intel)
+- Windows: NSIS `.exe` and `.msi`
+- Linux: `.deb`, `.rpm`, and `.AppImage`
+
+The workflow fails early if the tag does not match the version in `package.json`,
+`src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`. Run `pnpm version:check`
+locally before tagging. Keep all three versions in sync.
+
+Signing is optional and driven by repository secrets:
+
+- macOS signing and notarization: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
+  `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,
+  `KEYCHAIN_PASSWORD`
+- Windows Authenticode signing: `WINDOWS_CERTIFICATE` (base64 PFX),
+  `WINDOWS_CERTIFICATE_PASSWORD`
+- Tauri updater artifacts: `TAURI_SIGNING_PRIVATE_KEY`,
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+
+Without these secrets the workflow still produces unsigned draft builds. CI also
+runs a `desktop-build` job on Ubuntu, macOS, and Windows that compiles the app
+with `pnpm tauri build --debug --no-bundle` on every pull request.
 
 ## License
 

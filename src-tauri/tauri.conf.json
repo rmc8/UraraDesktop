@@ -27,12 +27,34 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "rmc8",
+    "homepage": "https://github.com/rmc8/UraraDesktop",
+    "copyright": "Copyright (C) 2026 rmc8",
+    "category": "SocialNetworking",
+    "shortDescription": "A feature-rich Bluesky client for desktop",
+    "longDescription": "Urara Desktop is a multi-column Bluesky / AT Protocol client built with Tauri, SvelteKit, and ATrium.",
+    "license": "GPL-3.0-or-later",
+    "licenseFile": "../LICENSE",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "net"
+      }
+    }
   }
 }

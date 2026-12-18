@@ -6,7 +6,9 @@
 | Type check | `pnpm check` |
 | Frontend tests | `pnpm test` |
 | Build frontend | `pnpm build` |
+| Check version sync | `pnpm version:check` |
 | Desktop dev (UI port 1420) | `pnpm tauri dev` |
+| Desktop build (debug) | `pnpm tauri build --debug` |
 | Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` |
 
 ## External References
@@ -38,4 +40,4 @@
 - Chat: `atproto/chat.rs` exposes reactions (`add_message_reaction` / `remove_message_reaction`), message requests (`list_convo_requests` / `accept_convo`), group create/member/name/leave procedures, and includes group chats in list/unread counts; handle-or-DID members are resolved before calls. `state/chat.svelte.ts` owns `reacting`/`actionError`, request list/accept, and group actions; `MessagesView`/`MessagesColumn` have Chats/Requests tabs, and `ChatMessageItem`, `NewGroupDialog`, `GroupSettingsDialog` drive the UI. Chat XRPC calls stay on `chat_service_did()` / `chat_group_call!` through `api_with_proxy`.
 - Rendering: `RichText.svelte` handles link/mention/tag facets; `PostEmbed`/`EmbedMedia`/`EmbedVideo`/`QuoteEmbed`/`EmbedPoll` cover embeds and external providers (`embedProviders.ts`, `externalPlayer.ts`). Standard.site actions use `standardSiteActions.svelte.ts`. Only `http`/`https` media/avatar URLs reach the frontend.
 - Profiles/notifications/search: shared `ProfileTabs.svelte` drives Posts/Media/Replies/Reposts/Likes; `notificationGroups.ts` + `NotificationFilterBar.svelte` handle grouped display and client-side filters (`all`, `mentions`, `likes`, `reposts`, `follows`) without mutating flat notification state; `navigation.svelte.ts` owns view stack and deck/column routing.
-- Keep `version` in `package.json` and `src-tauri/tauri.conf.json` in sync; identifier `com.rmc8.desktop.urara`; pnpm pinned to `12.29.0`. `../Urara` is a separate Android codebase.
+- Keep `version` in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` in sync (`pnpm version:check`); identifier `com.rmc8.desktop.urara`; pnpm pinned to `12.29.0`. `../Urara` is a separate Android codebase.
