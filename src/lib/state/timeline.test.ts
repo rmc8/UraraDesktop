@@ -4,7 +4,7 @@ const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
 
 import { auth } from "$lib/state/auth.svelte";
-import { addColumn, deck, initDeck } from "$lib/state/deck.svelte";
+import { addColumn, deck, initDeck, updateColumnSettings } from "$lib/state/deck.svelte";
 import { serializeFeedEntry } from "$lib/domain/feedCache";
 import { mapWirePost } from "$lib/domain/feedWire";
 import {
@@ -17,6 +17,7 @@ import {
   refreshColumnTimeline,
   refreshTimeline,
   removePostFromBookmarks,
+  ingestTimelinePosts,
   setTimelineCacheAccount,
   syncDeckColumns,
   timelineFor,
@@ -102,6 +103,35 @@ describe("timeline loading", () => {
     expect(timelineForColumn("following")).toBe(state);
     expect(state.status).toBe("idle");
     expect(state.posts).toEqual([]);
+  });
+
+  it("delivers stream posts only to realtime following columns", async () => {
+    invokeMock.mockResolvedValue(wirePage("old"));
+    await loadTimeline("following");
+    await loadColumnTimeline("following");
+    await loadColumnTimeline("discover");
+
+    updateColumnSettings("following", { autoRefreshSeconds: -1 });
+    syncDeckColumns(deck.columns);
+
+    ingestTimelinePosts("following", [wirePage("live").posts[0]]);
+
+    expect(timelineFor("following").pending.map((post) => post.text)).toEqual([
+      "live",
+    ]);
+    expect(
+      timelineForColumn("following").pending.map((post) => post.text),
+    ).toEqual(["live"]);
+    expect(timelineForColumn("discover").pending).toEqual([]);
+  });
+
+  it("does not stream into following columns with polling refresh", async () => {
+    invokeMock.mockResolvedValue(wirePage("old"));
+    await loadColumnTimeline("following");
+
+    ingestTimelinePosts("following", [wirePage("live").posts[0]]);
+
+    expect(timelineForColumn("following").pending).toEqual([]);
   });
 
   it("drops duplicate posts from a page before rendering keyed lists", async () => {

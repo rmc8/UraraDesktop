@@ -376,6 +376,15 @@ describe("deck columns", () => {
     });
   });
 
+  it("persists realtime refresh on a following column", () => {
+    const column = deck.columns[0];
+    updateColumnSettings(column.id, { autoRefreshSeconds: -1 });
+
+    initDeck();
+
+    expect(deck.columns[0].settings?.autoRefreshSeconds).toBe(-1);
+  });
+
   it("drops invalid saved column settings", () => {
     localStorage.setItem(
       STORAGE_KEY,

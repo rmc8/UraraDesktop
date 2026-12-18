@@ -14,6 +14,7 @@
   import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
   import Pen from "@lucide/svelte/icons/pen";
+  import Radio from "@lucide/svelte/icons/radio";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import SearchIcon from "@lucide/svelte/icons/search";
   import Settings from "@lucide/svelte/icons/settings";
@@ -52,6 +53,7 @@
   import { singleView } from "$lib/state/singleView.svelte";
   import { setThemePreference } from "$lib/state/theme.svelte";
   import { refreshAllTimelines } from "$lib/state/timeline.svelte";
+  import { openTimelineStreamDialog } from "$lib/state/timelineStream.svelte";
   import { cn } from "$lib/domain/utils";
 
   interface PaletteCommand {
@@ -189,6 +191,14 @@
         icon: RefreshCw,
         keywords: "refresh reload timelines",
         run: refreshAllTimelines,
+      },
+      {
+        id: "action-realtime-listeners",
+        label: t("realtime.listenersTitle"),
+        group: actionsGroup,
+        icon: Radio,
+        keywords: "realtime jetstream stream listeners follows live",
+        run: openTimelineStreamDialog,
       },
       {
         id: "action-layout",

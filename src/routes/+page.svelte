@@ -8,6 +8,7 @@
   import DeckAddColumnDialog from "$lib/components/deck/DeckAddColumnDialog.svelte";
   import DeckColumnSettingsDialog from "$lib/components/deck/DeckColumnSettingsDialog.svelte";
   import DeckManageDialog from "$lib/components/deck/DeckManageDialog.svelte";
+  import TimelineStreamDialog from "$lib/components/deck/TimelineStreamDialog.svelte";
   import DeckView from "$lib/components/deck/DeckView.svelte";
   import FollowListDialog from "$lib/components/profile/FollowListDialog.svelte";
   import KnownFollowersDialog from "$lib/components/profile/KnownFollowersDialog.svelte";
@@ -272,6 +273,8 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 <DeckManageDialog />
 
 <DeckColumnSettingsDialog />
+
+<TimelineStreamDialog />
 
 <FollowListDialog />
 

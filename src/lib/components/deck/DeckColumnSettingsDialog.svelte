@@ -13,6 +13,11 @@
   import { deck, setColumnTitle, updateColumnSettings } from "$lib/state/deck.svelte";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { t } from "$lib/state/i18n.svelte";
+  import {
+    openTimelineStreamDialog,
+    refreshRealtimeFollows,
+    timelineStreamState,
+  } from "$lib/state/timelineStream.svelte";
 
   const column = $derived(
     deck.columns.find((item) => item.id === deckSettingsUi.columnId) ?? null,
@@ -20,6 +25,15 @@
   const isFeed = $derived(column ? isDeckFeedColumn(column) : false);
   const isMediaColumn = $derived(
     column?.kind === "media" || column?.kind === "author-media",
+  );
+  const isRealtimeColumn = $derived(
+    column?.kind === "following" &&
+      column.settings?.autoRefreshSeconds === -1,
+  );
+  const refreshOptions = $derived<number[]>(
+    column?.kind === "following"
+      ? [-1, ...DECK_AUTO_REFRESH_OPTIONS]
+      : [...DECK_AUTO_REFRESH_OPTIONS],
   );
 
   const widthOptions: { value: DeckColumnWidth; labelKey: string }[] = [
@@ -38,6 +52,8 @@
 
   function refreshLabel(seconds: number): string {
     switch (seconds) {
+      case -1:
+        return t("deck.refreshRealtime");
       case 0:
         return t("deck.refreshOff");
       case 10:
@@ -76,7 +92,7 @@
     if (!column) return;
     updateColumnSettings(column.id, {
       autoRefreshSeconds: seconds,
-      autoRefresh: seconds > 0 ? undefined : false,
+      autoRefresh: seconds === 0 ? false : undefined,
     });
   }
 
@@ -209,13 +225,46 @@
                   setRefreshSeconds(Number(event.currentTarget.value))}
                 class="h-8 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
               >
-                {#each DECK_AUTO_REFRESH_OPTIONS as option (option)}
+                {#each refreshOptions as option (option)}
                   <option value={String(option)}>
                     {refreshLabel(option)}
                   </option>
                 {/each}
               </select>
             </label>
+            {#if isRealtimeColumn}
+              <div
+                class="flex flex-col gap-2 rounded-lg border border-line px-3 py-2 text-xs text-ink-muted"
+              >
+                <p class="leading-relaxed">{t("deck.realtimeNotice")}</p>
+                <span class="tabular-nums text-ink-faint">
+                  {t("realtime.followsCount", {
+                    count: timelineStreamState.followCount,
+                  })}
+                </span>
+                <div class="flex gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => void refreshRealtimeFollows()}
+                    class="h-8 flex-1 rounded-lg px-2 text-xs font-medium"
+                  >
+                    {t("realtime.refreshFollows")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => {
+                      closeColumnSettings();
+                      openTimelineStreamDialog();
+                    }}
+                    class="h-8 flex-1 rounded-lg px-2 text-xs font-medium"
+                  >
+                    {t("realtime.manageListeners")}
+                  </Button>
+                </div>
+              </div>
+            {/if}
             <label class="flex flex-col gap-1 text-xs text-ink-muted">
               <span>{t("deck.languageFilter")}</span>
               <input

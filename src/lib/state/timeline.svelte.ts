@@ -399,9 +399,13 @@ export function ingestTimelinePosts(
   payloadFeed: string | undefined,
   posts: WirePost[],
 ): void {
-  for (const slot of Object.values(slots)) {
+  for (const [key, slot] of Object.entries(slots)) {
     if (!matchesStreamFeed(slot.feed, payloadFeed)) continue;
     if (slot.state.status !== "ready") continue;
+    if (key.startsWith("column:")) {
+      const config = columnConfigs.get(key.slice("column:".length));
+      if (!config || config.autoRefreshSeconds !== -1) continue;
+    }
     queueUnseen(slot.state, posts);
   }
 }

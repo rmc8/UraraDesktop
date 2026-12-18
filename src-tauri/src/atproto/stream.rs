@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use atrium_api::app::bsky::graph::get_follows;
@@ -12,11 +12,13 @@ use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 use url::Url;
 
+use crate::atproto::social;
 use crate::atproto::timeline::{self, TimelinePost};
 use crate::atproto::viewer::ViewerAgent;
 
 const JETSTREAM_ENDPOINT: &str =
     "wss://jetstream.us-east.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents";
+const JETSTREAM_HOST: &str = "jetstream.us-east.bsky.network";
 /// Jetstream accepts up to 10,000 DIDs in a filter, but keep the request URL
 /// moderate and fall back to filtering the full post stream locally.
 const MAX_FILTER_DIDS: usize = 500;
@@ -44,6 +46,17 @@ pub async fn start(app: AppHandle, slot: &Mutex<Option<StreamControl>>, agent: V
     });
 }
 
+/// Replace any existing stream task with a fresh connection.
+pub async fn restart(app: AppHandle, slot: &Mutex<Option<StreamControl>>, agent: ViewerAgent) {
+    let mut guard = slot.lock().await;
+    if let Some(control) = guard.take() {
+        control.task.abort();
+    }
+    *guard = Some(StreamControl {
+        task: tokio::spawn(run(app, agent)),
+    });
+}
+
 /// Stop the stream if it is running.
 pub async fn stop(slot: &Mutex<Option<StreamControl>>) {
     if let Some(control) = slot.lock().await.take() {
@@ -56,6 +69,30 @@ pub async fn stop(slot: &Mutex<Option<StreamControl>>) {
 struct TimelinePostsEvent {
     feed: &'static str,
     posts: Vec<TimelinePost>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TimelineStreamStatusEvent {
+    id: &'static str,
+    host: &'static str,
+    status: &'static str,
+    follow_count: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+fn emit_status(app: &AppHandle, status: &'static str, follow_count: usize, error: Option<String>) {
+    let payload = TimelineStreamStatusEvent {
+        id: "jetstream",
+        host: JETSTREAM_HOST,
+        status,
+        follow_count,
+        error,
+    };
+    if let Err(error) = app.emit("timeline-stream-status", payload) {
+        eprintln!("timeline stream: failed to emit status: {error}");
+    }
 }
 
 #[derive(Deserialize)]
@@ -71,23 +108,43 @@ struct JetstreamPayload {
     rkey: Option<String>,
     collection: Option<String>,
     operation: Option<String>,
+    record: Option<serde_json::Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum StreamEvent {
+    Post { uri: String },
+    Repost { uri: String, actor: String },
 }
 
 async fn run(app: AppHandle, agent: ViewerAgent) {
     let mut backoff = RECONNECT_INITIAL;
+    let mut follow_count = 0usize;
     loop {
-        match stream_once(&app, &agent).await {
-            Ok(()) => backoff = RECONNECT_INITIAL,
-            Err(error) => eprintln!("timeline stream: {error}"),
+        emit_status(&app, "connecting", follow_count, None);
+        match stream_once(&app, &agent, &mut follow_count).await {
+            Ok(()) => {
+                backoff = RECONNECT_INITIAL;
+            }
+            Err(error) => {
+                eprintln!("timeline stream: {error}");
+                emit_status(&app, "reconnecting", follow_count, Some(error));
+                tokio::time::sleep(backoff).await;
+                backoff = (backoff * 2).min(RECONNECT_MAX);
+            }
         }
-        tokio::time::sleep(backoff).await;
-        backoff = (backoff * 2).min(RECONNECT_MAX);
     }
 }
 
-async fn stream_once(app: &AppHandle, agent: &ViewerAgent) -> Result<(), String> {
+async fn stream_once(
+    app: &AppHandle,
+    agent: &ViewerAgent,
+    follow_count: &mut usize,
+) -> Result<(), String> {
     let followed: HashSet<String> = fetch_followed_dids(agent).await?.into_iter().collect();
+    *follow_count = followed.len();
     if followed.is_empty() {
+        emit_status(app, "connected", 0, None);
         tokio::time::sleep(Duration::from_secs(60)).await;
         return Ok(());
     }
@@ -96,29 +153,34 @@ async fn stream_once(app: &AppHandle, agent: &ViewerAgent) -> Result<(), String>
     let (mut socket, _) = connect_async(url.as_str())
         .await
         .map_err(|error| format!("failed to connect: {error}"))?;
+    emit_status(app, "connected", followed.len(), None);
 
-    let mut pending = Vec::new();
-    let mut pending_set = HashSet::new();
+    let mut pending: Vec<StreamEvent> = Vec::new();
+    let mut pending_keys = HashSet::new();
     let connected_at = tokio::time::Instant::now();
 
     loop {
         if connected_at.elapsed() >= FOLLOW_REFRESH_INTERVAL {
-            flush_posts(app, agent, &mut pending, &mut pending_set).await;
+            flush_posts(app, agent, &mut pending, &mut pending_keys).await;
             return Ok(());
         }
         match tokio::time::timeout(FLUSH_INTERVAL, socket.next()).await {
             Ok(Some(Ok(Message::Text(text)))) => {
-                if let Some(uri) = parse_new_post(text.as_str(), &followed) {
-                    if pending_set.insert(uri.clone()) {
-                        pending.push(uri);
+                if let Some(event) = parse_stream_event(text.as_str(), &followed) {
+                    let key = match &event {
+                        StreamEvent::Post { uri } => format!("post:{uri}"),
+                        StreamEvent::Repost { uri, actor } => format!("repost:{actor}:{uri}"),
+                    };
+                    if pending_keys.insert(key) {
+                        pending.push(event);
                     }
                     if pending.len() >= GET_POSTS_LIMIT {
-                        flush_posts(app, agent, &mut pending, &mut pending_set).await;
+                        flush_posts(app, agent, &mut pending, &mut pending_keys).await;
                     }
                 }
             }
             Ok(Some(Ok(Message::Close(_))) | None) => {
-                flush_posts(app, agent, &mut pending, &mut pending_set).await;
+                flush_posts(app, agent, &mut pending, &mut pending_keys).await;
                 return Err("connection closed".to_string());
             }
             Ok(Some(Ok(Message::Ping(payload)))) => {
@@ -129,7 +191,7 @@ async fn stream_once(app: &AppHandle, agent: &ViewerAgent) -> Result<(), String>
             }
             Ok(Some(Ok(_))) => {}
             Ok(Some(Err(error))) => {
-                flush_posts(app, agent, &mut pending, &mut pending_set).await;
+                flush_posts(app, agent, &mut pending, &mut pending_keys).await;
                 return Err(format!("socket error: {error}"));
             }
             Err(_) => {
@@ -138,7 +200,7 @@ async fn stream_once(app: &AppHandle, agent: &ViewerAgent) -> Result<(), String>
                         return Err(format!("failed to flush: {error}"));
                     }
                 } else {
-                    flush_posts(app, agent, &mut pending, &mut pending_set).await;
+                    flush_posts(app, agent, &mut pending, &mut pending_keys).await;
                 }
             }
         }
@@ -190,6 +252,7 @@ fn build_url(followed: &HashSet<String>) -> Result<Url, String> {
     {
         let mut query = url.query_pairs_mut();
         query.append_pair("collections", "app.bsky.feed.post");
+        query.append_pair("collections", "app.bsky.feed.repost");
         query.append_pair("kinds", "commit");
         if followed.len() <= MAX_FILTER_DIDS {
             let mut dids: Vec<&String> = followed.iter().collect();
@@ -202,42 +265,112 @@ fn build_url(followed: &HashSet<String>) -> Result<Url, String> {
     Ok(url)
 }
 
-fn parse_new_post(text: &str, followed: &HashSet<String>) -> Option<String> {
+fn parse_stream_event(text: &str, followed: &HashSet<String>) -> Option<StreamEvent> {
     let message: JetstreamMessage = serde_json::from_str(text).ok()?;
     if message.message_type != "message" {
         return None;
     }
     let payload = message.payload?;
-    if payload.collection.as_deref() != Some("app.bsky.feed.post")
-        || payload.operation.as_deref() != Some("create")
-    {
+    if payload.operation.as_deref() != Some("create") {
         return None;
     }
     let did = payload.did?;
     if !followed.contains(&did) {
         return None;
     }
-    let rkey = payload.rkey?;
-    Some(format!("at://{did}/app.bsky.feed.post/{rkey}"))
+    match payload.collection.as_deref()? {
+        "app.bsky.feed.post" => {
+            let rkey = payload.rkey?;
+            Some(StreamEvent::Post {
+                uri: format!("at://{did}/app.bsky.feed.post/{rkey}"),
+            })
+        }
+        "app.bsky.feed.repost" => {
+            let record = payload.record?;
+            let uri = record
+                .get("subject")?
+                .get("uri")?
+                .as_str()?
+                .trim()
+                .to_string();
+            if !uri.starts_with("at://") {
+                return None;
+            }
+            Some(StreamEvent::Repost { uri, actor: did })
+        }
+        _ => None,
+    }
 }
 
 async fn flush_posts(
     app: &AppHandle,
     agent: &ViewerAgent,
-    pending: &mut Vec<String>,
-    pending_set: &mut HashSet<String>,
+    pending: &mut Vec<StreamEvent>,
+    pending_keys: &mut HashSet<String>,
 ) {
     if pending.is_empty() {
         return;
     }
-    let uris = std::mem::take(pending);
-    pending_set.clear();
+    let items = std::mem::take(pending);
+    pending_keys.clear();
 
-    let mut posts = Vec::new();
+    let mut uris: Vec<String> = items
+        .iter()
+        .map(|event| match event {
+            StreamEvent::Post { uri } | StreamEvent::Repost { uri, .. } => uri.clone(),
+        })
+        .collect();
+    uris.sort();
+    uris.dedup();
+
+    let mut by_uri: HashMap<String, TimelinePost> = HashMap::new();
     for chunk in uris.chunks(GET_POSTS_LIMIT) {
         match timeline::fetch_posts(agent, chunk.to_vec()).await {
-            Ok(batch) => posts.extend(batch),
+            Ok(batch) => {
+                for post in batch {
+                    by_uri.insert(post.id.clone(), post);
+                }
+            }
             Err(error) => eprintln!("timeline stream: failed to hydrate posts: {error}"),
+        }
+    }
+    if by_uri.is_empty() {
+        return;
+    }
+
+    let mut posts = Vec::new();
+    let mut seen = HashSet::new();
+    for event in items {
+        match event {
+            StreamEvent::Post { uri } => {
+                if !seen.insert(uri.clone()) {
+                    continue;
+                }
+                if let Some(post) = by_uri.get(&uri) {
+                    posts.push(post.clone());
+                }
+            }
+            StreamEvent::Repost { uri, actor } => {
+                if !seen.insert(uri.clone()) {
+                    continue;
+                }
+                let Some(post) = by_uri.get(&uri) else {
+                    continue;
+                };
+                let actor_name = social::fetch_profile(agent, &actor)
+                    .await
+                    .ok()
+                    .map(|profile| {
+                        profile
+                            .display_name
+                            .filter(|name| !name.trim().is_empty())
+                            .unwrap_or(profile.handle)
+                    })
+                    .unwrap_or(actor);
+                let mut reposted = post.clone();
+                reposted.reposted_by = Some(actor_name);
+                posts.push(reposted);
+            }
         }
     }
     if posts.is_empty() {
@@ -274,8 +407,37 @@ mod tests {
             }
         }"#;
         assert_eq!(
-            parse_new_post(text, &followed()).as_deref(),
-            Some("at://did:plc:alice/app.bsky.feed.post/3abc")
+            parse_stream_event(text, &followed()),
+            Some(StreamEvent::Post {
+                uri: "at://did:plc:alice/app.bsky.feed.post/3abc".to_string()
+            })
+        );
+    }
+
+    #[test]
+    fn parses_repost_from_followed_account() {
+        let text = r#"{
+            "$type": "message",
+            "payload": {
+                "$type": "network.bsky.jetstream.subscribeEvents#commit",
+                "did": "did:plc:alice",
+                "collection": "app.bsky.feed.repost",
+                "operation": "create",
+                "rkey": "3rep",
+                "record": {
+                    "subject": {
+                        "uri": "at://did:plc:bob/app.bsky.feed.post/3post",
+                        "cid": "bafy"
+                    }
+                }
+            }
+        }"#;
+        assert_eq!(
+            parse_stream_event(text, &followed()),
+            Some(StreamEvent::Repost {
+                uri: "at://did:plc:bob/app.bsky.feed.post/3post".to_string(),
+                actor: "did:plc:alice".to_string(),
+            })
         );
     }
 
@@ -285,10 +447,11 @@ mod tests {
             r#"{"$type":"message","payload":{"did":"did:plc:bob","collection":"app.bsky.feed.post","operation":"create","rkey":"3abc"}}"#,
             r#"{"$type":"message","payload":{"did":"did:plc:alice","collection":"app.bsky.feed.post","operation":"delete","rkey":"3abc"}}"#,
             r#"{"$type":"message","payload":{"did":"did:plc:alice","collection":"app.bsky.feed.like","operation":"create","rkey":"3abc"}}"#,
+            r#"{"$type":"message","payload":{"did":"did:plc:alice","collection":"app.bsky.feed.repost","operation":"create","rkey":"3abc"}}"#,
             r#"{"$type":"error","payload":{}}"#,
             r"not json",
         ] {
-            assert!(parse_new_post(text, &followed()).is_none(), "{text}");
+            assert!(parse_stream_event(text, &followed()).is_none(), "{text}");
         }
     }
 
@@ -300,6 +463,11 @@ mod tests {
             query
                 .iter()
                 .any(|(key, value)| key == "collections" && value == "app.bsky.feed.post")
+        );
+        assert!(
+            query
+                .iter()
+                .any(|(key, value)| key == "collections" && value == "app.bsky.feed.repost")
         );
         assert!(
             query

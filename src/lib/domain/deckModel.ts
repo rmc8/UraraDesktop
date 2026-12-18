@@ -82,7 +82,10 @@ export interface DeckColumnSettings {
   hideReposts?: boolean;
   /** Legacy boolean kept for backward compatibility; false maps to off. */
   autoRefresh?: boolean;
-  /** Refresh interval in seconds; 0 disables automatic refresh. */
+  /**
+   * Refresh interval in seconds; 0 disables automatic refresh. -1 enables
+   * realtime streaming for following columns.
+   */
   autoRefreshSeconds?: number;
   icon?: DeckColumnIconId;
   autoScrollSeconds?: number;
@@ -212,8 +215,8 @@ function sanitizeSettings(value: unknown): DeckColumnSettings | undefined {
   if (
     typeof raw.autoRefreshSeconds === "number" &&
     Number.isFinite(raw.autoRefreshSeconds) &&
-    raw.autoRefreshSeconds >= 0 &&
-    raw.autoRefreshSeconds <= 3600
+    (raw.autoRefreshSeconds === -1 ||
+      (raw.autoRefreshSeconds >= 0 && raw.autoRefreshSeconds <= 3600))
   ) {
     settings.autoRefreshSeconds = Math.round(raw.autoRefreshSeconds);
   } else if (raw.autoRefresh === false) {

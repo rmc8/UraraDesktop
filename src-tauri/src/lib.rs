@@ -1160,6 +1160,17 @@ async fn stop_following_stream(state: State<'_, AppState>) -> Result<(), AppErro
 }
 
 #[tauri::command]
+async fn restart_following_stream(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = auth_service(app.clone(), &state).await?;
+    let agent = service.viewer_agent().await?;
+    stream::restart(app, &state.stream, agent).await;
+    Ok(())
+}
+
+#[tauri::command]
 async fn get_chat_settings(state: State<'_, AppState>) -> Result<settings::ChatSettings, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -1709,7 +1720,8 @@ pub fn run() {
             follow_actor,
             unfollow_actor,
             start_following_stream,
-            stop_following_stream
+            stop_following_stream,
+            restart_following_stream
         ])
         .build(tauri::generate_context!());
 
