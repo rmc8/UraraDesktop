@@ -61,7 +61,16 @@ export interface PublishOptions {
   poll?: ComposePoll;
   langs?: string[];
   replyRestriction?: ReplyRestriction;
+  allowQuotes?: boolean;
 }
+
+export const QUOTE_RESTRICTIONS: {
+  id: boolean;
+  labelKey: string;
+}[] = [
+  { id: true, labelKey: "compose.quotesEveryone" },
+  { id: false, labelKey: "compose.quotesNobody" },
+];
 
 export const POLL_MAX_OPTIONS = 4;
 
@@ -104,6 +113,7 @@ export interface StoredDraft {
   poll?: ComposePoll | null;
   langs?: string[];
   replyRestriction?: ReplyRestriction;
+  allowQuotes?: boolean;
 }
 
 function storedImage(value: unknown): StoredDraftImage | null {
@@ -154,6 +164,8 @@ export function parseStoredDraft(raw: string | null): StoredDraft {
     )
       ? (data.replyRestriction as ReplyRestriction)
       : undefined;
+    const allowQuotes =
+      typeof data.allowQuotes === "boolean" ? data.allowQuotes : undefined;
     return {
       text: typeof data.text === "string" ? data.text : "",
       images,
@@ -163,6 +175,7 @@ export function parseStoredDraft(raw: string | null): StoredDraft {
       poll,
       langs,
       replyRestriction,
+      allowQuotes,
     };
   } catch {
     return { text: raw };

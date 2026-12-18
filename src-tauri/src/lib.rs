@@ -737,6 +737,16 @@ async fn set_pinned_post(
 }
 
 #[tauri::command]
+async fn update_profile_links(
+    links: Vec<actions::ProfileLinkInput>,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    actions::update_profile_links(&agent, &links).await
+}
+
+#[tauri::command]
 async fn mute_actor(actor: String, state: State<'_, AppState>) -> Result<(), AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -809,6 +819,7 @@ async fn create_post(
     poll: Option<actions::PollInput>,
     langs: Option<Vec<String>>,
     reply_restriction: Option<String>,
+    allow_quotes: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<actions::CreatedPost, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
@@ -823,6 +834,7 @@ async fn create_post(
         poll.as_ref(),
         langs.as_deref(),
         reply_restriction.as_deref(),
+        allow_quotes,
     )
     .await
 }
@@ -1179,6 +1191,7 @@ pub fn run() {
             toggle_standard_site_reaction,
             update_profile,
             set_pinned_post,
+            update_profile_links,
             mute_actor,
             unmute_actor,
             block_actor,

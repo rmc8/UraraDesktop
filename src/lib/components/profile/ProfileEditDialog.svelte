@@ -1,6 +1,9 @@
 <script lang="ts">
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
-  import { updateProfile } from "$lib/api/profile";
+  import Plus from "@lucide/svelte/icons/plus";
+  import X from "@lucide/svelte/icons/x";
+  import ImageCropDialog, { type CroppedImage } from "./ImageCropDialog.svelte";
+  import { updateProfile, updateProfileLinks } from "$lib/api/profile";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
@@ -40,6 +43,13 @@
   let bannerRemoved = $state(false);
   let avatarInput = $state<HTMLInputElement | null>(null);
   let bannerInput = $state<HTMLInputElement | null>(null);
+  let links = $state<
+    { uri?: string | null; cid?: string | null; url: string; title: string }[]
+  >([]);
+  let cropOpen = $state(false);
+  let cropSrc = $state<string | null>(null);
+  let cropTarget = $state<"avatar" | "banner">("avatar");
+  let cropMime = $state("image/jpeg");
   let saving = $state(false);
   let error = $state("");
 
@@ -48,6 +58,12 @@
     const current = profile;
     displayName = current?.displayName ?? "";
     description = current?.description ?? "";
+    links = (current?.links ?? []).map((link) => ({
+      uri: link.uri,
+      cid: link.cid,
+      url: link.url,
+      title: link.title ?? "",
+    }));
     avatarData = null;
     bannerData = null;
     avatarRemoved = false;
@@ -104,18 +120,46 @@
     }
     try {
       const image = await readImage(file);
-      if (kind === "avatar") {
-        avatarData = image;
-        avatarRemoved = false;
-      } else {
-        bannerData = image;
-        bannerRemoved = false;
-      }
+      cropTarget = kind;
+      cropSrc = image.preview;
+      cropMime = image.mimeType;
+      cropOpen = true;
     } catch (readError) {
       error = t("profile.editError", {
         detail: toAppError(readError, "profile").detail ?? "",
       });
     }
+  }
+
+  function applyCrop(image: CroppedImage) {
+    if (cropTarget === "avatar") {
+      avatarData = image;
+      avatarRemoved = false;
+    } else {
+      bannerData = image;
+      bannerRemoved = false;
+    }
+  }
+
+  function addLink() {
+    if (links.length >= 10) return;
+    links = [...links, { url: "", title: "" }];
+  }
+
+  function removeLink(index: number) {
+    links = links.filter((_, current) => current !== index);
+  }
+
+  function setLinkUrl(index: number, value: string) {
+    links = links.map((link, current) =>
+      current === index ? { ...link, url: value } : link,
+    );
+  }
+
+  function setLinkTitle(index: number, value: string) {
+    links = links.map((link, current) =>
+      current === index ? { ...link, title: value } : link,
+    );
   }
 
   function removeAvatar() {
@@ -146,6 +190,25 @@
         removeAvatar: avatarRemoved && !avatarData,
         removeBanner: bannerRemoved && !bannerData,
       });
+      const cleanedLinks = links
+        .map((link) => ({
+          uri: link.uri ?? undefined,
+          cid: link.cid ?? undefined,
+          url: link.url.trim(),
+          title: link.title.trim() || undefined,
+        }))
+        .filter((link) => link.url.length > 0);
+      const originalLinks = (profile?.links ?? []).map((link) => ({
+        url: link.url,
+        title: link.title ?? undefined,
+      }));
+      const nextLinks = cleanedLinks.map((link) => ({
+        url: link.url,
+        title: link.title,
+      }));
+      if (JSON.stringify(originalLinks) !== JSON.stringify(nextLinks)) {
+        await updateProfileLinks(cleanedLinks);
+      }
       await refreshSession(true);
       open = false;
       onSaved?.();
@@ -318,6 +381,66 @@
           </span>
         </label>
 
+        <section class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-ink-muted">
+              {t("profile.linksLabel")}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={saving || links.length >= 10}
+              onclick={addLink}
+              class="h-7 rounded-md px-2 text-xs text-ink-muted hover:text-ink"
+            >
+              <Plus data-icon="inline-start" />
+              {t("profile.linkAdd")}
+            </Button>
+          </div>
+          {#if links.length === 0}
+            <p class="text-xs text-ink-faint">{t("profile.linksEmpty")}</p>
+          {:else}
+            {#each links as link, index (index)}
+              <div class="flex items-start gap-2">
+                <div class="flex min-w-0 flex-1 flex-col gap-1">
+                  <Input
+                    value={link.url}
+                    oninput={(event) =>
+                      setLinkUrl(index, event.currentTarget.value)}
+                    placeholder={t("profile.linkUrlPlaceholder")}
+                    aria-label={t("profile.linkUrl")}
+                    disabled={saving}
+                    class="h-8 rounded-lg text-xs"
+                  />
+                  <Input
+                    value={link.title}
+                    oninput={(event) =>
+                      setLinkTitle(index, event.currentTarget.value)}
+                    placeholder={t("profile.linkTitlePlaceholder")}
+                    aria-label={t("profile.linkTitle")}
+                    maxlength={30}
+                    disabled={saving}
+                    class="h-8 rounded-lg text-xs"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("profile.linkRemove")}
+                  title={t("profile.linkRemove")}
+                  disabled={saving}
+                  onclick={() => removeLink(index)}
+                  class="size-8 shrink-0 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+                >
+                  <X />
+                </Button>
+              </div>
+            {/each}
+          {/if}
+        </section>
+
         {#if error}
           <p class="text-xs leading-relaxed text-danger">{error}</p>
         {/if}
@@ -349,3 +472,11 @@
     </form>
   </Dialog.Content>
 </Dialog.Root>
+
+<ImageCropDialog
+  bind:open={cropOpen}
+  src={cropSrc}
+  aspect={cropTarget === "avatar" ? "square" : "banner"}
+  mimeType={cropMime}
+  onApply={applyCrop}
+/>

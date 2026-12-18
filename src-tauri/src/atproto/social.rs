@@ -75,9 +75,23 @@ pub struct ProfileSummary {
     pub created_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pinned_post: Option<String>,
+    pub links: Vec<ProfileLinkSummary>,
     pub followers: i64,
     pub follows: i64,
     pub posts: i64,
+}
+
+/// One profile link resolved by the appview.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileLinkSummary {
+    pub uri: String,
+    pub cid: String,
+    pub url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// A feed generator created or saved by an actor.
@@ -254,6 +268,31 @@ fn map_profile_summary(profile: ProfileViewDetailed) -> ProfileSummary {
         pronouns: profile.pronouns,
         created_at: profile.created_at.map(|date| date.as_str().to_string()),
         pinned_post: profile.pinned_post.map(|reference| reference.data.uri),
+        links: profile
+            .links
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|link| {
+                let Object { data, .. } = link;
+                let url = data.url.trim().to_string();
+                if !(url.starts_with("https://") || url.starts_with("http://")) {
+                    return None;
+                }
+                let cid = serde_json::to_value(&data.cid)
+                    .ok()
+                    .and_then(|value| value.as_str().map(str::to_string))?;
+                Some(ProfileLinkSummary {
+                    uri: data.uri,
+                    cid,
+                    url,
+                    title: data
+                        .title
+                        .map(|value| value.trim().to_string())
+                        .filter(|value| !value.is_empty()),
+                    icon: data.icon.filter(|url| is_http_url(url)),
+                })
+            })
+            .collect(),
         followers: profile.followers_count.unwrap_or(0),
         follows: profile.follows_count.unwrap_or(0),
         posts: profile.posts_count.unwrap_or(0),

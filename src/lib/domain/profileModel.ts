@@ -23,6 +23,14 @@ export function isProfileExtrasTab(tab: ProfileTab): tab is ProfileExtrasTab {
   return tab === "feeds" || tab === "lists" || tab === "starterPacks";
 }
 
+export interface ProfileLinkSummary {
+  uri: string;
+  cid: string;
+  url: string;
+  title?: string | null;
+  icon?: string | null;
+}
+
 export interface ProfileSummary {
   did: string;
   handle: string;
@@ -37,6 +45,7 @@ export interface ProfileSummary {
   pronouns?: string | null;
   createdAt?: string | null;
   pinnedPost?: string | null;
+  links?: ProfileLinkSummary[];
   followers: number;
   follows: number;
   posts: number;

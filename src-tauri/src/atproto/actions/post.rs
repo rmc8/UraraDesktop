@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 const POLL_COLLECTION: &str = "tech.tokimeki.poll.poll";
 const THREADGATE_COLLECTION: &str = "app.bsky.feed.threadgate";
+const POSTGATE_COLLECTION: &str = "app.bsky.feed.postgate";
 const REPLY_RESTRICTIONS: [&str; 4] = ["everyone", "following", "mentioned", "nobody"];
 const POLL_OPTIONS_MIN: usize = 2;
 const POLL_OPTIONS_MAX: usize = 4;
@@ -342,6 +343,23 @@ pub(super) fn validate_langs(langs: Option<&[String]>) -> Result<Vec<String>, St
     Ok(cleaned)
 }
 
+pub(super) fn build_postgate_record(post_uri: &str) -> Result<Unknown, String> {
+    let mut value = serde_json::Map::new();
+    value.insert("$type".into(), serde_json::json!(POSTGATE_COLLECTION));
+    value.insert(
+        "createdAt".into(),
+        serde_json::json!(Datetime::now().as_str()),
+    );
+    value.insert("post".into(), serde_json::json!(post_uri));
+    value.insert(
+        "embeddingRules".into(),
+        serde_json::json!([{"$type": "app.bsky.feed.postgate#disableRule"}]),
+    );
+    serde_json::Value::Object(value)
+        .try_into_unknown()
+        .map_err(|error| error.to_string())
+}
+
 pub(super) fn build_threadgate_record(
     post_uri: &str,
     reply_restriction: &str,
@@ -580,6 +598,7 @@ pub async fn create_post(
     poll: Option<&PollInput>,
     langs: Option<&[String]>,
     reply_restriction: Option<&str>,
+    allow_quotes: Option<bool>,
 ) -> Result<CreatedPost, AppError> {
     let text = text.trim();
     if images.len() > MAX_POST_IMAGES {
@@ -679,6 +698,36 @@ pub async fn create_post(
             }
         };
         if let Err(error) = agent.create_record(gate_input.into()).await {
+            let _ = super::delete_own_record(agent, &post_uri, POST_COLLECTION).await;
+            return Err(AppError::Compose(error));
+        }
+    }
+    if reply_root.is_none() && allow_quotes == Some(false) {
+        let postgate_result = (|| -> Result<create_record::InputData, String> {
+            let collection = Nsid::new(POSTGATE_COLLECTION.into()).map_err(|e| e.to_string())?;
+            let record = build_postgate_record(&post_uri)?;
+            let rkey = post_uri
+                .rsplit('/')
+                .next()
+                .ok_or_else(|| "missing post rkey".to_string())?;
+            let rkey = RecordKey::new(rkey.to_string()).map_err(|e| e.to_string())?;
+            Ok(create_record::InputData {
+                collection,
+                record,
+                repo: did.clone().into(),
+                rkey: Some(rkey),
+                swap_commit: None,
+                validate: None,
+            })
+        })();
+        let postgate_input = match postgate_result {
+            Ok(input) => input,
+            Err(error) => {
+                let _ = super::delete_own_record(agent, &post_uri, POST_COLLECTION).await;
+                return Err(AppError::Compose(error));
+            }
+        };
+        if let Err(error) = agent.create_record(postgate_input.into()).await {
             let _ = super::delete_own_record(agent, &post_uri, POST_COLLECTION).await;
             return Err(AppError::Compose(error));
         }

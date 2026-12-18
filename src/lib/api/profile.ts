@@ -53,3 +53,14 @@ export function updateProfile(input: UpdateProfileInput): Promise<void> {
 export function setPinnedPost(uri: string | null): Promise<string | null> {
   return invoke<string | null>("set_pinned_post", { uri });
 }
+
+export interface ProfileLinkInput {
+  uri?: string | null;
+  cid?: string | null;
+  url: string;
+  title?: string;
+}
+
+export function updateProfileLinks(links: ProfileLinkInput[]): Promise<void> {
+  return invoke("update_profile_links", { links });
+}

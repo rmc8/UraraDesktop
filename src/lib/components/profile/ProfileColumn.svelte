@@ -272,6 +272,31 @@
               {profile.description}
             </p>
           {/if}
+          {#if profile.links && profile.links.length > 0}
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              {#each profile.links as link (link.uri)}
+                <button
+                  type="button"
+                  onclick={(event) => void openExternalLink(event, link.url)}
+                  title={link.url}
+                  class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-panel-2 px-2 py-0.5 text-xs text-ink transition-colors hover:border-line-strong hover:text-brand"
+                >
+                  {#if link.icon}
+                    <img
+                      src={link.icon}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      class="size-3 shrink-0 rounded-sm object-contain"
+                    />
+                  {/if}
+                  <span class="truncate">
+                    {link.title?.trim() || link.url}
+                  </span>
+                </button>
+              {/each}
+            </div>
+          {/if}
 
           {#if joinedDate || profile.pronouns}
             <div

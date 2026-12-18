@@ -16,6 +16,7 @@ export interface CreatePostInput {
   poll?: ComposePollPayload | null;
   langs?: string[];
   replyRestriction?: ReplyRestriction;
+  allowQuotes?: boolean;
 }
 
 export function createPost(input: CreatePostInput): Promise<CreatedPost> {
@@ -31,6 +32,9 @@ export function createPost(input: CreatePostInput): Promise<CreatedPost> {
   }
   if (input.replyRestriction) {
     args.replyRestriction = input.replyRestriction;
+  }
+  if (typeof input.allowQuotes === "boolean") {
+    args.allowQuotes = input.allowQuotes;
   }
   if (input.poll) {
     args.poll = { options: input.poll.options, endsAt: input.poll.endsAt };

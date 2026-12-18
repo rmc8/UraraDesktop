@@ -79,6 +79,25 @@ describe("search state", () => {
     expect(invokeMock).not.toHaveBeenCalled();
   });
 
+  it("passes active filters to search_posts", async () => {
+    invokeMock.mockResolvedValue({ posts: [wirePost], actors: [], cursor: null });
+    searchState.filters.since = "2026-01-01";
+    searchState.filters.lang = "ja";
+    searchState.filters.author = "@alice.test";
+
+    await runSearch("hello");
+
+    expect(invokeMock).toHaveBeenCalledWith("search_posts", {
+      query: "hello",
+      cursor: null,
+      filters: {
+        since: "2026-01-01",
+        lang: "ja",
+        author: "alice.test",
+      },
+    });
+  });
+
   it("discards a stale response when another search starts", async () => {
     let resolveFirst!: (value: unknown) => void;
     invokeMock.mockImplementationOnce(

@@ -1,12 +1,16 @@
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import FilePen from "@lucide/svelte/icons/file-pen";
+  import Film from "@lucide/svelte/icons/film";
   import ImagePlus from "@lucide/svelte/icons/image-plus";
   import ListChecks from "@lucide/svelte/icons/list-checks";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Plus from "@lucide/svelte/icons/plus";
+  import SmilePlus from "@lucide/svelte/icons/smile-plus";
   import X from "@lucide/svelte/icons/x";
   import DraftsDialog from "./DraftsDialog.svelte";
+  import EmojiPicker from "./EmojiPicker.svelte";
+  import GifPicker from "./GifPicker.svelte";
   import PostAvatar from "../post/PostAvatar.svelte";
   import { Avatar, AvatarFallback } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
@@ -19,6 +23,7 @@
     LANGUAGE_OPTIONS,
     POLL_DURATIONS,
     POLL_MAX_OPTIONS,
+    QUOTE_RESTRICTIONS,
     REPLY_RESTRICTIONS,
     type ComposeImage,
     type ComposeMode,
@@ -76,6 +81,7 @@
   let submitting = $state(false);
   let error = $state<AppError | null>(null);
   let fileInput = $state<HTMLInputElement | null>(null);
+  let textInput = $state<HTMLTextAreaElement | null>(null);
   let threadRoot = $state<PostRef | null>(null);
   let threadParent = $state<PostRef | null>(null);
   let threadActive = $state(false);
@@ -83,7 +89,10 @@
   let pollOptions = $state<string[]>(["", ""]);
   let pollDuration = $state<PollDuration>("1d");
   let replyRestriction = $state<ReplyRestriction>("everyone");
+  let allowQuotes = $state(true);
   let postLang = $state("");
+  let emojiOpen = $state(false);
+  let gifOpen = $state(false);
   let appliedPostDefaults = false;
   let restoring = $state(false);
   let draftId = $state("");
@@ -196,6 +205,7 @@
         : null,
       langs: postLang ? [postLang] : [],
       replyRestriction,
+      allowQuotes,
     };
   }
 
@@ -231,6 +241,7 @@
       stored.replyRestriction ??
       settingsState.postInteraction?.replyRestriction ??
       "everyone";
+    allowQuotes = stored.allowQuotes ?? true;
     postLang = stored.langs?.[0] ?? "";
     error = null;
     imageError = null;
@@ -379,6 +390,19 @@
     return comma >= 0 ? result.slice(comma + 1) : result;
   }
 
+  async function insertAtCursor(value: string) {
+    const element = textInput;
+    const start = element?.selectionStart ?? draft.length;
+    const end = element?.selectionEnd ?? draft.length;
+    const next = draft.slice(0, start) + value + draft.slice(end);
+    if ([...next].length > maxLength) return;
+    draft = next;
+    await tick();
+    textInput?.focus();
+    const position = start + value.length;
+    textInput?.setSelectionRange(position, position);
+  }
+
   function setPollOption(index: number, value: string) {
     pollOptions = pollOptions.map((option, current) =>
       current === index ? value : option,
@@ -405,7 +429,10 @@
     threadActive = false;
     replyRestriction =
       settingsState.postInteraction?.replyRestriction ?? "everyone";
+    allowQuotes = true;
     postLang = "";
+    emojiOpen = false;
+    gifOpen = false;
     draftId = newDraftId();
     onSubmitted?.();
   }
@@ -440,6 +467,7 @@
           ? {
               langs: postLang ? [postLang] : undefined,
               replyRestriction,
+              allowQuotes,
             }
           : {}),
       });
@@ -512,6 +540,7 @@
         </div>
       {/if}
       <Textarea
+        bind:ref={textInput}
         bind:value={draft}
         rows={2}
         disabled={submitting}
@@ -595,6 +624,21 @@
           {/if}
         </div>
       {/if}
+      {#if emojiOpen}
+        <div class="mt-2">
+          <EmojiPicker onpick={(emoji) => void insertAtCursor(emoji)} />
+        </div>
+      {/if}
+      {#if gifOpen}
+        <div class="mt-2">
+          <GifPicker
+            onpick={(url) => {
+              void insertAtCursor(url);
+              gifOpen = false;
+            }}
+          />
+        </div>
+      {/if}
       {#if images.length > 0}
         <div class="mt-2 grid grid-cols-2 gap-2">
           {#each images as image (image.id)}
@@ -663,6 +707,21 @@
             </select>
           </label>
           <label class="flex items-center gap-2">
+            <span>{t("compose.allowQuotes")}</span>
+            <select
+              value={allowQuotes ? "true" : "false"}
+              disabled={submitting}
+              aria-label={t("compose.allowQuotes")}
+              onchange={(event) =>
+                (allowQuotes = event.currentTarget.value === "true")}
+              class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+            >
+              {#each QUOTE_RESTRICTIONS as option (option.id)}
+                <option value={String(option.id)}>{t(option.labelKey)}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="flex items-center gap-2">
             <span>{t("compose.language")}</span>
             <select
               value={postLang}
@@ -687,6 +746,48 @@
           class="hidden"
           onchange={onFiles}
         />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={submitting}
+          onclick={() => {
+            emojiOpen = !emojiOpen;
+            gifOpen = false;
+          }}
+          aria-pressed={emojiOpen}
+          aria-label={t("compose.emoji")}
+          title={t("compose.emoji")}
+          class={cn(
+            "size-8 rounded-lg hover:bg-panel-2",
+            emojiOpen
+              ? "bg-brand-soft text-brand hover:text-brand"
+              : "text-ink-faint hover:text-ink",
+          )}
+        >
+          <SmilePlus />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={submitting}
+          onclick={() => {
+            gifOpen = !gifOpen;
+            emojiOpen = false;
+          }}
+          aria-pressed={gifOpen}
+          aria-label={t("compose.gif")}
+          title={t("compose.gif")}
+          class={cn(
+            "size-8 rounded-lg hover:bg-panel-2",
+            gifOpen
+              ? "bg-brand-soft text-brand hover:text-brand"
+              : "text-ink-faint hover:text-ink",
+          )}
+        >
+          <Film />
+        </Button>
         <Button
           type="button"
           variant="ghost"
