@@ -1,33 +1,29 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import {
+  completeOAuth,
+  currentAccount as fetchCurrentAccount,
+  listAccounts,
+  listenOAuthCallback,
+  logout,
+  passwordLogin as requestPasswordLogin,
+  refreshSession as requestSessionRefresh,
+  removeAccount as requestRemoveAccount,
+  startOAuth,
+  switchAccount as requestSwitchAccount,
+  type UnlistenFn,
+} from "$lib/api/auth";
+import { openUrl } from "$lib/api/opener";
+import type {
+  AccountSummary,
+  AuthStatus,
+  OAuthCallbackPayload,
+} from "$lib/domain/authModel";
 import { toAppError, type AppError } from "$lib/domain/errors";
 
-export interface AccountSummary {
-  did: string;
-  handle: string;
-  displayName?: string | null;
-  avatar?: string | null;
-  description?: string | null;
-}
-
-interface OAuthCallbackPayload {
-  code: string | null;
-  state: string | null;
-  iss: string | null;
-  error: string | null;
-  errorDescription: string | null;
-}
-
-export type AuthStatus =
-  | "idle"
-  | "restoring"
-  | "starting"
-  | "waiting"
-  | "exchanging"
-  | "signingIn"
-  | "ready"
-  | "error";
+export type {
+  AccountSummary,
+  AuthStatus,
+  OAuthCallbackPayload,
+} from "$lib/domain/authModel";
 
 export type AuthErrorState = AppError;
 
@@ -50,7 +46,7 @@ export const accountList = $state<{ items: AccountSummary[] }>({
 export async function loadAccounts(): Promise<void> {
   if (!isTauriRuntime()) return;
   try {
-    accountList.items = await invoke<AccountSummary[]>("list_accounts");
+    accountList.items = await listAccounts();
   } catch {
     // Keep the last known list; the account dialog still shows errors.
   }
@@ -137,9 +133,7 @@ async function handleCallback(payload: OAuthCallbackPayload): Promise<void> {
   auth.error = null;
 
   try {
-    const account = await invoke<AccountSummary>("oauth_complete", {
-      callback: payload,
-    });
+    const account = await completeOAuth(payload);
     pendingPreviousAccount = null;
     auth.account = account;
     auth.status = "ready";
@@ -158,9 +152,7 @@ async function restoreAccount(): Promise<void> {
     auth.status = "restoring";
   }
   try {
-    const account = await invoke<AccountSummary | null>(
-      "oauth_current_account",
-    );
+    const account = await fetchCurrentAccount();
     if (account) {
       auth.account = account;
       auth.status = "ready";
@@ -182,8 +174,8 @@ export async function initAuthListener(): Promise<void> {
 
   listenerSetup = (async () => {
     try {
-      unlisten = await listen<OAuthCallbackPayload>("oauth-callback", (event) => {
-        void handleCallback(event.payload);
+      unlisten = await listenOAuthCallback((payload) => {
+        void handleCallback(payload);
       });
       await restoreAccount();
     } catch (error) {
@@ -209,7 +201,7 @@ export async function signIn(): Promise<void> {
   auth.error = null;
 
   try {
-    const authorizationUrl = await invoke<string>("oauth_start");
+    const authorizationUrl = await startOAuth();
     auth.status = "waiting";
     await openUrl(authorizationUrl);
   } catch (error) {
@@ -236,14 +228,11 @@ export async function signInWithPassword(
   auth.error = null;
 
   try {
-    const account = await invoke<AccountSummary>("password_login", {
-      identifier,
-      password,
-    });
+    const account = await requestPasswordLogin(identifier, password);
     if (flow !== passwordFlow) {
       if (previous) {
         try {
-          await invoke("switch_account", { did: previous.did });
+          await requestSwitchAccount(previous.did);
         } catch {
           // Keep the local session if reverting the backend fails.
         }
@@ -268,7 +257,7 @@ export async function switchAccount(did: string): Promise<void> {
   const previousStatus = auth.status;
   auth.error = null;
   try {
-    const account = await invoke<AccountSummary>("switch_account", { did });
+    const account = await requestSwitchAccount(did);
     auth.account = account;
     auth.status = "ready";
     auth.selection += 1;
@@ -286,7 +275,7 @@ export async function removeAccount(did: string): Promise<void> {
   if (!isTauriRuntime()) return;
   auth.error = null;
   try {
-    await invoke("remove_account", { did });
+    await requestRemoveAccount(did);
     if (auth.account?.did === did) {
       auth.account = null;
       auth.status = "idle";
@@ -301,7 +290,7 @@ export async function refreshSession(silent = false): Promise<void> {
   if (!isTauriRuntime()) return;
   if (!silent) auth.error = null;
   try {
-    const account = await invoke<AccountSummary>("refresh_session");
+    const account = await requestSessionRefresh();
     auth.account = account;
     await loadAccounts();
   } catch (error) {
@@ -315,7 +304,7 @@ export async function signOut(): Promise<void> {
   passwordFlow += 1;
   try {
     if (isTauriRuntime()) {
-      await invoke("oauth_logout");
+      await logout();
     }
   } catch (error) {
     fail(error, "revoke");

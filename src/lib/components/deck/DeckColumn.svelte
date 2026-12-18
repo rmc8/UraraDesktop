@@ -183,7 +183,7 @@
           onclick={revealPending}
           class="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-xs font-medium text-ink transition-colors hover:bg-panel-2"
         >
-          <ArrowUp class="size-3.5" aria-hidden="true" />
+          <ArrowUp aria-hidden="true" />
           {t("timeline.newPosts", { count: pendingCount })}
         </button>
       </div>

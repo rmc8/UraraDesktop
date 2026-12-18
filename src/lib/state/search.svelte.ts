@@ -1,39 +1,16 @@
-import { invoke } from "@tauri-apps/api/core";
+import { searchActors, searchPosts } from "$lib/api/search";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { registerColumnState } from "$lib/state/columnRegistry";
 import { toAppError, type AppError } from "$lib/domain/errors";
-import { mapWirePost, type WireTimelinePage } from "$lib/domain/feedWire";
-import type { TimelinePost } from "$lib/domain/post";
+import { mapWirePost } from "$lib/domain/feedWire";
+import type { SearchState, SearchStatus, SearchTab } from "$lib/domain/searchModel";
 
-export type SearchTab = "posts" | "people";
-export type SearchStatus = "idle" | "loading" | "ready" | "error";
-
-export interface ActorResult {
-  did: string;
-  handle: string;
-  displayName?: string | null;
-  avatar?: string | null;
-  description?: string | null;
-}
-
-export interface SearchState {
-  query: string;
-  submitted: string;
-  tab: SearchTab;
-  status: SearchStatus;
-  posts: TimelinePost[];
-  postsCursor: string | null;
-  actors: ActorResult[];
-  actorsCursor: string | null;
-  loadingMore: boolean;
-  error: AppError | null;
-  loadMoreError: AppError | null;
-}
-
-interface WireActorSearchPage {
-  actors: ActorResult[];
-  cursor?: string | null;
-}
+export type {
+  ActorResult,
+  SearchState,
+  SearchStatus,
+  SearchTab,
+} from "$lib/domain/searchModel";
 
 function emptySearchState(): SearchState {
   return {
@@ -139,11 +116,8 @@ async function runSearchInto(
 
   try {
     const [postsPage, actorsPage] = await Promise.all([
-      invoke<WireTimelinePage>("search_posts", { query: q, cursor: null }),
-      invoke<WireActorSearchPage>("search_actors", {
-        query: q,
-        cursor: null,
-      }),
+      searchPosts(q, null),
+      searchActors(q, null),
     ]);
     if (
       id !== currentRequestId(state) ||
@@ -188,10 +162,7 @@ async function loadMoreInto(
 
   try {
     if (tab === "posts") {
-      const page = await invoke<WireTimelinePage>("search_posts", {
-        query: q,
-        cursor,
-      });
+      const page = await searchPosts(q, cursor);
       if (
         id !== currentRequestId(state) ||
         auth.status !== "ready" ||
@@ -206,10 +177,7 @@ async function loadMoreInto(
       state.posts = [...state.posts, ...next];
       state.postsCursor = page.cursor ?? null;
     } else {
-      const page = await invoke<WireActorSearchPage>("search_actors", {
-        query: q,
-        cursor,
-      });
+      const page = await searchActors(q, cursor);
       if (
         id !== currentRequestId(state) ||
         auth.status !== "ready" ||

@@ -24,7 +24,7 @@
   import PostCard from "../post/PostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
   import TimelineState from "../post/TimelineState.svelte";
-  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { openUrl } from "$lib/api/opener";
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
@@ -242,7 +242,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
 <main class="flex min-w-0 flex-1">
   <section class="flex min-w-0 flex-1 flex-col border-r border-line">
     <header class="flex h-11 shrink-0 items-center border-b border-line bg-canvas">
-      <div class="mx-auto flex h-full w-full max-w-[720px] items-center gap-1 px-4">
+      <div class="mx-auto flex h-full w-full max-w-content items-center gap-1 px-6">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -253,7 +253,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
         >
           <ArrowLeft />
         </Button>
-        <h1 class="text-sm font-medium">{t("profile.title")}</h1>
+        <h1 class="text-sm font-semibold">{t("profile.title")}</h1>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -275,7 +275,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
     </header>
 
     <div class="flex-1 overflow-y-auto">
-      <div class="mx-auto w-full max-w-[720px]">
+      <div class="mx-auto w-full max-w-content">
         {#if !isTauriRuntime() ||
           (auth.status !== "ready" && !isAuthInProgress())}
           <TimelineState message={t("timeline.signedOut")} />
@@ -336,7 +336,7 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                 >
                   <div class="min-w-0">
                     <h2
-                      class="truncate text-xl font-medium leading-tight text-ink"
+                      class="truncate text-xl font-semibold leading-tight text-ink"
                     >
                       {displayName}
                     </h2>

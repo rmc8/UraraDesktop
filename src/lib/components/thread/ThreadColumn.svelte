@@ -10,8 +10,8 @@
   import {
     loadThreadColumn,
     threadColumnState,
-    type ThreadReply,
   } from "$lib/state/thread.svelte";
+  import type { ThreadReply } from "$lib/domain/threadModel";
 
   let {
     column,
@@ -102,7 +102,7 @@
         </div>
       {/if}
     {:else}
-      <TimelineState message={t("thread.error", { detail: "" })} />
+      <TimelineState message={t("thread.unavailable")} />
     {/if}
   </div>
 </div>

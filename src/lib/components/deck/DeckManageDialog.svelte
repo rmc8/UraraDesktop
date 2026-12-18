@@ -61,7 +61,7 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
               type="button"
               aria-label={t("deck.dragColumn")}
               title={t("deck.dragColumn")}
-              class="grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink active:cursor-grabbing"
+              class="grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink active:cursor-grabbing"
               onpointerdown={(event) =>
                 startManageColumnDrag(event, column.id)}
             >
@@ -80,7 +80,7 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
               aria-label={t("deck.moveUp")}
               title={t("deck.moveUp")}
               onclick={() => moveColumn(column.id, -1)}
-              class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+              class="size-7 rounded-md text-ink-faint hover:bg-panel-2 hover:text-ink"
             >
               <ChevronUp />
             </Button>
@@ -91,7 +91,7 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
               aria-label={t("deck.moveDown")}
               title={t("deck.moveDown")}
               onclick={() => moveColumn(column.id, 1)}
-              class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+              class="size-7 rounded-md text-ink-faint hover:bg-panel-2 hover:text-ink"
             >
               <ChevronDown />
             </Button>
@@ -101,7 +101,7 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
               aria-label={t("deck.settingsTitle")}
               title={t("deck.settingsTitle")}
               onclick={() => openColumnFromManage(column.id)}
-              class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+              class="size-7 rounded-md text-ink-faint hover:bg-panel-2 hover:text-ink"
             >
               <SlidersHorizontal />
             </Button>
@@ -111,7 +111,7 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
               aria-label={t("deck.remove")}
               title={t("deck.remove")}
               onclick={() => removeColumn(column.id)}
-              class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-danger"
+              class="size-7 rounded-md text-ink-faint hover:bg-panel-2 hover:text-danger"
             >
               <Trash2 />
             </Button>

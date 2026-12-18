@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { openUrl } from "$lib/api/opener";
   import { isTauriRuntime } from "$lib/state/auth.svelte";
   import { openProfileView, openSearchView } from "$lib/state/navigation.svelte";
   import type { PostFacet } from "$lib/domain/post";

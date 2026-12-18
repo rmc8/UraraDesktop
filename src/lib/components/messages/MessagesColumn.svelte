@@ -17,9 +17,8 @@
     loadMoreConvos,
     loadMoreMessages,
     sendChatMessage,
-    type ChatMember,
-    type ConvoSummary,
   } from "$lib/state/chat.svelte";
+  import type { ChatMember, ConvoSummary } from "$lib/domain/chatModel";
   import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
@@ -189,9 +188,7 @@
                     {convo.lastText ?? ""}
                   </span>
                   {#if convo.unreadCount > 0}
-                    <span
-                      class="min-w-5 shrink-0 rounded-full bg-brand-soft px-1.5 text-center font-mono text-[10px] leading-5 tabular-nums text-brand"
-                    >
+                    <span class="shrink-0 font-mono text-xs tabular-nums text-ink-muted">
                       {convo.unreadCount > 99 ? "99+" : convo.unreadCount}
                     </span>
                   {/if}
@@ -220,7 +217,7 @@
     </div>
   {:else}
     <div
-      class="flex h-11 shrink-0 items-center gap-2 border-b border-line bg-canvas px-2"
+      class="flex h-11 shrink-0 items-center gap-2 border-b border-line bg-canvas px-4"
     >
       <Button
         variant="ghost"
@@ -289,14 +286,14 @@
                   class={cn(
                     "max-w-[85%] rounded-xl border px-3 py-2 text-sm leading-relaxed",
                     own
-                      ? "rounded-br-sm border-brand/20 bg-brand-soft text-ink"
+                      ? "rounded-br-sm border-line bg-panel text-ink"
                       : "rounded-bl-sm border-line bg-panel-2 text-ink",
                   )}
                 >
                   <p class="whitespace-pre-wrap break-words">
                     {message.text}
                   </p>
-                  <p class="mt-1 text-[10px] tabular-nums text-ink-faint">
+                  <p class="mt-1 text-xs tabular-nums text-ink-faint">
                     {formatRelativeTime(message.sentAt)}
                   </p>
                 </div>
@@ -316,7 +313,7 @@
 
       <form
         onsubmit={submitMessage}
-        class="shrink-0 border-t border-line bg-canvas px-3 py-2.5"
+        class="shrink-0 border-t border-line bg-canvas px-4 py-3"
       >
         <div class="flex items-center gap-2">
           <Input

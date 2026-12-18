@@ -18,8 +18,8 @@
   role="tablist"
   aria-label={t("profile.tabsLabel")}
   class={cn(
-    "flex items-center gap-1 overflow-x-auto border-b border-line px-3",
-    compact ? "px-2" : "px-4",
+    "flex items-center gap-1 overflow-x-auto border-b border-line",
+    compact ? "px-1" : "px-3",
   )}
 >
   {#each profileTabs as item (item)}

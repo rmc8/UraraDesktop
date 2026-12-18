@@ -1,15 +1,13 @@
-import { invoke } from "@tauri-apps/api/core";
+import { getFollowList } from "$lib/api/follows";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+import type { ActorResult } from "$lib/domain/actorModel";
 import { toAppError, type AppError } from "$lib/domain/errors";
-import type { ActorResult } from "$lib/state/search.svelte";
+import type { FollowListStatus, FollowTab } from "$lib/domain/followModel";
 
-export type FollowTab = "follows" | "followers";
-export type FollowListStatus = "idle" | "loading" | "ready" | "error";
-
-interface WireActorPage {
-  actors: ActorResult[];
-  cursor?: string | null;
-}
+export type {
+  FollowListStatus,
+  FollowTab,
+} from "$lib/domain/followModel";
 
 export const followListState = $state<{
   open: boolean;
@@ -35,9 +33,6 @@ export const followListState = $state<{
 
 let requestId = 0;
 
-function commandFor(tab: FollowTab): string {
-  return tab === "follows" ? "get_follows" : "get_followers";
-}
 
 export function openFollowList(
   actor: string,
@@ -79,10 +74,7 @@ export async function loadFollowList(): Promise<void> {
   const selection = auth.selection;
   followListState.status = "loading";
   try {
-    const page = await invoke<WireActorPage>(commandFor(tab), {
-      actor,
-      cursor: null,
-    });
+    const page = await getFollowList(tab, actor, null);
     if (
       id !== requestId ||
       auth.status !== "ready" ||
@@ -119,10 +111,7 @@ export async function loadMoreFollowList(): Promise<void> {
   followListState.loadingMore = true;
   followListState.loadMoreError = null;
   try {
-    const page = await invoke<WireActorPage>(commandFor(tab), {
-      actor,
-      cursor,
-    });
+    const page = await getFollowList(tab, actor, cursor);
     if (
       id !== requestId ||
       auth.status !== "ready" ||

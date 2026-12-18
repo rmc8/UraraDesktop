@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { toggleStandardSiteReaction } from "$lib/api/standardSite";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import type { StandardSiteInfo } from "$lib/domain/post";
@@ -81,11 +81,11 @@ export async function toggleStandardSite(info: StandardSiteInfo): Promise<void> 
     error: null,
   });
   try {
-    const uri = await invoke<string | null>("toggle_standard_site_reaction", {
-      subjectUri: info.subjectUri,
-      publication: info.kind === "publication",
-      currentUri: current.reactionUri,
-    });
+    const uri = await toggleStandardSiteReaction(
+      info.subjectUri,
+      info.kind === "publication",
+      current.reactionUri,
+    );
     if (auth.status !== "ready" || auth.selection !== selection) return;
     update(info.subjectUri, {
       reacted: Boolean(uri),

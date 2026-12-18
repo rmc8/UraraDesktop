@@ -24,13 +24,13 @@
 
 {#if record}
   <div class="overflow-hidden rounded-xl border border-line bg-panel-2/60">
-    <div class="p-3.5">
+    <div class="p-4">
       <button
         type="button"
         onclick={openQuoted}
         class="group flex w-full items-center gap-2 text-left"
       >
-        <PostAvatar author={record.author} class="size-5 text-[10px]" />
+        <PostAvatar author={record.author} class="size-5 text-xs" />
         <span
           class="min-w-0 truncate text-sm font-medium text-ink group-hover:underline"
         >
@@ -56,7 +56,7 @@
       {/if}
     </div>
     {#if record.media}
-      <div class="px-3.5 pb-3.5">
+      <div class="px-4 pb-4">
         <EmbedMedia embed={record.media} compact />
       </div>
     {/if}

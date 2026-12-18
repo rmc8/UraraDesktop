@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+export type { UnlistenFn } from "@tauri-apps/api/event";
 import type { WirePost, WireTimelinePage } from "$lib/domain/feedWire";
 import type { TimelineFeed } from "$lib/domain/timelineFeed";
 

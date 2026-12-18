@@ -14,8 +14,8 @@
   import {
     loadThread,
     threadState,
-    type ThreadReply,
   } from "$lib/state/thread.svelte";
+  import type { ThreadReply } from "$lib/domain/threadModel";
 
   let { uri }: { uri: string } = $props();
 
@@ -39,54 +39,56 @@
 
 <main class="flex min-w-0 flex-1">
   <section class="flex min-w-0 flex-1 flex-col border-r border-line">
-    <header
-      class="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-canvas px-2"
-    >
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("profile.back")}
-        title={t("profile.back")}
-        onclick={goBack}
-        class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink"
+    <header class="flex h-11 shrink-0 items-center border-b border-line bg-canvas">
+      <div
+        class="mx-auto flex h-full w-full max-w-content items-center gap-1 px-6"
       >
-        <ArrowLeft />
-      </Button>
-      <h1 class="text-sm font-medium">{t("thread.title")}</h1>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("post.reply")}
-        title={t("post.reply")}
-        disabled={!threadState.focus?.cid || auth.status !== "ready"}
-        onclick={() => {
-          if (threadState.focus) openReply(threadState.focus);
-        }}
-        class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-      >
-        <Reply />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("common.refresh")}
-        title={t("common.refresh")}
-        disabled={threadState.status === "loading" ||
-          !isTauriRuntime() ||
-          auth.status !== "ready"}
-        onclick={() => void loadThread(uri, true)}
-        class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-      >
-        {#if threadState.status === "loading"}
-          <LoaderCircle class="animate-spin" />
-        {:else}
-          <RefreshCw />
-        {/if}
-      </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("profile.back")}
+          title={t("profile.back")}
+          onclick={goBack}
+          class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink"
+        >
+          <ArrowLeft />
+        </Button>
+        <h1 class="text-sm font-semibold">{t("thread.title")}</h1>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("post.reply")}
+          title={t("post.reply")}
+          disabled={!threadState.focus?.cid || auth.status !== "ready"}
+          onclick={() => {
+            if (threadState.focus) openReply(threadState.focus);
+          }}
+          class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        >
+          <Reply />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("common.refresh")}
+          title={t("common.refresh")}
+          disabled={threadState.status === "loading" ||
+            !isTauriRuntime() ||
+            auth.status !== "ready"}
+          onclick={() => void loadThread(uri, true)}
+          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        >
+          {#if threadState.status === "loading"}
+            <LoaderCircle class="animate-spin" />
+          {:else}
+            <RefreshCw />
+          {/if}
+        </Button>
+      </div>
     </header>
 
     <div class="flex-1 overflow-y-auto">
-      <div class="mx-auto w-full max-w-[720px]">
+      <div class="mx-auto w-full max-w-content">
         {#if !isTauriRuntime() ||
           (auth.status !== "ready" && !isAuthInProgress())}
           <TimelineState message={t("timeline.signedOut")} />
@@ -126,7 +128,7 @@
             </div>
           {/if}
         {:else}
-          <TimelineState message={t("thread.error", { detail: "" })} />
+          <TimelineState message={t("thread.unavailable")} />
         {/if}
       </div>
     </div>

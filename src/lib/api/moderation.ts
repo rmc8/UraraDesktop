@@ -1,0 +1,29 @@
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  BlockedActor,
+  ModerationActor,
+} from "$lib/domain/moderationModel";
+
+export function listMutes(): Promise<ModerationActor[]> {
+  return invoke<ModerationActor[]>("list_mutes");
+}
+
+export function listBlocks(): Promise<BlockedActor[]> {
+  return invoke<BlockedActor[]>("list_blocks");
+}
+
+export function muteActor(actor: string): Promise<void> {
+  return invoke("mute_actor", { actor });
+}
+
+export function unmuteActor(actor: string): Promise<void> {
+  return invoke("unmute_actor", { actor });
+}
+
+export function blockActor(did: string): Promise<string> {
+  return invoke<string>("block_actor", { did });
+}
+
+export function unblockActor(blockUri: string): Promise<void> {
+  return invoke("unblock_actor", { blockUri });
+}

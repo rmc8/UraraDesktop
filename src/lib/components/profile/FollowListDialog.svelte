@@ -9,8 +9,8 @@
     loadFollowList,
     loadMoreFollowList,
     setFollowTab,
-    type FollowTab,
   } from "$lib/state/followList.svelte";
+  import type { FollowTab } from "$lib/domain/followModel";
   import { t } from "$lib/state/i18n.svelte";
   import { navigate } from "$lib/state/navigation.svelte";
 
@@ -31,7 +31,7 @@
   <button
     type="button"
     onclick={() => openActor(actor.did)}
-    class="flex w-full items-start gap-3 border-b border-line px-5 py-3.5 text-left transition-colors hover:bg-panel-2/60"
+    class="flex w-full items-start gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-panel-2/60"
   >
     {#if actor.avatar}
       <img

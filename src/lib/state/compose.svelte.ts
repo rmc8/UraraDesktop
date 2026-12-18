@@ -1,5 +1,12 @@
-import { invoke } from "@tauri-apps/api/core";
+import { createPost } from "$lib/api/compose";
+import { getPostThread } from "$lib/api/thread";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+import type {
+  ComposeImage,
+  ComposeMode,
+  PostRef,
+  PublishOptions,
+} from "$lib/domain/composeModel";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import { nav } from "$lib/state/navigation.svelte";
 import {
@@ -18,32 +25,12 @@ import {
   refreshAllTimelines,
 } from "$lib/state/timeline.svelte";
 
-export type ComposeMode = "new" | "reply" | "quote";
-
-export interface PostRef {
-  uri: string;
-  cid: string;
-}
-
-/** Base64-encoded image attachment passed to the `create_post` command. */
-export interface ComposeImage {
-  data: string;
-  mimeType: string;
-  alt: string;
-  width?: number;
-  height?: number;
-}
-
-export interface PublishOptions {
-  images?: ComposeImage[];
-  replyRoot?: PostRef;
-  replyParent?: PostRef;
-}
-
-interface WireThreadRef {
-  focus: { id: string; cid?: string };
-  parents: { id: string; cid?: string }[];
-}
+export type {
+  ComposeImage,
+  ComposeMode,
+  PostRef,
+  PublishOptions,
+} from "$lib/domain/composeModel";
 
 export const composeState = $state<{
   open: boolean;
@@ -146,9 +133,7 @@ async function resolveReply(
   post: TimelinePost,
 ): Promise<{ root: PostRef; parent: PostRef }> {
   const parent = postRef(post);
-  const view = await invoke<WireThreadRef>("get_post_thread", {
-    uri: post.id,
-  });
+  const view = await getPostThread(post.id);
   const rootPost = view.parents[0] ?? view.focus;
   return { root: postRef(rootPost), parent };
 }
@@ -192,7 +177,7 @@ export async function publishPost(
     if (auth.status !== "ready" || auth.selection !== selection) {
       throw composeError("account changed");
     }
-    const created = await invoke<PostRef>("create_post", {
+    const created = await createPost({
       text: trimmed,
       replyRoot: replyRoot ?? null,
       replyParent: replyParent ?? null,

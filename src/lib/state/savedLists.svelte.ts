@@ -1,14 +1,9 @@
-import { invoke } from "@tauri-apps/api/core";
+import { listSavedLists } from "$lib/api/savedLists";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
+import type { SavedListSummary } from "$lib/domain/savedModel";
 
-export interface SavedListSummary {
-  uri: string;
-  name: string;
-  avatar?: string | null;
-  description?: string | null;
-  creatorHandle?: string | null;
-}
+export type { SavedListSummary } from "$lib/domain/savedModel";
 
 export const savedLists = $state<{
   items: SavedListSummary[];
@@ -32,7 +27,7 @@ export async function loadSavedLists(force = false): Promise<void> {
   savedLists.error = null;
 
   try {
-    const items = await invoke<SavedListSummary[]>("list_saved_lists");
+    const items = await listSavedLists();
     if (auth.selection !== selection) return;
     savedLists.items = items;
     savedLists.loaded = true;

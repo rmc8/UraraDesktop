@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { NotificationItem } from "$lib/state/notifications.svelte";
+import type { NotificationItem } from "$lib/domain/notificationModel";
 import {
   filterNotifications,
   groupNotifications,

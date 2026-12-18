@@ -62,13 +62,31 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --container-content: 720px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 22px;
+  --radius-4xl: 26px;
+}
+
+@utility keycap {
+  display: inline-flex;
+  height: 1.5rem;
+  min-width: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.375rem;
+  border: 1px solid var(--u-line);
+  border-radius: 0.375rem;
+  background-color: var(--u-panel);
+  color: var(--u-ink-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1;
 }
 
 :root {
@@ -97,7 +115,7 @@
   --u-ink-faint: #736b5f;
   --u-line: #e3dcd0;
   --u-line-strong: #d2c7b6;
-  --u-brand: #2d7a73;
+  --u-brand: #2b756e;
   --u-brand-ink: #f6fbfa;
   --u-brand-soft: #dcefeb;
   --u-sun: #dd9a5b;
@@ -111,7 +129,7 @@
   --card-foreground: #24211c;
   --popover: #fffdf9;
   --popover-foreground: #24211c;
-  --primary: #2d7a73;
+  --primary: #2b756e;
   --primary-foreground: #f6fbfa;
   --secondary: #efeae1;
   --secondary-foreground: #24211c;
@@ -122,8 +140,8 @@
   --destructive: #c05a4b;
   --border: #e3dcd0;
   --input: #e3dcd0;
-  --ring: #2d7a73;
-  --chart-1: #2d7a73;
+  --ring: #2b756e;
+  --chart-1: #2b756e;
   --chart-2: #6fb9b1;
   --chart-3: #dd9a5b;
   --chart-4: #b7a58e;
@@ -131,26 +149,26 @@
   --radius: 0.75rem;
   --sidebar: #fbf9f5;
   --sidebar-foreground: #24211c;
-  --sidebar-primary: #2d7a73;
+  --sidebar-primary: #2b756e;
   --sidebar-primary-foreground: #f6fbfa;
   --sidebar-accent: #dcefeb;
   --sidebar-accent-foreground: #225e58;
   --sidebar-border: #e3dcd0;
-  --sidebar-ring: #2d7a73;
+  --sidebar-ring: #2b756e;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Urara palette */
-  --u-canvas: #121417;
-  --u-panel: #181c21;
-  --u-panel-2: #1e232a;
-  --u-ink: #eef0f2;
-  --u-ink-muted: #9aa3ad;
-  --u-ink-faint: #87919d;
-  --u-line: #272d36;
-  --u-line-strong: #36404c;
+  /* Urara palette (warm graphite night) */
+  --u-canvas: #12110f;
+  --u-panel: #181614;
+  --u-panel-2: #201d19;
+  --u-ink: #eee8dd;
+  --u-ink-muted: #b0a79a;
+  --u-ink-faint: #968d80;
+  --u-line: #2b2722;
+  --u-line-strong: #3d3832;
   --u-brand: #73d2c8;
   --u-brand-ink: #0b1f1d;
   --u-brand-soft: #19312f;
@@ -159,36 +177,36 @@
   --u-shadow-panel: 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 32px -12px rgb(0 0 0 / 0.5);
 
   /* shadcn-svelte theme aligned with the Urara palette */
-  --background: #121417;
-  --foreground: #eef0f2;
-  --card: #1e232a;
-  --card-foreground: #eef0f2;
-  --popover: #1e232a;
-  --popover-foreground: #eef0f2;
+  --background: #12110f;
+  --foreground: #eee8dd;
+  --card: #201d19;
+  --card-foreground: #eee8dd;
+  --popover: #201d19;
+  --popover-foreground: #eee8dd;
   --primary: #73d2c8;
   --primary-foreground: #0b1f1d;
-  --secondary: #262c35;
-  --secondary-foreground: #eef0f2;
-  --muted: #262c35;
-  --muted-foreground: #9aa3ad;
-  --accent: #2a333c;
-  --accent-foreground: #eef0f2;
+  --secondary: #28231f;
+  --secondary-foreground: #eee8dd;
+  --muted: #28231f;
+  --muted-foreground: #b0a79a;
+  --accent: #2e2924;
+  --accent-foreground: #eee8dd;
   --destructive: #e07a6c;
-  --border: #272d36;
-  --input: #303845;
+  --border: #2b2722;
+  --input: #332e28;
   --ring: #73d2c8;
   --chart-1: #73d2c8;
   --chart-2: #3f8f88;
   --chart-3: #e6ac74;
   --chart-4: #8d97a8;
   --chart-5: #c9d1da;
-  --sidebar: #181c21;
-  --sidebar-foreground: #eef0f2;
+  --sidebar: #181614;
+  --sidebar-foreground: #eee8dd;
   --sidebar-primary: #73d2c8;
   --sidebar-primary-foreground: #0b1f1d;
   --sidebar-accent: #19312f;
   --sidebar-accent-foreground: #9fe3da;
-  --sidebar-border: #272d36;
+  --sidebar-border: #2b2722;
   --sidebar-ring: #73d2c8;
 }
 
@@ -203,9 +221,21 @@ body {
   color: var(--u-ink);
   font-family: var(--font-sans);
   font-feature-settings: "cv11", "ss01";
+  line-height: 1.5;
   line-break: strict;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+:root[lang="ja"] body,
+:root[lang="zh"] body,
+:root[lang="ko"] body {
+  line-height: 1.65;
+}
+
+:root[lang="ko"] body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 h1,

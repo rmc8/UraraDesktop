@@ -25,7 +25,7 @@
 </script>
 
 <aside
-  class="hidden h-full w-[336px] shrink-0 flex-col gap-4 overflow-y-auto px-6 py-5 lg:flex"
+  class="hidden h-full w-80 shrink-0 flex-col gap-4 overflow-y-auto px-4 py-4 lg:flex"
 >
   <form onsubmit={submitSearch} class="relative shrink-0">
     <Search
@@ -39,7 +39,7 @@
       class="h-10 rounded-lg border-line bg-panel-2 pl-9 pr-14 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
     />
     <kbd
-      class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-[5px] border border-line bg-panel px-1.5 py-0.5 font-mono text-xs leading-none text-ink-faint"
+      class="keycap pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
     >
       ⌘K
     </kbd>
@@ -67,9 +67,7 @@
             <span>{t(shortcut.labelKey)}</span>
             <span class="flex items-center gap-1">
               {#each shortcut.keys as key}
-                <kbd
-                  class="inline-flex h-6 min-w-6 items-center justify-center rounded-[5px] border border-line bg-panel px-1.5 font-mono text-xs text-ink-faint"
-                >
+                <kbd class="keycap">
                   {key}
                 </kbd>
               {/each}

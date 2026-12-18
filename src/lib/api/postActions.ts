@@ -1,0 +1,29 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export function likePost(uri: string, cid: string): Promise<string> {
+  return invoke<string>("like_post", { uri, cid });
+}
+
+export function unlikePost(uri: string): Promise<void> {
+  return invoke("unlike_post", { uri });
+}
+
+export function repostPost(uri: string, cid: string): Promise<string> {
+  return invoke<string>("repost_post", { uri, cid });
+}
+
+export function unrepostPost(uri: string): Promise<void> {
+  return invoke("unrepost_post", { uri });
+}
+
+export function bookmarkPost(uri: string, cid: string): Promise<void> {
+  return invoke("bookmark_post", { uri, cid });
+}
+
+export function unbookmarkPost(uri: string): Promise<void> {
+  return invoke("unbookmark_post", { uri });
+}
+
+export function deletePost(uri: string): Promise<void> {
+  return invoke("delete_post", { uri });
+}

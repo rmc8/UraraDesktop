@@ -29,12 +29,14 @@ import { addColumn, deck, hasColumnKind, hasFeedColumn, hasTargetColumn, openPro
   import {
     loadSavedFeeds,
     savedFeeds,
-    type SavedFeedSummary,
   } from "$lib/state/savedFeeds.svelte";
+  import type {
+    SavedFeedSummary,
+    SavedListSummary,
+  } from "$lib/domain/savedModel";
   import {
     loadSavedLists,
     savedLists,
-    type SavedListSummary,
   } from "$lib/state/savedLists.svelte";
 
   let {

@@ -48,7 +48,7 @@ import { deck, moveColumn, removeColumn } from "$lib/state/deck.svelte";
       <GripVertical />
     </button>
   {/if}
-  <h2 class="min-w-0 flex-1 truncate text-sm font-medium">{title}</h2>
+  <h2 class="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
   {#if count !== null && count !== undefined}
     <span class="font-mono text-xs tabular-nums text-ink-faint">
       {count}

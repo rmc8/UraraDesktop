@@ -1,6 +1,6 @@
 <script lang="ts">
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
-  import { invoke } from "@tauri-apps/api/core";
+  import { updateProfile } from "$lib/api/profile";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
@@ -134,19 +134,17 @@
     saving = true;
     error = "";
     try {
-      await invoke("update_profile", {
-        input: {
-          displayName: displayName.trim(),
-          description: description.trim(),
-          avatar: avatarData
-            ? { data: avatarData.data, mimeType: avatarData.mimeType }
-            : null,
-          banner: bannerData
-            ? { data: bannerData.data, mimeType: bannerData.mimeType }
-            : null,
-          removeAvatar: avatarRemoved && !avatarData,
-          removeBanner: bannerRemoved && !bannerData,
-        },
+      await updateProfile({
+        displayName: displayName.trim(),
+        description: description.trim(),
+        avatar: avatarData
+          ? { data: avatarData.data, mimeType: avatarData.mimeType }
+          : null,
+        banner: bannerData
+          ? { data: bannerData.data, mimeType: bannerData.mimeType }
+          : null,
+        removeAvatar: avatarRemoved && !avatarData,
+        removeBanner: bannerRemoved && !bannerData,
       });
       await refreshSession(true);
       open = false;
@@ -292,7 +290,7 @@
             class="h-9 rounded-lg"
           />
           <span
-            class="self-end font-mono text-[10px] tabular-nums"
+            class="self-end font-mono text-xs tabular-nums"
             class:text-danger={nameLength > maxDisplayName}
             class:text-ink-faint={nameLength <= maxDisplayName}
           >
@@ -312,7 +310,7 @@
             class="min-h-24 rounded-lg"
           />
           <span
-            class="self-end font-mono text-[10px] tabular-nums"
+            class="self-end font-mono text-xs tabular-nums"
             class:text-danger={descriptionLength > maxDescription}
             class:text-ink-faint={descriptionLength <= maxDescription}
           >

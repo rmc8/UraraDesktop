@@ -312,6 +312,7 @@ export const pt = {
   "thread.loading": "Carregando conversa…",
   "thread.replies": "Respostas",
   "thread.error": "Não foi possível carregar a conversa: {detail}",
+  "thread.unavailable": "Esta conversa não está disponível",
   "profile.message": "Mensagem",
   "profile.standardSite": "Artigos no Standard.site",
   "messages.empty": "Nenhuma conversa ainda",

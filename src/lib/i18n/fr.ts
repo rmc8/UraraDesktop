@@ -312,6 +312,7 @@ export const fr = {
   "thread.loading": "Chargement du fil…",
   "thread.replies": "Réponses",
   "thread.error": "Impossible de charger le fil : {detail}",
+  "thread.unavailable": "Ce fil n'est pas disponible",
   "profile.message": "Message",
   "profile.standardSite": "Articles sur Standard.site",
   "messages.empty": "Aucune conversation pour le moment",

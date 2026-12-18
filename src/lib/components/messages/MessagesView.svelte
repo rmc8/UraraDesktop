@@ -15,9 +15,8 @@
     loadMoreConvos,
     loadMoreMessages,
     sendChatMessage,
-    type ChatMember,
-    type ConvoSummary,
   } from "$lib/state/chat.svelte";
+  import type { ChatMember, ConvoSummary } from "$lib/domain/chatModel";
   import { t } from "$lib/state/i18n.svelte";
   import { formatRelativeTime } from "$lib/domain/time";
   import { cn } from "$lib/domain/utils";
@@ -93,13 +92,11 @@
 {/snippet}
 
 <main class="flex min-w-0 flex-1">
-  <section
-    class="flex w-[320px] min-w-[320px] shrink-0 flex-col border-r border-line"
-  >
+  <section class="flex w-80 min-w-80 shrink-0 flex-col border-r border-line">
     <header
       class="flex h-11 shrink-0 items-center justify-between border-b border-line bg-canvas px-4"
     >
-      <h1 class="text-sm font-medium">{t("nav.messages")}</h1>
+      <h1 class="text-sm font-semibold">{t("nav.messages")}</h1>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -109,7 +106,7 @@
           !isTauriRuntime() ||
           auth.status !== "ready"}
         onclick={() => void loadConvos(true)}
-        class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+        class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
       >
         {#if chatState.status === "loading"}
           <LoaderCircle class="animate-spin" />
@@ -165,9 +162,7 @@
                     {convo.lastText ?? ""}
                   </span>
                   {#if convo.unreadCount > 0}
-                    <span
-                      class="min-w-5 shrink-0 rounded-full bg-brand-soft px-1.5 text-center font-mono text-[10px] leading-5 tabular-nums text-brand"
-                    >
+                    <span class="shrink-0 font-mono text-xs tabular-nums text-ink-muted">
                       {convo.unreadCount > 99 ? "99+" : convo.unreadCount}
                     </span>
                   {/if}
@@ -198,36 +193,38 @@
 
   <section class="flex min-w-0 flex-1 flex-col">
     {#if selectedConvo}
-      <header
-        class="flex h-11 shrink-0 items-center gap-2 border-b border-line bg-canvas px-4"
-      >
-        {@render memberAvatar(activeMember, "size-7")}
-        <div class="min-w-0 flex-1 leading-tight">
-          <h2 class="truncate text-sm font-medium">
-            {memberName(activeMember)}
-          </h2>
-          {#if activeMember}
-            <p class="truncate text-xs text-ink-faint">
-              @{activeMember.handle}
-            </p>
-          {/if}
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("common.refresh")}
-          title={t("common.refresh")}
-          disabled={chatState.messagesStatus === "loading" ||
-            chatState.messagesStatus === "error"}
-          onclick={() => void loadMessages(selectedConvo.id, true)}
-          class="size-7 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+      <header class="flex h-11 shrink-0 items-center border-b border-line bg-canvas">
+        <div
+          class="mx-auto flex h-full w-full max-w-content items-center gap-2 px-6"
         >
-          {#if chatState.messagesStatus === "loading"}
-            <LoaderCircle class="animate-spin" />
-          {:else}
-            <RefreshCw />
-          {/if}
-        </Button>
+          {@render memberAvatar(activeMember, "size-7")}
+          <div class="min-w-0 flex-1 leading-tight">
+            <h2 class="truncate text-sm font-semibold">
+              {memberName(activeMember)}
+            </h2>
+            {#if activeMember}
+              <p class="truncate text-xs text-ink-faint">
+                @{activeMember.handle}
+              </p>
+            {/if}
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("common.refresh")}
+            title={t("common.refresh")}
+            disabled={chatState.messagesStatus === "loading" ||
+              chatState.messagesStatus === "error"}
+            onclick={() => void loadMessages(selectedConvo.id, true)}
+            class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          >
+            {#if chatState.messagesStatus === "loading"}
+              <LoaderCircle class="animate-spin" />
+            {:else}
+              <RefreshCw />
+            {/if}
+          </Button>
+        </div>
       </header>
 
       {#if chatState.messagesStatus === "idle" ||
@@ -243,7 +240,7 @@
       {:else}
         <div bind:this={messageScroll} class="flex-1 overflow-y-auto">
           <div
-            class="mx-auto flex w-full max-w-[720px] flex-col gap-2 px-5 py-4"
+            class="mx-auto flex w-full max-w-content flex-col gap-2 px-6 py-4"
           >
             {#if chatState.messagesCursor}
               <Button
@@ -272,14 +269,14 @@
                     class={cn(
                       "max-w-[75%] rounded-xl border px-3 py-2 text-sm leading-relaxed",
                       own
-                        ? "rounded-br-sm border-brand/20 bg-brand-soft text-ink"
+                        ? "rounded-br-sm border-line bg-panel text-ink"
                         : "rounded-bl-sm border-line bg-panel-2 text-ink",
                     )}
                   >
                     <p class="whitespace-pre-wrap break-words">
                       {message.text}
                     </p>
-                    <p class="mt-1 text-[10px] tabular-nums text-ink-faint">
+                    <p class="mt-1 text-xs tabular-nums text-ink-faint">
                       {formatRelativeTime(message.sentAt)}
                     </p>
                   </div>
@@ -299,11 +296,9 @@
 
         <form
           onsubmit={submitMessage}
-          class="shrink-0 border-t border-line bg-canvas px-4 py-3"
+          class="shrink-0 border-t border-line bg-canvas px-6 py-3"
         >
-          <div
-            class="mx-auto flex w-full max-w-[720px] items-center gap-2"
-          >
+          <div class="mx-auto flex w-full max-w-content items-center gap-2">
             <Input
               bind:value={draft}
               placeholder={t("messages.placeholder")}
@@ -323,7 +318,7 @@
             </Button>
           </div>
           {#if chatState.sendError}
-            <p class="mx-auto mt-1 max-w-[720px] text-xs text-danger">
+            <p class="mx-auto mt-1 max-w-content text-xs text-danger">
               {t("messages.sendError", {
                 detail: chatState.sendError.detail ?? "",
               })}

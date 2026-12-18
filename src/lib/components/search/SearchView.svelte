@@ -13,8 +13,8 @@
     loadMoreSearch,
     runSearch,
     searchState,
-    type SearchTab,
   } from "$lib/state/search.svelte";
+  import type { SearchTab } from "$lib/domain/searchModel";
 
   const activeCursor = $derived(
     searchState.tab === "posts"
@@ -90,7 +90,7 @@
   <button
     type="button"
     onclick={() => navigate({ kind: "profile", actor: actor.did })}
-    class="flex w-full items-start gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-panel-2/60"
+    class="flex w-full items-start gap-3 border-b border-line px-6 py-4 text-left transition-colors hover:bg-panel-2/60"
   >
     {#if actor.avatar}
       <img
@@ -121,7 +121,7 @@
 <main class="flex min-w-0 flex-1">
   <section class="flex min-w-0 flex-1 flex-col border-r border-line">
     <header class="shrink-0 border-b border-line bg-canvas">
-      <div class="mx-auto w-full max-w-[720px] px-6 py-3">
+      <div class="mx-auto w-full max-w-content px-6 py-3">
         <form
           onsubmit={(event) => {
             event.preventDefault();
@@ -181,7 +181,7 @@
     </header>
 
     <div class="flex-1 overflow-y-auto">
-      <div class="mx-auto w-full max-w-[720px]">
+      <div class="mx-auto w-full max-w-content">
         {#if !isTauriRuntime() ||
           (auth.status !== "ready" && !isAuthInProgress())}
           <TimelineState message={t("timeline.signedOut")} />

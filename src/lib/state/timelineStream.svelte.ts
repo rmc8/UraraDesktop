@@ -1,8 +1,8 @@
-import type { UnlistenFn } from "@tauri-apps/api/event";
 import {
   listenTimelinePosts,
   startFollowingStream as invokeStartStream,
   stopFollowingStream as invokeStopStream,
+  type UnlistenFn,
 } from "$lib/api/timeline";
 import { isTauriRuntime } from "$lib/state/auth.svelte";
 import { ingestTimelinePosts } from "$lib/state/timeline.svelte";

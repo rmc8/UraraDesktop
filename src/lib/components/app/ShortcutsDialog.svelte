@@ -22,9 +22,7 @@
           <span class="min-w-0 truncate">{t(item.labelKey)}</span>
           <span class="flex shrink-0 items-center gap-1">
             {#each item.keys as key}
-              <kbd
-                class="inline-flex h-6 min-w-6 items-center justify-center rounded-[5px] border border-line bg-panel-2 px-1.5 font-mono text-xs text-ink-faint"
-              >
+              <kbd class="keycap">
                 {key}
               </kbd>
             {/each}

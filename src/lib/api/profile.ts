@@ -31,3 +31,21 @@ export function followActor(did: string): Promise<string> {
 export function unfollowActor(uri: string): Promise<void> {
   return invoke("unfollow_actor", { uri });
 }
+
+export interface ProfileImageUpload {
+  data: string;
+  mimeType: string;
+}
+
+export interface UpdateProfileInput {
+  displayName: string;
+  description: string;
+  avatar: ProfileImageUpload | null;
+  banner: ProfileImageUpload | null;
+  removeAvatar: boolean;
+  removeBanner: boolean;
+}
+
+export function updateProfile(input: UpdateProfileInput): Promise<void> {
+  return invoke("update_profile", { input });
+}

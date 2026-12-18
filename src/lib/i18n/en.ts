@@ -312,6 +312,7 @@ export const en = {
   "thread.loading": "Loading thread…",
   "thread.replies": "Replies",
   "thread.error": "Couldn't load the thread: {detail}",
+  "thread.unavailable": "This thread isn't available",
   "profile.message": "Message",
   "profile.standardSite": "Articles on Standard.site",
   "messages.empty": "No conversations yet",

@@ -1,36 +1,20 @@
-import { invoke } from "@tauri-apps/api/core";
+import { getPostThread } from "$lib/api/thread";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { registerColumnState } from "$lib/state/columnRegistry";
-import { toAppError, type AppError } from "$lib/domain/errors";
-import { mapWirePost, type WirePost } from "$lib/domain/feedWire";
-import type { TimelinePost } from "$lib/domain/post";
+import { toAppError } from "$lib/domain/errors";
+import { mapWirePost } from "$lib/domain/feedWire";
+import type {
+  ThreadReply,
+  ThreadState,
+  ThreadStatus,
+  WireThreadReply,
+} from "$lib/domain/threadModel";
 
-interface WireThreadReply {
-  post: WirePost;
-  replies: WireThreadReply[];
-}
-
-interface WireThreadView {
-  focus: WirePost;
-  parents: WirePost[];
-  replies: WireThreadReply[];
-}
-
-export interface ThreadReply {
-  post: TimelinePost;
-  replies: ThreadReply[];
-}
-
-export type ThreadStatus = "idle" | "loading" | "ready" | "error";
-
-export interface ThreadState {
-  uri: string | null;
-  status: ThreadStatus;
-  focus: TimelinePost | null;
-  parents: TimelinePost[];
-  replies: ThreadReply[];
-  error: AppError | null;
-}
+export type {
+  ThreadReply,
+  ThreadState,
+  ThreadStatus,
+} from "$lib/domain/threadModel";
 
 function emptyThreadState(): ThreadState {
   return {
@@ -105,7 +89,7 @@ async function fetchThreadInto(
   state.error = null;
 
   try {
-    const page = await invoke<WireThreadView>("get_post_thread", { uri });
+    const page = await getPostThread(uri);
     if (
       auth.status !== "ready" ||
       auth.selection !== selection ||

@@ -6,7 +6,7 @@
   import Tag from "@lucide/svelte/icons/tag";
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
-  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { openUrl } from "$lib/api/opener";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
   import PostCard from "../post/PostCard.svelte";
@@ -198,7 +198,7 @@
               </span>
             {/if}
             <div class="min-w-0 flex-1 pt-0.5">
-              <h2 class="truncate text-sm font-medium">{displayName}</h2>
+              <h2 class="truncate text-sm font-semibold">{displayName}</h2>
               {#if hasDisplayName}
                 <p class="truncate text-xs text-ink-faint">
                   @{profile.handle}
@@ -328,7 +328,7 @@
       {#if profileSlot.standardSite.length > 0}
         <div class="border-b border-line px-4 py-3">
           <div class="mb-1.5 flex items-center gap-1.5 text-xs text-ink-muted">
-            <StandardSiteLogo class="size-3.5 text-brand" />
+            <StandardSiteLogo class="size-4 text-brand" />
             <span class="font-medium text-ink">{t("profile.standardSite")}</span>
           </div>
           <div class="flex flex-col gap-1">

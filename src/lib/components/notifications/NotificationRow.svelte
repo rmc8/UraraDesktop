@@ -29,7 +29,7 @@
   onclick={() => onopen(group)}
   class={[
     "flex w-full items-start border-b border-line text-left transition-colors hover:bg-panel-2/60",
-    compact ? "gap-2.5 px-4 py-3" : "gap-3 px-5 py-4",
+    compact ? "gap-2.5 px-4 py-3" : "gap-3 px-6 py-4",
   ]}
 >
   <span

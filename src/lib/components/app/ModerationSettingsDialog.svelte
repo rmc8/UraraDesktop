@@ -11,9 +11,11 @@
     moderationUi,
     unblockActor,
     unmuteActor,
-    type BlockedActor,
-    type ModerationActor,
   } from "$lib/state/moderation.svelte";
+  import type {
+    BlockedActor,
+    ModerationActor,
+  } from "$lib/domain/moderationModel";
 
   let pendingKey = $state<string | null>(null);
   let actionError = $state("");
@@ -134,7 +136,7 @@
                     size="sm"
                     disabled={pendingKey !== null}
                     onclick={() => void unmute(actor)}
-                    class="h-8 shrink-0 rounded-lg border-line px-3 text-xs text-ink hover:bg-panel-2"
+                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
                   >
                     {t("moderation.unmute")}
                   </Button>
@@ -182,7 +184,7 @@
                     size="sm"
                     disabled={pendingKey !== null}
                     onclick={() => void unblock(block)}
-                    class="h-8 shrink-0 rounded-lg border-line px-3 text-xs text-ink hover:bg-panel-2"
+                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
                   >
                     {t("moderation.unblock")}
                   </Button>

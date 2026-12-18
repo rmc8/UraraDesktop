@@ -28,8 +28,8 @@
     signInWithPassword,
     signOut,
     switchAccount,
-    type AccountSummary,
   } from "$lib/state/auth.svelte";
+  import type { AccountSummary } from "$lib/domain/authModel";
   import { t } from "$lib/state/i18n.svelte";
 
   let { plain = false }: { plain?: boolean } = $props();

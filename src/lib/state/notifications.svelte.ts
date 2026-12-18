@@ -1,34 +1,18 @@
-import { invoke } from "@tauri-apps/api/core";
+import {
+  getNotifications,
+  getUnreadCount,
+  updateNotificationsSeen,
+} from "$lib/api/notifications";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
-import { mapWireAuthor, type WireAuthor } from "$lib/domain/feedWire";
+import { mapWireAuthor } from "$lib/domain/feedWire";
 import type { NotificationFilter } from "$lib/domain/notificationGroups";
-import type { PostAuthor } from "$lib/domain/post";
+import type {
+  NotificationItem,
+  WireNotification,
+} from "$lib/domain/notificationModel";
 
-interface WireNotification {
-  id: string;
-  reason: string;
-  author: WireAuthor;
-  text: string;
-  indexedAt: string;
-  isRead: boolean;
-  reasonSubject?: string | null;
-}
-
-interface WireNotificationPage {
-  notifications: WireNotification[];
-  cursor?: string | null;
-}
-
-export interface NotificationItem {
-  id: string;
-  reason: string;
-  author: PostAuthor;
-  text: string;
-  indexedAt: string;
-  isRead: boolean;
-  reasonSubject: string | null;
-}
+export type { NotificationItem } from "$lib/domain/notificationModel";
 
 export const notificationUnread = $state<{ count: number }>({ count: 0 });
 export const notificationFilter = $state<{ value: NotificationFilter }>({
@@ -77,9 +61,7 @@ export async function loadNotifications(force = false): Promise<void> {
   notificationsState.loadMoreError = null;
 
   try {
-    const page = await invoke<WireNotificationPage>("get_notifications", {
-      cursor: null,
-    });
+    const page = await getNotifications(null);
     if (auth.status !== "ready" || auth.selection !== selection) return;
     notificationsState.items = page.notifications.map(mapNotification);
     notificationsState.cursor = page.cursor ?? null;
@@ -109,9 +91,7 @@ export async function loadMoreNotifications(): Promise<void> {
   notificationsState.loadMoreError = null;
 
   try {
-    const page = await invoke<WireNotificationPage>("get_notifications", {
-      cursor: notificationsState.cursor,
-    });
+    const page = await getNotifications(notificationsState.cursor);
     if (auth.status !== "ready" || auth.selection !== selection) return;
     const existing = new Set(notificationsState.items.map((item) => item.id));
     const next = page.notifications
@@ -136,7 +116,7 @@ export async function refreshUnreadCount(): Promise<void> {
   const selection = auth.selection;
 
   try {
-    const count = await invoke<number>("get_unread_count");
+    const count = await getUnreadCount();
     if (auth.selection !== selection) return;
     notificationUnread.count = Math.max(0, Math.trunc(count));
   } catch {
@@ -156,7 +136,7 @@ export async function markNotificationsSeen(): Promise<void> {
   const selection = auth.selection;
 
   try {
-    await invoke("update_notifications_seen");
+    await updateNotificationsSeen();
     if (auth.selection !== selection) return;
     notificationsState.items = notificationsState.items.map((item) =>
       item.isRead ? item : { ...item, isRead: true },

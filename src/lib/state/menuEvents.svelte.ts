@@ -1,4 +1,4 @@
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listenMenuEvent, type UnlistenFn } from "$lib/api/menuEvents";
 import { isTauriRuntime } from "$lib/state/auth.svelte";
 import { openComposer } from "$lib/state/compose.svelte";
 import { openShortcutsDialog } from "$lib/state/shortcuts.svelte";
@@ -13,10 +13,10 @@ export function initMenuEvents(): () => void {
   void (async () => {
     try {
       const listeners = await Promise.all([
-        listen("menu://compose", () => openComposer()),
-        listen("menu://refresh", () => refreshAllTimelines()),
-        listen("menu://shortcuts", () => openShortcutsDialog()),
-        listen("menu://appearance", () => openThemeSettings()),
+        listenMenuEvent("menu://compose", () => openComposer()),
+        listenMenuEvent("menu://refresh", () => refreshAllTimelines()),
+        listenMenuEvent("menu://shortcuts", () => openShortcutsDialog()),
+        listenMenuEvent("menu://appearance", () => openThemeSettings()),
       ]);
       if (disposed) {
         for (const unlisten of listeners) unlisten();

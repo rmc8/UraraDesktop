@@ -1,45 +1,19 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
-  import { openUrl } from "@tauri-apps/plugin-opener";
-  import { invoke } from "@tauri-apps/api/core";
+  import { openUrl } from "$lib/api/opener";
+  import {
+    getTokimekiPoll,
+    unvoteTokimekiPoll,
+    voteTokimekiPoll,
+  } from "$lib/api/polls";
   import { Button } from "$lib/components/ui/button";
   import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
   import type { PollUrlInfo } from "$lib/domain/embedProviders";
   import { toAppError, type AppError } from "$lib/domain/errors";
+  import type { TokimekiPoll } from "$lib/domain/pollModel";
   import { i18n, t } from "$lib/state/i18n.svelte";
   import { cn } from "$lib/domain/utils";
-
-  interface PollAuthor {
-    did: string;
-    handle: string;
-    displayName?: string | null;
-  }
-
-  interface PollRecordView {
-    uri: string;
-    cid: string;
-    author?: PollAuthor | null;
-    options: string[];
-    title?: string | null;
-    createdAt: string;
-    endsAt: string;
-  }
-
-  interface PollOptionView {
-    index: number;
-    text: string;
-    count: number;
-  }
-
-  interface TokimekiPoll {
-    poll: PollRecordView;
-    options: PollOptionView[];
-    totalVotes: number;
-    isEnded: boolean;
-    myVote?: number | null;
-    myVoteUri?: string | null;
-  }
 
   let {
     info,
@@ -90,9 +64,7 @@
     loadError = null;
     actionError = null;
     try {
-      const data = await invoke<TokimekiPoll>("get_tokimeki_poll", {
-        pollUri: uri,
-      });
+      const data = await getTokimekiPoll(uri);
       if (auth.selection !== selection) return;
       poll = data;
       selected = data.myVote ?? null;
@@ -133,11 +105,7 @@
     submitting = true;
     actionError = null;
     try {
-      const voteUri = await invoke<string>("vote_tokimeki_poll", {
-        pollUri,
-        pollCid,
-        optionIndex: index,
-      });
+      const voteUri = await voteTokimekiPoll(pollUri, pollCid, index);
       if (auth.selection !== selection) return;
       poll = {
         ...poll,
@@ -167,7 +135,7 @@
     submitting = true;
     actionError = null;
     try {
-      await invoke("unvote_tokimeki_poll", { voteUri });
+      await unvoteTokimekiPoll(voteUri);
       if (auth.selection !== selection) return;
       poll = {
         ...poll,

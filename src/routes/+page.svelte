@@ -130,7 +130,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
         <div
           class="flex shrink-0 items-center border-b border-line bg-canvas"
         >
-          <div class="mx-auto w-full max-w-[720px] px-6">
+          <div class="mx-auto w-full max-w-content px-6">
             <Tabs.Root
               value={activeTab}
               onValueChange={(value) => (singleView.feed = value as FeedKind)}
@@ -173,7 +173,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
               </button>
             </div>
           {/if}
-          <div class="mx-auto w-full max-w-[720px]">
+          <div class="mx-auto w-full max-w-content">
             <div class="border-b border-line px-6 py-4">
               <Composer />
             </div>

@@ -9,12 +9,12 @@
   import { Card, CardContent } from "$lib/components/ui/card";
   import { Textarea } from "$lib/components/ui/textarea";
   import { auth } from "$lib/state/auth.svelte";
-  import {
-    publishPost,
-    type ComposeImage,
-    type ComposeMode,
-    type PostRef,
-  } from "$lib/state/compose.svelte";
+  import { publishPost } from "$lib/state/compose.svelte";
+  import type {
+    ComposeImage,
+    ComposeMode,
+    PostRef,
+  } from "$lib/domain/composeModel";
   import { toAppError, type AppError } from "$lib/domain/errors";
   import { t } from "$lib/state/i18n.svelte";
   import type { TimelinePost } from "$lib/domain/post";
@@ -57,6 +57,12 @@
   let imageSeq = 0;
 
   const length = $derived([...draft].length);
+  const accountInitial = $derived(
+    (
+      [...(auth.account?.displayName?.trim() || auth.account?.handle || "U")][0] ??
+      "U"
+    ).toUpperCase(),
+  );
   const canSubmit = $derived(
     !submitting &&
       length <= maxLength &&
@@ -224,7 +230,7 @@
   <form onsubmit={submit} class="flex min-w-0 flex-1 gap-3">
     <Avatar class="size-9 shrink-0">
       <AvatarFallback class="bg-brand-soft text-xs font-medium text-brand">
-        U
+        {accountInitial}
       </AvatarFallback>
     </Avatar>
     <div class="min-w-0 flex-1">
@@ -250,7 +256,7 @@
       {#if target && (mode === "reply" || mode === "quote")}
         <div class="mb-2 rounded-lg border border-line bg-panel-2/50 px-3 py-2">
           <div class="flex min-w-0 items-center gap-2">
-            <PostAvatar author={target.author} class="size-5 text-[10px]" />
+            <PostAvatar author={target.author} class="size-5 text-xs" />
             <span class="truncate text-xs font-medium">
               {target.author.name}
             </span>
@@ -293,7 +299,7 @@
                   title={t("compose.removeImage")}
                   class="absolute right-1 top-1 grid size-6 place-items-center rounded-md bg-panel/90 text-ink-muted transition-colors hover:text-ink disabled:opacity-60"
                 >
-                  <X class="size-3.5" />
+                  <X />
                 </button>
               </div>
               <input

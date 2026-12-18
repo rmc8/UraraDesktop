@@ -1,4 +1,16 @@
-import { invoke } from "@tauri-apps/api/core";
+import {
+  blockActor,
+  muteActor,
+} from "$lib/api/moderation";
+import {
+  bookmarkPost,
+  deletePost as requestDeletePost,
+  likePost,
+  repostPost,
+  unbookmarkPost,
+  unlikePost,
+  unrepostPost,
+} from "$lib/api/postActions";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
 import type { TimelinePost } from "$lib/domain/post";
@@ -61,7 +73,9 @@ export function actionFor(post: TimelinePost): PostActionState {
   };
 }
 
-function canSync(post: TimelinePost): boolean {
+function canSync(
+  post: TimelinePost,
+): post is TimelinePost & { cid: string } {
   return isTauriRuntime() && auth.status === "ready" && Boolean(post.cid);
 }
 
@@ -79,10 +93,7 @@ export async function toggleLike(post: TimelinePost): Promise<void> {
   if (next) {
     update(post.id, { liked: true, pendingLike: true, error: null });
     try {
-      const likeUri = await invoke<string>("like_post", {
-        uri: post.id,
-        cid: post.cid,
-      });
+      const likeUri = await likePost(post.id, post.cid);
       if (auth.selection !== selection) return;
       update(post.id, { liked: true, likeUri, pendingLike: false });
     } catch (error) {
@@ -105,7 +116,7 @@ export async function toggleLike(post: TimelinePost): Promise<void> {
   }
   update(post.id, { liked: false, pendingLike: true, error: null });
   try {
-    await invoke("unlike_post", { uri: current.likeUri });
+    await unlikePost(current.likeUri);
     if (auth.selection !== selection) return;
     update(post.id, { liked: false, likeUri: null, pendingLike: false });
   } catch (error) {
@@ -133,10 +144,7 @@ export async function toggleRepost(post: TimelinePost): Promise<void> {
   if (next) {
     update(post.id, { reposted: true, pendingRepost: true, error: null });
     try {
-      const repostUri = await invoke<string>("repost_post", {
-        uri: post.id,
-        cid: post.cid,
-      });
+      const repostUri = await repostPost(post.id, post.cid);
       if (auth.selection !== selection) return;
       update(post.id, { reposted: true, repostUri, pendingRepost: false });
     } catch (error) {
@@ -159,7 +167,7 @@ export async function toggleRepost(post: TimelinePost): Promise<void> {
   }
   update(post.id, { reposted: false, pendingRepost: true, error: null });
   try {
-    await invoke("unrepost_post", { uri: current.repostUri });
+    await unrepostPost(current.repostUri);
     if (auth.selection !== selection) return;
     update(post.id, { reposted: false, repostUri: null, pendingRepost: false });
   } catch (error) {
@@ -187,9 +195,9 @@ export async function toggleBookmark(post: TimelinePost): Promise<void> {
   update(post.id, { bookmarked: next, pendingBookmark: true, error: null });
   try {
     if (next) {
-      await invoke("bookmark_post", { uri: post.id, cid: post.cid });
+      await bookmarkPost(post.id, post.cid);
     } else {
-      await invoke("unbookmark_post", { uri: post.id });
+      await unbookmarkPost(post.id);
     }
     if (auth.selection !== selection) return;
     update(post.id, { bookmarked: next, pendingBookmark: false });
@@ -214,7 +222,7 @@ export async function deletePost(post: TimelinePost): Promise<void> {
   const selection = auth.selection;
   update(post.id, { pendingDelete: true, error: null });
   try {
-    await invoke("delete_post", { uri: post.id });
+    await requestDeletePost(post.id);
     if (auth.selection !== selection) return;
     removePostFromTimelines(post.id);
     removePostFromThread(post.id);
@@ -237,7 +245,7 @@ export async function mutePostAuthor(post: TimelinePost): Promise<void> {
     return;
   }
   try {
-    await invoke("mute_actor", { actor: did });
+    await muteActor(did);
     update(post.id, { error: null });
   } catch (error) {
     update(post.id, { error: toAppError(error, "moderation") });
@@ -252,7 +260,7 @@ export async function blockPostAuthor(post: TimelinePost): Promise<void> {
     return;
   }
   try {
-    await invoke<string>("block_actor", { did });
+    await blockActor(did);
     removeActorFromTimelines(did);
     removeActorFromThread(did);
     removeActorFromProfile(did);

@@ -312,6 +312,7 @@ export const es = {
   "thread.loading": "Cargando hilo…",
   "thread.replies": "Respuestas",
   "thread.error": "No se pudo cargar el hilo: {detail}",
+  "thread.unavailable": "Este hilo no está disponible",
   "profile.message": "Mensaje",
   "profile.standardSite": "Artículos en Standard.site",
   "messages.empty": "Aún no hay conversaciones",

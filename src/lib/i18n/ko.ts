@@ -312,6 +312,7 @@ export const ko = {
   "thread.loading": "스레드를 불러오는 중…",
   "thread.replies": "답글",
   "thread.error": "스레드를 불러오지 못했습니다: {detail}",
+  "thread.unavailable": "이 스레드를 표시할 수 없습니다",
   "profile.message": "메시지",
   "profile.standardSite": "Standard.site 글",
   "messages.empty": "아직 대화가 없습니다",

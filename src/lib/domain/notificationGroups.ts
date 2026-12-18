@@ -1,4 +1,4 @@
-import type { NotificationItem } from "$lib/state/notifications.svelte";
+import type { NotificationItem } from "$lib/domain/notificationModel";
 import type { PostAuthor } from "$lib/domain/post";
 
 export const KNOWN_NOTIFICATION_REASONS = new Set([

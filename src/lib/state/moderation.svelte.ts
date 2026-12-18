@@ -1,18 +1,22 @@
-import { invoke } from "@tauri-apps/api/core";
+import {
+  blockActor as requestBlockActor,
+  listBlocks,
+  listMutes,
+  muteActor as requestMuteActor,
+  unblockActor as requestUnblockActor,
+  unmuteActor as requestUnmuteActor,
+} from "$lib/api/moderation";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
+import type {
+  BlockedActor,
+  ModerationActor,
+} from "$lib/domain/moderationModel";
 
-export interface ModerationActor {
-  did: string;
-  handle: string;
-  displayName?: string | null;
-  avatar?: string | null;
-  description?: string | null;
-}
-
-export interface BlockedActor extends ModerationActor {
-  blockUri: string;
-}
+export type {
+  BlockedActor,
+  ModerationActor,
+} from "$lib/domain/moderationModel";
 
 export const moderationUi = $state<{
   open: boolean;
@@ -48,10 +52,7 @@ export async function loadModerationLists(): Promise<void> {
   moderationUi.loading = true;
   moderationUi.error = null;
   try {
-    const [mutes, blocks] = await Promise.all([
-      invoke<ModerationActor[]>("list_mutes"),
-      invoke<BlockedActor[]>("list_blocks"),
-    ]);
+    const [mutes, blocks] = await Promise.all([listMutes(), listBlocks()]);
     moderationUi.mutes = Array.isArray(mutes) ? mutes : [];
     moderationUi.blocks = Array.isArray(blocks) ? blocks : [];
   } catch (error) {
@@ -63,20 +64,20 @@ export async function loadModerationLists(): Promise<void> {
 
 export async function muteActor(actor: string): Promise<void> {
   ensureReady();
-  await invoke("mute_actor", { actor });
+  await requestMuteActor(actor);
 }
 
 export async function unmuteActor(actor: string): Promise<void> {
   ensureReady();
-  await invoke("unmute_actor", { actor });
+  await requestUnmuteActor(actor);
 }
 
 export async function blockActor(did: string): Promise<string> {
   ensureReady();
-  return invoke<string>("block_actor", { did });
+  return requestBlockActor(did);
 }
 
 export async function unblockActor(blockUri: string): Promise<void> {
   ensureReady();
-  await invoke("unblock_actor", { blockUri });
+  await requestUnblockActor(blockUri);
 }

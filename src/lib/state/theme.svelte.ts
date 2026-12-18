@@ -33,7 +33,7 @@ export type AccentPalette = Record<AccentTarget, AccentColors>;
 export const ACCENT_PALETTES: Record<AccentId, AccentPalette> = {
   urara: {
     light: {
-      primary: "#2d7a73",
+      primary: "#2b756e",
       onPrimary: "#f6fbfa",
       container: "#dcefeb",
       onContainer: "#225e58",

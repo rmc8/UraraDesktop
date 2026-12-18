@@ -16,8 +16,8 @@
     loadMoreColumnSearch,
     runColumnSearch,
     searchColumnState,
-    type SearchTab,
   } from "$lib/state/search.svelte";
+  import type { SearchTab } from "$lib/domain/searchModel";
 
   let {
     column,

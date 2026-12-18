@@ -1,47 +1,25 @@
-import { invoke } from "@tauri-apps/api/core";
+import {
+  getChatUnreadCounts,
+  getMessages,
+  listConvos,
+  markConvoRead as requestMarkConvoRead,
+  sendMessage,
+  startConvo,
+} from "$lib/api/chat";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
+import type {
+  ChatMessage,
+  ChatStatus,
+  ConvoSummary,
+} from "$lib/domain/chatModel";
 import { toAppError, type AppError } from "$lib/domain/errors";
 
-export interface ChatMember {
-  did: string;
-  handle: string;
-  displayName?: string | null;
-  avatar?: string | null;
-}
-
-export interface ConvoSummary {
-  id: string;
-  members: ChatMember[];
-  lastText?: string | null;
-  lastSentAt?: string | null;
-  lastSenderDid?: string | null;
-  unreadCount: number;
-  muted: boolean;
-}
-
-export interface ChatMessage {
-  id: string;
-  senderDid: string;
-  text: string;
-  sentAt: string;
-}
-
-interface ConvoPage {
-  convos: ConvoSummary[];
-  cursor?: string | null;
-}
-
-interface MessagePage {
-  messages: ChatMessage[];
-  cursor?: string | null;
-}
-
-interface ChatUnreadCounts {
-  unreadAcceptedConvos: number;
-  unreadRequestConvos: number;
-}
-
-export type ChatStatus = "idle" | "loading" | "ready" | "error";
+export type {
+  ChatMember,
+  ChatMessage,
+  ChatStatus,
+  ConvoSummary,
+} from "$lib/domain/chatModel";
 
 export const chatUnread = $state<{ accepted: number; requests: number }>({
   accepted: 0,
@@ -101,7 +79,7 @@ export async function loadConvos(force = false): Promise<void> {
   chatState.error = null;
 
   try {
-    const page = await invoke<ConvoPage>("list_convos", { cursor: null });
+    const page = await listConvos(null);
     if (auth.status !== "ready" || auth.selection !== selection) return;
     chatState.convos = page.convos;
     chatState.cursor = page.cursor ?? null;
@@ -127,9 +105,7 @@ export async function loadMoreConvos(): Promise<void> {
   chatState.loadingMore = true;
 
   try {
-    const page = await invoke<ConvoPage>("list_convos", {
-      cursor: chatState.cursor,
-    });
+    const page = await listConvos(chatState.cursor);
     if (auth.status !== "ready" || auth.selection !== selection) return;
     const existing = new Set(chatState.convos.map((convo) => convo.id));
     const next = page.convos.filter((convo) => !existing.has(convo.id));
@@ -180,10 +156,7 @@ export async function loadMessages(
   chatState.messagesLoadMoreError = null;
 
   try {
-    const page = await invoke<MessagePage>("get_messages", {
-      convo: convoId,
-      cursor: null,
-    });
+    const page = await getMessages(convoId, null);
     if (
       auth.status !== "ready" ||
       auth.selection !== selection ||
@@ -226,10 +199,7 @@ export async function loadMoreMessages(): Promise<void> {
   chatState.messagesLoadMoreError = null;
 
   try {
-    const page = await invoke<MessagePage>("get_messages", {
-      convo: convoId,
-      cursor: chatState.messagesCursor,
-    });
+    const page = await getMessages(convoId, chatState.messagesCursor);
     if (
       auth.status !== "ready" ||
       auth.selection !== selection ||
@@ -260,10 +230,7 @@ export async function markConvoRead(
   const selection = auth.selection;
 
   try {
-    const updated = await invoke<ConvoSummary>("mark_convo_read", {
-      convo: convoId,
-      message: messageId,
-    });
+    const updated = await requestMarkConvoRead(convoId, messageId);
     if (auth.status !== "ready" || auth.selection !== selection) return;
     if (updated?.id) upsertConvo({ ...updated, unreadCount: 0 });
     void refreshChatUnread();
@@ -283,10 +250,7 @@ export async function sendChatMessage(text: string): Promise<boolean> {
   chatState.sendError = null;
 
   try {
-    const message = await invoke<ChatMessage>("send_message", {
-      convo: convoId,
-      text: trimmed,
-    });
+    const message = await sendMessage(convoId, trimmed);
     if (auth.status !== "ready" || auth.selection !== selection) return false;
     if (chatState.activeConvoId === convoId) {
       const exists = chatState.messages.some((item) => item.id === message.id);
@@ -323,7 +287,7 @@ export async function openConvoWithMember(member: string): Promise<boolean> {
   const selection = auth.selection;
 
   try {
-    const convo = await invoke<ConvoSummary>("start_convo", { member });
+    const convo = await startConvo(member);
     if (auth.status !== "ready" || auth.selection !== selection) return false;
     upsertConvo(convo);
     await loadMessages(convo.id);
@@ -341,7 +305,7 @@ export async function refreshChatUnread(): Promise<void> {
   const selection = auth.selection;
 
   try {
-    const counts = await invoke<ChatUnreadCounts>("get_chat_unread_counts");
+    const counts = await getChatUnreadCounts();
     if (auth.selection !== selection) return;
     chatUnread.accepted = Math.max(0, counts.unreadAcceptedConvos);
     chatUnread.requests = Math.max(0, counts.unreadRequestConvos);

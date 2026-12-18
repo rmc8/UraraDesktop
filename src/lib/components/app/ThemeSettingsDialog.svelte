@@ -105,7 +105,7 @@
                   variant="ghost"
                   size="sm"
                   onclick={resetFontSize}
-                  class="h-6 rounded-md px-2 text-xs font-normal text-ink-muted hover:bg-panel-2 hover:text-ink"
+                  class="h-7 rounded-md px-2 text-xs font-normal text-ink-muted hover:bg-panel-2 hover:text-ink"
                 >
                   {t("theme.resetFontSize")}
                 </Button>
@@ -125,7 +125,7 @@
             style="accent-color: var(--u-brand);"
           />
           <div
-            class="flex justify-between font-mono text-[10px] tabular-nums text-ink-faint"
+            class="flex justify-between font-mono text-xs tabular-nums text-ink-faint"
           >
             <span>85%</span>
             <span>130%</span>
@@ -139,7 +139,7 @@
             {t("theme.accent")}
           </span>
           <div
-            class="flex gap-0.5 rounded-lg border border-line bg-panel-2 p-0.5"
+            class="flex gap-1 rounded-lg border border-line bg-panel-2 p-1"
             role="group"
             aria-label={t("theme.accent")}
           >
@@ -149,7 +149,7 @@
                 aria-pressed={editing === target}
                 onclick={() => selectTarget(target)}
                 class={cn(
-                  "h-6 rounded-md px-2.5 text-xs transition-colors",
+                  "h-8 rounded-md px-2.5 text-xs transition-colors",
                   editing === target
                     ? "bg-brand-soft font-medium text-brand"
                     : "text-ink-muted hover:bg-canvas hover:text-ink",
@@ -173,13 +173,13 @@
               title={label}
               onclick={() => setAccentColor(editing, id)}
               class={cn(
-                "grid aspect-square place-items-center rounded-full border transition-transform hover:scale-105",
+                "grid aspect-square place-items-center rounded-full border transition-colors",
                 selected && "ring-2 ring-brand ring-offset-2 ring-offset-popover",
               )}
               style={`background-color:${colors.primary};border-color:color-mix(in srgb, var(--u-ink) 18%, transparent);color:${colors.onPrimary};`}
             >
               {#if selected}
-                <Check class="size-3.5" />
+                <Check />
               {/if}
             </button>
           {/each}

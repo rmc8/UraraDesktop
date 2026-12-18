@@ -8,7 +8,7 @@
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Play from "@lucide/svelte/icons/play";
   import Plus from "@lucide/svelte/icons/plus";
-  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { openUrl } from "$lib/api/opener";
   import EmbedLoop from "./EmbedLoop.svelte";
   import EmbedPoll from "./EmbedPoll.svelte";
   import EmbedVideo from "./EmbedVideo.svelte";
@@ -304,7 +304,7 @@
             <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-ink-faint">
               {#if standardSite}
                 <span class="inline-flex items-center gap-1 font-medium text-brand">
-                  <StandardSiteLogo class="size-3.5" />
+                  <StandardSiteLogo />
                   {standardSite.kind === "publication"
                     ? t("embed.standardSite.publication")
                     : t("embed.standardSite.document")}

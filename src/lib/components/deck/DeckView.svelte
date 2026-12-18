@@ -9,7 +9,7 @@
   import ThreadColumn from "../thread/ThreadColumn.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth } from "$lib/state/auth.svelte";
-  import { isDeckFeedColumn } from "$lib/domain/deckModel";
+  import { DECK_COLUMN_WIDTHS, isDeckFeedColumn } from "$lib/domain/deckModel";
 import { deckUi, openDeckAddDialog } from "$lib/state/deckUi.svelte";
 import { deck } from "$lib/state/deck.svelte";
   import { deckDrag } from "$lib/state/deckDrag.svelte";
@@ -17,6 +17,7 @@ import { deck } from "$lib/state/deck.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
 
   let { preview = false }: { preview?: boolean } = $props();
+  const addColumnWidth = DECK_COLUMN_WIDTHS.normal;
 
   let scroller = $state<HTMLElement | null>(null);
   const deckScrollKey = $derived(
@@ -89,7 +90,8 @@ import { deck } from "$lib/state/deck.svelte";
   {/each}
 
   <div
-    class="flex w-[340px] min-w-[340px] shrink-0 flex-col border-r border-line last:border-r-0"
+    class="flex shrink-0 flex-col border-r border-line last:border-r-0"
+    style={`width:${addColumnWidth}px;min-width:${addColumnWidth}px`}
   >
     <header
       class="flex h-11 shrink-0 items-center border-b border-line bg-canvas px-4"

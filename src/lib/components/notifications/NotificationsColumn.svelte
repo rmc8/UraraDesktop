@@ -100,7 +100,7 @@
     refreshing={notificationsState.status === "loading"}
   />
 
-  <NotificationFilterBar />
+  <NotificationFilterBar compact />
 
   <div
     use:scrollMemory={scrollKey}
@@ -172,7 +172,7 @@
             <Button
               variant="outline"
               size="sm"
-              class="h-8 rounded-lg border-line px-3 text-sm text-ink-muted hover:text-ink"
+              class="h-8 rounded-lg border-line px-3 text-xs text-ink-muted hover:text-ink"
               onclick={() => void loadMoreNotifications()}
             >
               {t("timeline.retry")}
