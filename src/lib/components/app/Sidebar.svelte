@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Globe from "@lucide/svelte/icons/globe";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
   import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
@@ -6,7 +8,6 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Settings from "@lucide/svelte/icons/settings";
   import Settings2 from "@lucide/svelte/icons/settings-2";
-  import ShieldBan from "@lucide/svelte/icons/shield-ban";
   import DeckColumnIcon from "../deck/DeckColumnIcon.svelte";
   import LayoutToggle from "./LayoutToggle.svelte";
   import LoginPanel from "./LoginPanel.svelte";
@@ -15,6 +16,7 @@
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/state/auth.svelte";
   import { chatUnread } from "$lib/state/chat.svelte";
@@ -47,7 +49,14 @@
   import { notificationUnread } from "$lib/state/notifications.svelte";
   import { sidebar, toggleSidebar } from "$lib/state/sidebar.svelte";
   import { singleView } from "$lib/state/singleView.svelte";
-  import { t } from "$lib/state/i18n.svelte";
+  import {
+    i18n,
+    localeNames,
+    setLocale,
+    SUPPORTED_LOCALES,
+    t,
+    type Locale,
+  } from "$lib/state/i18n.svelte";
   import { sidebarCollapsedFor } from "$lib/domain/responsive";
   import { cn } from "$lib/domain/utils";
   import { viewport } from "$lib/state/viewport.svelte";
@@ -397,21 +406,46 @@
       {/if}
     </Button>
 
-    <Button
-      variant="ghost"
-      aria-label={t("sidebar.moderation")}
-      title={collapsed ? t("sidebar.moderation") : undefined}
-      onclick={() => openSettings("moderation")}
-      class={cn(
-        "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
-        collapsed ? "w-full justify-center px-0" : "w-full justify-start gap-2.5 px-3",
-      )}
-    >
-      <ShieldBan />
-      {#if !collapsed}
-        <span>{t("sidebar.moderation")}</span>
-      {/if}
-    </Button>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger>
+        {#snippet child({ props })}
+          <Button
+            {...props}
+            variant="ghost"
+            aria-label={t("sidebar.language")}
+            title={collapsed ? localeNames[i18n.locale] : undefined}
+            class={cn(
+              "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
+              collapsed
+                ? "w-full justify-center px-0"
+                : "w-full justify-start gap-2.5 px-3",
+            )}
+          >
+            <Globe />
+            {#if !collapsed}
+              <span class="min-w-0 flex-1 truncate text-left">
+                {localeNames[i18n.locale]}
+              </span>
+              <ChevronDown class="text-ink-faint" />
+            {/if}
+          </Button>
+        {/snippet}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="start" class="w-44">
+        <DropdownMenu.RadioGroup
+          value={i18n.locale}
+          onValueChange={(value) => {
+            if (value) setLocale(value as Locale);
+          }}
+        >
+          {#each SUPPORTED_LOCALES as locale (locale)}
+            <DropdownMenu.RadioItem value={locale} closeOnSelect>
+              {localeNames[locale]}
+            </DropdownMenu.RadioItem>
+          {/each}
+        </DropdownMenu.RadioGroup>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
   </div>
 </aside>
 
