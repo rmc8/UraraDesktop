@@ -163,14 +163,7 @@
         keywords: "videos video feed watch",
         run: () => openFeedView({ kind: "video" }, t("deck.videos")),
       },
-      {
-        id: "nav-atmosphere",
-        label: t("atmosphere.title"),
-        group: navigationGroup,
-        icon: Compass,
-        keywords: "atmosphere apps directory",
-        run: () => navigate({ kind: "atmosphere" }),
-      },
+
       {
         id: "action-compose",
         label: t("shortcuts.compose"),

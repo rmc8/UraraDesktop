@@ -1,9 +1,5 @@
 <script lang="ts">
-  import Compass from "@lucide/svelte/icons/compass";
-  import Globe from "@lucide/svelte/icons/globe";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
-  import Monitor from "@lucide/svelte/icons/monitor";
-  import Moon from "@lucide/svelte/icons/moon";
   import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
   import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
   import Pen from "@lucide/svelte/icons/pen";
@@ -11,7 +7,6 @@
   import Settings from "@lucide/svelte/icons/settings";
   import Settings2 from "@lucide/svelte/icons/settings-2";
   import ShieldBan from "@lucide/svelte/icons/shield-ban";
-  import Sun from "@lucide/svelte/icons/sun";
   import DeckColumnIcon from "../deck/DeckColumnIcon.svelte";
   import LayoutToggle from "./LayoutToggle.svelte";
   import LoginPanel from "./LoginPanel.svelte";
@@ -20,7 +15,6 @@
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
-  import * as Select from "$lib/components/ui/select";
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/state/auth.svelte";
   import { chatUnread } from "$lib/state/chat.svelte";
@@ -30,8 +24,12 @@
     type DeckColumn,
   } from "$lib/domain/deckModel";
   import { sameFeed } from "$lib/domain/timelineFeed";
-import { deckUi, openDeckAddDialog, openDeckManage } from "$lib/state/deckUi.svelte";
-import { deck } from "$lib/state/deck.svelte";
+  import {
+    deckUi,
+    openDeckAddDialog,
+    openDeckManage,
+  } from "$lib/state/deckUi.svelte";
+  import { deck } from "$lib/state/deck.svelte";
   import {
     sidebarColumnDrag,
     startSidebarColumnDrag,
@@ -43,32 +41,16 @@ import { deck } from "$lib/state/deck.svelte";
   import {
     focusDeckColumn,
     nav,
-    openAtmosphereView,
     openPrimaryView,
     selectView,
   } from "$lib/state/navigation.svelte";
   import { notificationUnread } from "$lib/state/notifications.svelte";
   import { sidebar, toggleSidebar } from "$lib/state/sidebar.svelte";
   import { singleView } from "$lib/state/singleView.svelte";
-  import { theme } from "$lib/state/theme.svelte";
-  import {
-    i18n,
-    localeNames,
-    setLocale,
-    SUPPORTED_LOCALES,
-    t,
-    type Locale,
-  } from "$lib/state/i18n.svelte";
+  import { t } from "$lib/state/i18n.svelte";
   import { sidebarCollapsedFor } from "$lib/domain/responsive";
   import { cn } from "$lib/domain/utils";
   import { viewport } from "$lib/state/viewport.svelte";
-
-  const languageItems = $derived(
-    SUPPORTED_LOCALES.map((locale) => ({
-      value: locale,
-      label: localeNames[locale],
-    })),
-  );
 
   function isColumnActive(column: DeckColumn): boolean {
     if (layout.mode === "deck") return deckUi.activeColumnId === column.id;
@@ -155,15 +137,6 @@ import { deck } from "$lib/state/deck.svelte";
   );
 </script>
 
-{#snippet appearanceIcon()}
-  {#if theme.preference === "system"}
-    <Monitor />
-  {:else if theme.mode === "dark"}
-    <Moon />
-  {:else}
-    <Sun />
-  {/if}
-{/snippet}
 
 <aside
   class={cn(
@@ -439,81 +412,6 @@ import { deck } from "$lib/state/deck.svelte";
         <span>{t("sidebar.moderation")}</span>
       {/if}
     </Button>
-
-    <Button
-      variant="ghost"
-      aria-label={t("atmosphere.title")}
-      title={collapsed ? t("atmosphere.title") : undefined}
-      onclick={openAtmosphereView}
-      class={cn(
-        "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
-        collapsed ? "w-full justify-center px-0" : "w-full justify-start gap-2.5 px-3",
-      )}
-    >
-      <Compass />
-      {#if !collapsed}
-        <span>{t("atmosphere.title")}</span>
-      {/if}
-    </Button>
-
-    <Button
-      variant="ghost"
-      aria-label={t("sidebar.appearance")}
-      title={collapsed ? t("sidebar.appearance") : undefined}
-      onclick={() => openSettings("appearance")}
-      class={cn(
-        "h-9 rounded-lg text-sm font-normal text-ink-muted hover:bg-panel-2 hover:text-ink",
-        collapsed ? "w-full justify-center px-0" : "w-full justify-between px-3",
-      )}
-    >
-      {#if collapsed}
-        {@render appearanceIcon()}
-      {:else}
-        <span class="flex items-center gap-2.5">
-          {@render appearanceIcon()}
-          {t("sidebar.appearance")}
-        </span>
-        <span class="text-xs text-ink-faint">
-          {theme.preference === "system"
-            ? t("theme.system")
-            : theme.preference === "dark"
-              ? t("theme.dark")
-              : t("theme.light")}
-        </span>
-      {/if}
-    </Button>
-
-    {#if !collapsed}
-      <div
-        class="flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm text-ink-muted"
-      >
-        <Globe />
-        <span class="flex-1">{t("sidebar.language")}</span>
-        <Select.Root
-          type="single"
-          value={i18n.locale}
-          items={languageItems}
-          onValueChange={(value) => setLocale(value as Locale)}
-        >
-          <Select.Trigger
-            size="sm"
-            aria-label={t("sidebar.language")}
-            class="border-transparent bg-transparent text-ink-faint hover:text-ink"
-          >
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Content>
-            <Select.Group>
-              {#each SUPPORTED_LOCALES as locale (locale)}
-                <Select.Item value={locale} label={localeNames[locale]}>
-                  {localeNames[locale]}
-                </Select.Item>
-              {/each}
-            </Select.Group>
-          </Select.Content>
-        </Select.Root>
-      </div>
-    {/if}
   </div>
 </aside>
 
