@@ -149,6 +149,30 @@ export function pollEndsAt(
 }
 
 /**
+ * Insert a URL at the current selection, adding spaces when it would touch
+ * surrounding non-whitespace text so URL facet detection stays reliable.
+ */
+export function insertLinkText(
+  text: string,
+  selectionStart: number,
+  selectionEnd: number,
+  url: string,
+): { text: string; cursor: number } | null {
+  const value = url.trim();
+  if (!value) return null;
+  const start = Math.max(0, Math.min(text.length, selectionStart));
+  const end = Math.max(start, Math.min(text.length, selectionEnd));
+  const before = text.slice(0, start);
+  const after = text.slice(end);
+  const prefix = before.length > 0 && !/\s$/.test(before) ? " " : "";
+  const suffix = after.length > 0 && !/^\s/.test(after) ? " " : "";
+  return {
+    text: `${before}${prefix}${value}${suffix}${after}`,
+    cursor: (before + prefix + value).length,
+  };
+}
+
+/**
  * Split text into thread-sized chunks no longer than maxLength code points.
  * Breaks prefer paragraph, then line, then whitespace boundaries, and fall
  * back to a hard cut when a single token is too long.

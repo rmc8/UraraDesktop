@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseStoredDraft, pollEndsAt, splitThreadText } from "$lib/domain/composeModel";
+import {
+  insertLinkText,
+  parseStoredDraft,
+  pollEndsAt,
+  splitThreadText,
+} from "$lib/domain/composeModel";
 
 describe("composeModel", () => {
   it("computes poll end times from the chosen duration", () => {
@@ -51,6 +56,30 @@ describe("composeModel", () => {
   it("keeps legacy plain-text drafts readable", () => {
     expect(parseStoredDraft("old draft")).toEqual({ text: "old draft" });
     expect(parseStoredDraft(null)).toEqual({ text: "" });
+  });
+
+  it("inserts a link at the selection with spacing around adjacent text", () => {
+    expect(insertLinkText("", 0, 0, " https://example.com ")).toEqual({
+      text: "https://example.com",
+      cursor: 19,
+    });
+    expect(insertLinkText("Check", 5, 5, "https://example.com")).toEqual({
+      text: "Check https://example.com",
+      cursor: 25,
+    });
+    expect(insertLinkText("Check this", 6, 10, "https://example.com")).toEqual({
+      text: "Check https://example.com",
+      cursor: 25,
+    });
+    expect(insertLinkText("Check thisnow", 6, 10, "https://example.com")).toEqual({
+      text: "Check https://example.com now",
+      cursor: 25,
+    });
+    expect(insertLinkText("Check ", 6, 6, "https://example.com")).toEqual({
+      text: "Check https://example.com",
+      cursor: 25,
+    });
+    expect(insertLinkText("Check", 5, 5, "  ")).toBeNull();
   });
 
   it("splits long text into thread chunks at natural boundaries", () => {

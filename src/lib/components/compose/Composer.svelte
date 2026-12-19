@@ -39,6 +39,7 @@
     QUOTE_RESTRICTIONS,
     REPLY_RESTRICTIONS,
     SELF_LABEL_OPTIONS,
+    insertLinkText,
     splitThreadText,
     type ComposeImage,
     type ComposeMode,
@@ -581,6 +582,21 @@
     }
   }
 
+  async function insertLinkUrl(url: string): Promise<void> {
+    const element = textInput;
+    const start = element?.selectionStart ?? draft.length;
+    const end = element?.selectionEnd ?? draft.length;
+    const inserted = insertLinkText(draft, start, end, url);
+    if (!inserted || [...inserted.text].length > maxLength) return;
+    draft = inserted.text;
+    linkUrl = "";
+    linkError = null;
+    linkPanelOpen = false;
+    await tick();
+    textInput?.focus();
+    textInput?.setSelectionRange(inserted.cursor, inserted.cursor);
+  }
+
   function removeLinkCard(): void {
     linkCard = null;
     linkUrl = "";
@@ -1094,6 +1110,7 @@
           class="mt-2 flex flex-col gap-2 rounded-lg border border-line bg-panel-2/40 p-3"
         >
           {#if linkCard}
+            {@const linkUri = linkCard.uri}
             <div class="flex items-start gap-3">
               {#if linkCard.thumbUrl}
                 <img
@@ -1127,6 +1144,16 @@
                 <span class="truncate text-[11px] text-ink-faint">
                   {linkCard.uri}
                 </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={submitting}
+                  onclick={() => void insertLinkUrl(linkUri)}
+                  class="mt-0.5 h-7 w-fit shrink-0 rounded-md px-2 text-xs"
+                >
+                  {t("compose.linkInsert")}
+                </Button>
               </div>
               <Button
                 type="button"
@@ -1141,13 +1168,13 @@
               </Button>
             </div>
           {:else}
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <Input
                 bind:value={linkUrl}
                 placeholder={t("compose.linkUrlPlaceholder")}
                 aria-label={t("compose.linkUrlPlaceholder")}
                 disabled={linkLoading}
-                class="h-8 min-w-0 flex-1 rounded-md text-xs"
+                class="h-8 min-w-40 flex-1 rounded-md text-xs"
               />
               <Button
                 type="button"
@@ -1161,6 +1188,16 @@
                   <Spinner class="animate-spin" />
                 {/if}
                 {t("compose.linkLoad")}
+              </Button>
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                disabled={linkLoading || !linkUrl.trim()}
+                onclick={() => void insertLinkUrl(linkUrl)}
+                class="h-8 shrink-0 rounded-md px-3 text-xs"
+              >
+                {t("compose.linkInsert")}
               </Button>
               <Button
                 type="button"
@@ -1473,7 +1510,7 @@
                   pollActive}
                 aria-pressed={linkPanelOpen || linkCard !== null}
                 onclick={() => (linkPanelOpen = !linkPanelOpen)}
-                aria-label={t("compose.linkCard")}
+                aria-label={t("compose.link")}
                 class={cn(
                   "size-8 rounded-lg hover:bg-panel-2",
                   linkPanelOpen || linkCard !== null
@@ -1485,7 +1522,7 @@
               </Button>
             {/snippet}
           </Tooltip.Trigger>
-          <Tooltip.Content>{t("compose.linkCard")}</Tooltip.Content>
+          <Tooltip.Content>{t("compose.link")}</Tooltip.Content>
         </Tooltip.Root>
         <Tooltip.Root>
           <Tooltip.Trigger>
