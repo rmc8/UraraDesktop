@@ -29,6 +29,8 @@ export interface LocalPrefs {
   contentLanguages: string[];
   /** Layout for multi-image posts: grid or horizontal square strip. */
   imageLayoutMode: "grid" | "horizontal";
+  /** Open profiles and threads directly as deck columns instead of the window. */
+  openInDeckDirectly: boolean;
 }
 
 export const DEFAULT_LOCAL_PREFS: LocalPrefs = {
@@ -47,6 +49,7 @@ export const DEFAULT_LOCAL_PREFS: LocalPrefs = {
   repostMutedActors: [],
   contentLanguages: [],
   imageLayoutMode: "grid",
+  openInDeckDirectly: false,
 };
 
 const MAX_LOCAL_KEYWORDS = 100;
@@ -158,6 +161,10 @@ export function parseLocalPrefs(raw: string | null): LocalPrefs {
       contentLanguages: cleanContentLanguages(data.contentLanguages),
       imageLayoutMode:
         data.imageLayoutMode === "horizontal" ? "horizontal" : "grid",
+      openInDeckDirectly:
+        typeof data.openInDeckDirectly === "boolean"
+          ? data.openInDeckDirectly
+          : DEFAULT_LOCAL_PREFS.openInDeckDirectly,
     };
   } catch {
     return { ...DEFAULT_LOCAL_PREFS, localMutedKeywords: [] };

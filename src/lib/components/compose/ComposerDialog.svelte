@@ -23,6 +23,7 @@
       fill
       mode={composeState.mode}
       target={composeState.target}
+      prefill={composeState.prefill}
       onSubmitted={closeComposer}
     />
   </Dialog.Content>

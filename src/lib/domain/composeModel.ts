@@ -149,6 +149,30 @@ export function pollEndsAt(
 }
 
 /**
+ * Insert a URL at the current selection, adding spaces when it would touch
+ * surrounding non-whitespace text so URL facet detection stays reliable.
+ */
+export function insertLinkText(
+  text: string,
+  selectionStart: number,
+  selectionEnd: number,
+  url: string,
+): { text: string; cursor: number } | null {
+  const value = url.trim();
+  if (!value) return null;
+  const start = Math.max(0, Math.min(text.length, selectionStart));
+  const end = Math.max(start, Math.min(text.length, selectionEnd));
+  const before = text.slice(0, start);
+  const after = text.slice(end);
+  const prefix = before.length > 0 && !/\s$/.test(before) ? " " : "";
+  const suffix = after.length > 0 && !/^\s/.test(after) ? " " : "";
+  return {
+    text: `${before}${prefix}${value}${suffix}${after}`,
+    cursor: (before + prefix + value).length,
+  };
+}
+
+/**
  * Split text into thread-sized chunks no longer than maxLength code points.
  * Breaks prefer paragraph, then line, then whitespace boundaries, and fall
  * back to a hard cut when a single token is too long.
@@ -214,6 +238,8 @@ export interface StoredDraft {
   threadRoot?: PostRef | null;
   threadParent?: PostRef | null;
   threadActive?: boolean;
+  /** Additional text-only posts appended to the draft as a thread. */
+  threadPosts?: string[];
   poll?: ComposePoll | null;
   langs?: string[];
   replyRestriction?: ReplyRestriction;
@@ -278,12 +304,18 @@ export function parseStoredDraft(raw: string | null): StoredDraft {
             (SELF_LABEL_VALUES as readonly string[]).includes(item),
         )
       : undefined;
+    const threadPosts = Array.isArray(data.threadPosts)
+      ? data.threadPosts
+          .filter((item): item is string => typeof item === "string")
+          .slice(0, 24)
+      : undefined;
     return {
       text: typeof data.text === "string" ? data.text : "",
       images,
       threadRoot: storedRef(data.threadRoot),
       threadParent: storedRef(data.threadParent),
       threadActive: Boolean(data.threadActive),
+      threadPosts,
       poll,
       langs,
       replyRestriction,

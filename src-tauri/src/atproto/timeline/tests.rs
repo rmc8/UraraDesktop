@@ -229,6 +229,7 @@ fn maps_reply_and_repost_flags() {
     assert!(!posts[0].is_repost);
     assert!(!posts[1].is_reply);
     assert!(posts[1].is_repost);
+    assert_eq!(posts[1].reposted_by_did.as_deref(), Some("did:plc:alice"));
     assert_eq!(posts[1].reposted_by.as_deref(), Some("alice.test"));
     assert_eq!(posts[1].reposted_by_name.as_deref(), Some("Alice"));
 }

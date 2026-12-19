@@ -7,6 +7,7 @@ import { auth } from "$lib/state/auth.svelte";
 import {
   clearCompose,
   composeState,
+  openComposer,
   openReply,
   publishPost,
 } from "$lib/state/compose.svelte";
@@ -94,6 +95,16 @@ describe("compose", () => {
     openReply({ ...post, replyDisabled: true });
     expect(composeState.open).toBe(false);
     expect(composeState.target).toBeNull();
+  });
+
+  it("opens a new composer with a hashtag prefill", () => {
+    openComposer("  #urara  ");
+    expect(composeState.open).toBe(true);
+    expect(composeState.mode).toBe("new");
+    expect(composeState.prefill).toMatchObject({ text: "#urara" });
+
+    openReply(post);
+    expect(composeState.prefill).toBeNull();
   });
 
   it("uses the latest edited post CID when replying", async () => {

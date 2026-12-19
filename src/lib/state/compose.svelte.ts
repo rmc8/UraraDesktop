@@ -37,19 +37,30 @@ export type {
   PublishOptions,
 } from "$lib/domain/composeModel";
 
+export interface ComposePrefill {
+  id: number;
+  text: string;
+}
+
 export const composeState = $state<{
   open: boolean;
   mode: ComposeMode;
   target: TimelinePost | null;
+  prefill: ComposePrefill | null;
 }>({
   open: false,
   mode: "new",
   target: null,
+  prefill: null,
 });
 
-export function openComposer(): void {
+let prefillSeq = 0;
+
+export function openComposer(prefill?: string): void {
   composeState.mode = "new";
   composeState.target = null;
+  const text = prefill?.trim();
+  composeState.prefill = text ? { id: ++prefillSeq, text } : null;
   composeState.open = true;
 }
 
@@ -57,12 +68,14 @@ export function openReply(post: TimelinePost): void {
   if (post.replyDisabled) return;
   composeState.mode = "reply";
   composeState.target = post;
+  composeState.prefill = null;
   composeState.open = true;
 }
 
 export function openQuote(post: TimelinePost): void {
   composeState.mode = "quote";
   composeState.target = post;
+  composeState.prefill = null;
   composeState.open = true;
 }
 
@@ -304,4 +317,5 @@ export function clearCompose(): void {
   composeState.open = false;
   composeState.mode = "new";
   composeState.target = null;
+  composeState.prefill = null;
 }

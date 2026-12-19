@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseStoredDraft, pollEndsAt, splitThreadText } from "$lib/domain/composeModel";
+import {
+  insertLinkText,
+  parseStoredDraft,
+  pollEndsAt,
+  splitThreadText,
+} from "$lib/domain/composeModel";
 
 describe("composeModel", () => {
   it("computes poll end times from the chosen duration", () => {
@@ -26,6 +31,7 @@ describe("composeModel", () => {
         threadRoot: { uri: "at://a", cid: "c1" },
         threadParent: { uri: "at://b", cid: "c2" },
         threadActive: true,
+        threadPosts: ["Second part", 123],
         poll: { options: ["Yes", "No"], duration: "1d" },
         selfLabels: ["sexual", "unknown", 5],
       }),
@@ -44,6 +50,7 @@ describe("composeModel", () => {
     expect(draft.threadRoot).toEqual({ uri: "at://a", cid: "c1" });
     expect(draft.threadParent).toEqual({ uri: "at://b", cid: "c2" });
     expect(draft.threadActive).toBe(true);
+    expect(draft.threadPosts).toEqual(["Second part"]);
     expect(draft.poll).toEqual({ options: ["Yes", "No"], duration: "1d" });
     expect(draft.selfLabels).toEqual(["sexual"]);
   });
@@ -51,6 +58,30 @@ describe("composeModel", () => {
   it("keeps legacy plain-text drafts readable", () => {
     expect(parseStoredDraft("old draft")).toEqual({ text: "old draft" });
     expect(parseStoredDraft(null)).toEqual({ text: "" });
+  });
+
+  it("inserts a link at the selection with spacing around adjacent text", () => {
+    expect(insertLinkText("", 0, 0, " https://example.com ")).toEqual({
+      text: "https://example.com",
+      cursor: 19,
+    });
+    expect(insertLinkText("Check", 5, 5, "https://example.com")).toEqual({
+      text: "Check https://example.com",
+      cursor: 25,
+    });
+    expect(insertLinkText("Check this", 6, 10, "https://example.com")).toEqual({
+      text: "Check https://example.com",
+      cursor: 25,
+    });
+    expect(insertLinkText("Check thisnow", 6, 10, "https://example.com")).toEqual({
+      text: "Check https://example.com now",
+      cursor: 25,
+    });
+    expect(insertLinkText("Check ", 6, 6, "https://example.com")).toEqual({
+      text: "Check https://example.com",
+      cursor: 25,
+    });
+    expect(insertLinkText("Check", 5, 5, "  ")).toBeNull();
   });
 
   it("splits long text into thread chunks at natural boundaries", () => {

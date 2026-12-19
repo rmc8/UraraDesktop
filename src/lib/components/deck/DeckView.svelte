@@ -6,6 +6,7 @@
   import NotificationsColumn from "../notifications/NotificationsColumn.svelte";
   import ProfileColumn from "../profile/ProfileColumn.svelte";
   import SearchColumn from "../search/SearchColumn.svelte";
+  import TopicColumn from "../search/TopicColumn.svelte";
   import ThreadColumn from "../thread/ThreadColumn.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth } from "$lib/state/auth.svelte";
@@ -90,6 +91,8 @@ import { deck, deckDisplay } from "$lib/state/deck.svelte";
       <MessagesColumn {column} {index} {preview} />
     {:else if column.kind === "search"}
       <SearchColumn {column} {index} {preview} />
+    {:else if column.kind === "topic"}
+      <TopicColumn {column} {index} {preview} />
     {:else if isDeckFeedColumn(column)}
       <DeckColumn {column} {index} {preview} />
     {/if}

@@ -255,6 +255,7 @@
     { tab: "display", labelKey: "layout.deckDisplay" },
     { tab: "display", labelKey: "layout.deckColumns" },
     { tab: "display", labelKey: "layout.deckTiles" },
+    { tab: "display", labelKey: "settings.local.openInDeckDirectly" },
     { tab: "content", labelKey: "settings.content.adult" },
     { tab: "content", labelKey: "settings.content.labels" },
     { tab: "content", labelKey: "settings.verification.hideBadges" },
@@ -610,14 +611,14 @@
       />
     </div>
 
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto pr-3">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto pr-3">
       {#if settingsQuery.trim()}
         {#if settingsSearchResults.length === 0}
           <p class="py-6 text-center text-sm text-ink-faint">
             {t("settings.searchEmpty")}
           </p>
         {:else}
-          <div class="flex flex-col gap-1">
+          <div class="flex flex-col gap-1.5">
             {#each settingsSearchResults as result (`${result.tab}:${result.labelKey}`)}
               <button
                 type="button"
@@ -625,7 +626,7 @@
                   settingsUi.tab = result.tab;
                   settingsQuery = "";
                 }}
-                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-left transition-colors hover:bg-panel-2"
+                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5 text-left transition-colors hover:bg-panel-2"
               >
                 <span class="min-w-0 truncate text-sm text-ink">
                   {t(result.labelKey)}
@@ -657,12 +658,12 @@
           </p>
         {/if}
 
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.desktop.heading")}
           </h2>
           <div
-            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
           >
             <div class="min-w-0">
               <div class="text-sm text-ink">
@@ -691,7 +692,7 @@
           </div>
         </section>
 
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <div>
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.notifications.types")}
@@ -701,12 +702,12 @@
             </p>
           </div>
           {#if settingsState.notificationPrefs}
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1.5">
               {#each NOTIFICATION_PREF_NAMES as name (name)}
                 {@const pref = settingsState.notificationPrefs[name]}
                 {@const include = "include" in pref ? pref.include : null}
                 <div
-                  class="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2"
+                  class="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3.5 py-2.5"
                 >
                   <span class="min-w-28 flex-1 text-sm text-ink">
                     {t(`settings.notificationType.${name}`)}
@@ -780,7 +781,7 @@
               row.key === "allowIncoming"
                 ? settingsState.chat.allowIncoming
                 : settingsState.chat.allowGroupInvites}
-            <section class="flex flex-col gap-2">
+            <section class="flex flex-col gap-3">
               <h2 class="text-xs font-medium text-ink-muted">
                 {t(row.labelKey)}
               </h2>
@@ -814,7 +815,7 @@
           {#each chatNotificationRows as row (row.key)}
             {@const pref =
               row.key === "chat" ? chatNotif.chat : chatNotif.chatRequest}
-            <section class="flex flex-col gap-2">
+            <section class="flex flex-col gap-3">
               <div class="flex items-center justify-between gap-3">
                 <h2 class="text-xs font-medium text-ink-muted">
                   {t(row.labelKey)}
@@ -868,7 +869,7 @@
           <p class="text-xs leading-relaxed text-ink-faint">
             {t("settings.post.description")}
           </p>
-          <section class="flex flex-col gap-2">
+          <section class="flex flex-col gap-3">
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.post.defaultReply")}
             </h2>
@@ -922,10 +923,10 @@
           {#if settingsState.mutedWords.length === 0}
             <p class="text-xs text-ink-faint">{t("settings.muted.empty")}</p>
           {:else}
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1.5">
               {#each settingsState.mutedWords as word (word.id || word.value)}
                 <div
-                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
                 >
                   <span class="min-w-0 flex-1 truncate text-sm text-ink">
                     {word.value}
@@ -944,7 +945,7 @@
             </div>
           {/if}
         {/if}
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.local.keywordMutes")}
           </h2>
@@ -972,10 +973,10 @@
               {t("settings.local.keywordEmpty")}
             </p>
           {:else}
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1.5">
               {#each localPrefs.localMutedKeywords as keyword (keyword)}
                 <div
-                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
                 >
                   <span class="min-w-0 flex-1 truncate text-sm text-ink">
                     {keyword}
@@ -993,7 +994,7 @@
             </div>
           {/if}
         </section>
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.local.regexMutes")}
           </h2>
@@ -1026,10 +1027,10 @@
               {t("settings.local.regexEmpty")}
             </p>
           {:else}
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1.5">
               {#each localPrefs.localMutedRegexes as pattern (pattern)}
                 <div
-                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
                 >
                   <span class="min-w-0 flex-1 truncate font-mono text-xs text-ink">
                     {pattern}
@@ -1047,7 +1048,7 @@
             </div>
           {/if}
         </section>
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.local.repostMutes")}
           </h2>
@@ -1075,10 +1076,10 @@
               {t("settings.local.repostEmpty")}
             </p>
           {:else}
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1.5">
               {#each localPrefs.repostMutedActors as actor (actor)}
                 <div
-                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
                 >
                   <span class="min-w-0 flex-1 truncate text-sm text-ink">
                     @{actor}
@@ -1102,7 +1103,7 @@
             {settingsState.errors.display}
           </p>
         {/if}
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("layout.deckDisplay")}
           </h2>
@@ -1132,15 +1133,38 @@
             </ToggleGroup.Item>
           </ToggleGroup.Root>
         </section>
+        <section class="flex flex-col gap-3">
+          <div
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
+          >
+            <span class="min-w-0">
+              <span class="block text-sm text-ink">
+                {t("settings.local.openInDeckDirectly")}
+              </span>
+              <span class="mt-0.5 block text-xs leading-relaxed text-ink-faint">
+                {t("settings.local.openInDeckDirectlyDescription")}
+              </span>
+            </span>
+            {@render toggle(
+              localPrefs.openInDeckDirectly,
+              () =>
+                setLocalPref(
+                  "openInDeckDirectly",
+                  !localPrefs.openInDeckDirectly,
+                ),
+              t("settings.local.openInDeckDirectly"),
+            )}
+          </div>
+        </section>
         {#if settingsState.display}
-          <section class="flex flex-col gap-2">
+          <section class="flex flex-col gap-3">
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.display.homeFeed")}
             </h2>
             {#each feedDisplayRows as row (row.key)}
               {@const checked = settingsState.display.feedView[row.key]}
               <div
-                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
               >
                 <span class="text-sm text-ink">{t(row.labelKey)}</span>
                 {@render toggle(
@@ -1151,7 +1175,7 @@
               </div>
             {/each}
           </section>
-          <section class="flex flex-col gap-2">
+          <section class="flex flex-col gap-3">
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.display.threadSort")}
             </h2>
@@ -1191,7 +1215,7 @@
         {#if settingsState.content}
           {@const content = settingsState.content}
           <div
-            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
           >
             <span class="text-sm text-ink">
               {t("settings.content.adult")}
@@ -1202,13 +1226,13 @@
               t("settings.content.adult"),
             )}
           </div>
-          <section class="flex flex-col gap-2">
+          <section class="flex flex-col gap-3">
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.content.labels")}
             </h2>
             {#each CONTENT_LABELS as label (label)}
               <div
-                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
               >
                 <span class="text-sm text-ink">
                   {t(`settings.label.${label}`)}
@@ -1246,7 +1270,7 @@
         {#if settingsState.verification}
           {@const hideBadges = settingsState.verification.hideBadges}
           <div
-            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
           >
             <span class="text-sm text-ink">
               {t("settings.verification.hideBadges")}
@@ -1260,7 +1284,7 @@
         {/if}
         {#if settingsState.interests}
           {@const currentInterests = settingsState.interests.tags ?? []}
-          <section class="flex flex-col gap-2">
+          <section class="flex flex-col gap-3">
             <div>
               <h2 class="text-xs font-medium text-ink-muted">
                 {t("settings.interests.title")}
@@ -1303,13 +1327,13 @@
             </DropdownMenu.Root>
           </section>
         {/if}
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.local.heading")}
           </h2>
           {#each localToggleRows as row (row.key)}
             <div
-              class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+              class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
             >
               <span class="text-sm text-ink">{t(row.labelKey)}</span>
               {@render toggle(
@@ -1319,7 +1343,7 @@
               )}
             </div>
           {/each}
-          <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5">
             <span class="text-sm text-ink">
               {t("settings.local.translationLanguage")}
             </span>
@@ -1347,7 +1371,7 @@
               </Select.Content>
             </Select.Root>
           </div>
-          <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5">
             <span class="text-sm text-ink">
               {t("settings.local.imageLayout")}
             </span>
@@ -1385,7 +1409,7 @@
               </Select.Content>
             </Select.Root>
           </div>
-          <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
+          <div class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5">
             <span class="text-sm text-ink">
               {t("settings.local.defaultPostLanguage")}
             </span>
@@ -1417,7 +1441,7 @@
             </Select.Root>
           </div>
           <div
-            class="flex flex-col gap-1.5 rounded-lg border border-line px-3 py-2"
+            class="flex flex-col gap-1.5 rounded-lg border border-line px-3.5 py-2.5"
           >
             <span class="text-sm text-ink">
               {t("settings.local.contentLanguages")}
@@ -1452,7 +1476,7 @@
           </div>
         </section>
       {:else if settingsUi.tab === "shortcuts"}
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.shortcuts.heading")}
           </h2>
@@ -1467,7 +1491,7 @@
           {#each KEYBINDING_ITEMS as item (item.id)}
             {@const recording = recordingId === item.id}
             <div
-              class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+              class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
             >
               <span class="min-w-0 flex-1 truncate text-sm text-ink">
                 {t(item.labelKey)}
@@ -1538,9 +1562,9 @@
             {settingsState.errors.account}
           </p>
         {/if}
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <div
-            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
           >
             <span class="text-xs text-ink-muted">
               {t("settings.account.handle")}
@@ -1550,7 +1574,7 @@
             </span>
           </div>
           <div
-            class="flex flex-col gap-1 rounded-lg border border-line px-3 py-2"
+            class="flex flex-col gap-1 rounded-lg border border-line px-3.5 py-2.5"
           >
             <span class="text-xs text-ink-muted">
               {t("settings.account.did")}
@@ -1562,7 +1586,7 @@
         </section>
 
         {#if settingsState.accountEmail}
-          <section class="flex flex-col gap-2">
+          <section class="flex flex-col gap-3">
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.account.email")}
             </h2>
@@ -1572,14 +1596,14 @@
               </p>
               {#if settingsState.accountEmail.email}
                 <div
-                  class="rounded-lg border border-line px-3 py-2 text-xs text-ink-faint"
+                  class="rounded-lg border border-line px-3.5 py-2.5 text-xs text-ink-faint"
                 >
                   {settingsState.accountEmail.email}
                 </div>
               {/if}
             {:else if settingsState.accountEmail.email}
               <div
-                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
               >
                 <div class="min-w-0">
                   <div class="text-sm text-ink">
@@ -1606,7 +1630,7 @@
           </section>
         {/if}
 
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.account.data")}
           </h2>
@@ -1646,7 +1670,7 @@
           </div>
         </section>
 
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.account.backupTitle")}
           </h2>
@@ -1683,7 +1707,7 @@
           {/if}
         </section>
 
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("support.title")}
           </h2>
@@ -1699,7 +1723,7 @@
           </div>
         </section>
 
-        <section class="flex flex-col gap-2">
+        <section class="flex flex-col gap-3">
           <h2 class="text-xs font-medium text-ink-muted">
             {t("settings.account.appPasswords")}
           </h2>
@@ -1756,10 +1780,10 @@
                 {t("settings.account.emptyPasswords")}
               </p>
             {:else}
-              <div class="flex flex-col gap-1">
+              <div class="flex flex-col gap-1.5">
                 {#each settingsState.appPasswords as password (password.name)}
                   <div
-                    class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                    class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
                   >
                     <div class="min-w-0 flex-1">
                       <div class="truncate text-sm text-ink">

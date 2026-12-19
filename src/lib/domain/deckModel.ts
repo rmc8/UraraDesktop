@@ -41,7 +41,8 @@ export type DeckColumnKind =
   | DeckFeedKind
   | DeckUtilityKind
   | "profile"
-  | "thread";
+  | "thread"
+  | "topic";
 
 export const DECK_COLUMN_WIDTH_MIN = 240;
 export const DECK_COLUMN_WIDTH_MAX = 640;
@@ -167,12 +168,14 @@ export type DeckColumn =
   | (DeckColumnBase & { kind: DeckTargetFeedKind; target: string })
   | (DeckColumnBase & { kind: DeckUtilityKind })
   | (DeckColumnBase & { kind: "profile"; target: string })
-  | (DeckColumnBase & { kind: "thread"; target: string });
+  | (DeckColumnBase & { kind: "thread"; target: string })
+  | (DeckColumnBase & { kind: "topic"; target: string });
 
 export type DeckFeedColumn = Extract<DeckColumn, { kind: DeckFeedKind }>;
 export type DeckUtilityColumn = Extract<DeckColumn, { kind: DeckUtilityKind }>;
 export type DeckProfileColumn = Extract<DeckColumn, { kind: "profile" }>;
 export type DeckThreadColumn = Extract<DeckColumn, { kind: "thread" }>;
+export type DeckTopicColumn = Extract<DeckColumn, { kind: "topic" }>;
 
 export function isDeckFeedColumn(column: DeckColumn): column is DeckFeedColumn {
   return (
@@ -255,7 +258,8 @@ function isPersistedKind(
     isDeckTargetFeedKind(value) ||
     value === "notifications" ||
     value === "messages" ||
-    value === "search"
+    value === "search" ||
+    value === "topic"
   );
 }
 
@@ -356,7 +360,7 @@ export function sanitizeColumns(value: unknown): DeckColumn[] | null {
       ...(typeof title === "string" ? { title } : {}),
       ...(cleanSettings ? { settings: cleanSettings } : {}),
     };
-    if (isDeckTargetFeedKind(kind)) {
+    if (isDeckTargetFeedKind(kind) || kind === "topic") {
       if (typeof target !== "string" || !target.trim()) continue;
       seen.add(id);
       columns.push({ ...base, kind, target });

@@ -67,5 +67,7 @@ export function deckColumnTitle(column: DeckColumn): string {
       return t("profile.title");
     case "thread":
       return t("thread.title");
+    case "topic":
+      return column.target;
   }
 }

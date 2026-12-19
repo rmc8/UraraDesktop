@@ -47,6 +47,14 @@ describe("parseLocalPrefs", () => {
     ).toBe(DEFAULT_LOCAL_PREFS.translationLanguage);
   });
 
+  it("parses the direct deck open preference", () => {
+    expect(
+      parseLocalPrefs(JSON.stringify({ openInDeckDirectly: true }))
+        .openInDeckDirectly,
+    ).toBe(true);
+    expect(parseLocalPrefs(null).openInDeckDirectly).toBe(false);
+  });
+
   it("parses the image layout mode", () => {
     expect(
       parseLocalPrefs(JSON.stringify({ imageLayoutMode: "horizontal" }))

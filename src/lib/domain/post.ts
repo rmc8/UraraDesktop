@@ -142,6 +142,8 @@ export interface TimelinePost {
   replyParentHandle?: string | null;
   /** Whether the active account follows the parent post's author. */
   replyParentFollowing?: boolean;
+  /** DID of the account that reposted this post when the feed supplied it. */
+  repostedByDid?: string | null;
   repostedBy?: string | null;
   repostedByName?: string | null;
   likeUri?: string | null;

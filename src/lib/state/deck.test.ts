@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DECK_COLUMN_WIDTH_DEFAULT, columnWidth } from "$lib/domain/deckModel";
 import { closeDeckAddDialog, closeDeckManage, deckAddUi, deckManageUi, deckUi, focusColumn, openDeckAddDialog, openDeckManage, setActiveColumn } from "$lib/state/deckUi.svelte";
-import { addColumn, createWorkspace, deck, deckDisplay, deleteWorkspace, ensureColumn, hasColumnKind, hasFeedColumn, hasTargetColumn, initDeck, moveColumn, moveColumnTo, openProfileColumn, openThreadColumn, removeColumn, removeEphemeralColumns, renameWorkspace, setColumnTitle, setDeckDisplayMode, switchDeckAccount, switchWorkspace, updateColumnSettings } from "$lib/state/deck.svelte";
+import { addColumn, createWorkspace, deck, deckDisplay, deleteWorkspace, ensureColumn, hasColumnKind, hasFeedColumn, hasTargetColumn, initDeck, moveColumn, moveColumnTo, openProfileColumn, openThreadColumn, openTopicColumn, removeColumn, removeEphemeralColumns, renameWorkspace, setColumnTitle, setDeckDisplayMode, switchDeckAccount, switchWorkspace, updateColumnSettings } from "$lib/state/deck.svelte";
 import { displayColumnTitle } from "$lib/domain/deckPresentation";
 
 import { searchColumnState } from "$lib/state/search.svelte";
@@ -61,6 +61,8 @@ describe("deck columns", () => {
         },
         { id: "c", kind: "discover" },
         { id: "d", kind: "unknown" },
+        { id: "t", kind: "topic", target: "#urara" },
+        { id: "t2", kind: "topic" },
         "not-an-object",
       ]),
     );
@@ -70,6 +72,7 @@ describe("deck columns", () => {
     expect(deck.columns).toEqual([
       { id: "a", kind: "following" },
       { id: "c", kind: "feed", target: FEED_URI, title: "Custom" },
+      { id: "t", kind: "topic", target: "#urara" },
     ]);
   });
 
@@ -275,6 +278,31 @@ describe("deck columns", () => {
     removeEphemeralColumns();
     expect(deck.columns.some((column) => column.kind === "profile")).toBe(
       false,
+    );
+  });
+
+  it("opens persisted topic columns without duplicates", () => {
+    const first = openTopicColumn("#urara");
+    expect(first).toEqual(expect.any(String));
+    expect(deck.columns.at(-1)).toMatchObject({
+      id: first,
+      kind: "topic",
+      target: "#urara",
+    });
+    expect(openTopicColumn("#urara")).toBe(first);
+    expect(openTopicColumn("   ")).toBeNull();
+
+    const stored = storedColumns();
+    expect(
+      stored.some(
+        (column: { kind: string; target?: string }) =>
+          column.kind === "topic" && column.target === "#urara",
+      ),
+    ).toBe(true);
+
+    initDeck();
+    expect(deck.columns.find((column) => column.kind === "topic")).toMatchObject(
+      { target: "#urara" },
     );
   });
 
