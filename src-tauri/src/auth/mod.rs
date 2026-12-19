@@ -17,8 +17,8 @@ use atrium_identity::handle::{
 };
 use atrium_oauth::store::state::MemoryStateStore;
 use atrium_oauth::{
-    AtprotoLocalhostClientMetadata, AuthorizeOptions, CallbackOptions, CallbackParams, KnownScope,
-    OAuthClient, OAuthClientConfig, OAuthResolverConfig, Scope,
+    AtprotoClientMetadata, AuthMethod, AuthorizeOptions, CallbackOptions, CallbackParams,
+    GrantType, KnownScope, OAuthClient, OAuthClientConfig, OAuthResolverConfig, Scope,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
@@ -32,6 +32,15 @@ use crate::error::AppError;
 const DOH_SERVICE_URL: &str = "https://cloudflare-dns.com/dns-query";
 /// Bluesky entryway used as the authorization server for handle-less login.
 const OAUTH_ENTRYWAY: &str = "https://bsky.social";
+/// Portless loopback redirect URI embedded in the stable OAuth `client_id`.
+///
+/// The listener still binds an ephemeral port for the actual redirect. RFC
+/// 8252 lets the authorization server accept any port when the registered
+/// redirect URI omits one, while the authorization server binds refresh
+/// tokens to the exact `client_id` they were issued to. Including an ephemeral
+/// port in `client_id` would therefore break token refresh after every
+/// restart with `invalid_grant`, surfacing as a DPoP `invalid_token` error.
+const CLIENT_REDIRECT_URI: &str = "http://127.0.0.1/callback";
 
 fn scopes() -> Vec<Scope> {
     vec![
@@ -39,6 +48,20 @@ fn scopes() -> Vec<Scope> {
         Scope::Known(KnownScope::TransitionGeneric),
         Scope::Known(KnownScope::TransitionChatBsky),
     ]
+}
+
+/// Stable loopback `client_id` shared across app launches.
+fn loopback_client_id() -> String {
+    let scope = scopes()
+        .iter()
+        .map(|scope| scope.as_ref())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("redirect_uri", CLIENT_REDIRECT_URI)
+        .append_pair("scope", &scope)
+        .finish();
+    format!("http://localhost?{query}")
 }
 
 /// Callback payload forwarded to the frontend when the loopback server receives
@@ -104,9 +127,15 @@ impl AuthService {
         });
 
         let client = OAuthClient::new(OAuthClientConfig {
-            client_metadata: AtprotoLocalhostClientMetadata {
-                redirect_uris: Some(vec![redirect_uri.clone()]),
-                scopes: Some(scopes()),
+            client_metadata: AtprotoClientMetadata {
+                client_id: loopback_client_id(),
+                client_uri: None,
+                redirect_uris: vec![redirect_uri.clone()],
+                token_endpoint_auth_method: AuthMethod::None,
+                grant_types: vec![GrantType::AuthorizationCode, GrantType::RefreshToken],
+                scopes: scopes(),
+                jwks_uri: None,
+                token_endpoint_auth_signing_alg: None,
             },
             keys: None,
             resolver: OAuthResolverConfig {
@@ -623,8 +652,10 @@ fn respond(mut stream: std::net::TcpStream, status: &str, body: &str) {
     let _ = stream.flush();
 }
 
-/// Bind a temporary loopback listener on an ephemeral port and keep serving
-/// authorization callbacks for the lifetime of the application.
+/// Bind a loopback listener on an ephemeral port and keep serving authorization
+/// callbacks for the lifetime of the application. The port is not part of the
+/// OAuth `client_id` (see [`CLIENT_REDIRECT_URI`]), so the client identity is
+/// stable across launches even though the port changes.
 fn spawn_loopback_listener(app: AppHandle) -> Result<(u16, String), AppError> {
     let listener =
         TcpListener::bind(("127.0.0.1", 0)).map_err(|error| AppError::Init(error.to_string()))?;
@@ -717,6 +748,16 @@ mod tests {
         fn falls_back_to_english() {
             assert_eq!(callback_language("nl-NL,nl;q=0.9"), "en");
             assert!(callback_page(true, "en").contains("lang=\"en\""));
+        }
+    }
+
+    mod loopback_client_id {
+        use super::*;
+
+        #[test]
+        fn is_stable_and_omits_the_listener_port() {
+            let expected = "http://localhost?redirect_uri=http%3A%2F%2F127.0.0.1%2Fcallback&scope=atproto+transition%3Ageneric+transition%3Achat.bsky";
+            assert_eq!(loopback_client_id(), expected);
         }
     }
 }
