@@ -2,6 +2,8 @@
 
 A desktop client for Bluesky / AT Protocol built with Tauri 2, SvelteKit, and an ATrium-based Rust backend.
 
+Repository: <https://github.com/rmc8/UraraDesktop>
+
 ## Status
 
 Early development (`0.1.0`). The app shell, design tokens, the ATrium-backed OAuth + DPoP sign-in flow, keychain session persistence, multi-account switching and adding, the live Following and Discover feeds with cursor pagination, infinite scroll, live Jetstream updates for Following, periodic latest-post refresh, a configurable deck layout (Following, Discover, Bookmarks, saved custom feeds and lists, notifications, messages, search, profiles, threads) with per-column reply/repost filters, saved search columns, and J/K post navigation, Notifications with unread badge and mark-seen, Profiles with editing (display name, bio, avatar, banner), Search, Thread detail views, direct messages (conversation list, message history, sending, read receipts, message requests, message reactions, group chats with member management), real like / repost / bookmark actions, a repost menu with quote posting, mute / block moderation, notification filters (mentions, likes, reposts, follows), saved feed pin/reorder and list management, and the composer (text with RichText facets, up to 4 images with ALT text, quote and reply previews, thread posting, polls, multiple per-account drafts with a drafts dialog, optimistic timeline insertion, and post deletion) are implemented.

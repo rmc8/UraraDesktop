@@ -14,11 +14,13 @@ describe("parseLocalPrefs", () => {
         requireAltText: true,
         autoplayVideos: "yes",
         hideReactionCounts: true,
+        hideHorizontalScrollbars: true,
       }),
     );
     expect(parsed.requireAltText).toBe(true);
     expect(parsed.autoplayVideos).toBe(false);
     expect(parsed.hideReactionCounts).toBe(true);
+    expect(parsed.hideHorizontalScrollbars).toBe(true);
   });
 
   it("cleans and deduplicates local keywords", () => {

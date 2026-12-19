@@ -15,6 +15,8 @@ import {
   loadColumnTimeline,
   loadTimeline,
   refreshColumnTimeline,
+  refreshDueColumns,
+  refreshSingleTimelines,
   refreshTimeline,
   removePostFromBookmarks,
   ingestTimelinePosts,
@@ -284,6 +286,19 @@ describe("timeline loading", () => {
       feed: { kind: "likes", actor: "alice.test" },
       cursor: null,
     });
+  });
+
+  it("skips refreshes when layouts switch shortly after loading", async () => {
+    invokeMock.mockResolvedValue(wirePage("first"));
+    await loadTimeline("following");
+    await loadColumnTimeline("following");
+    invokeMock.mockClear();
+
+    refreshSingleTimelines();
+    refreshDueColumns();
+    await Promise.resolve();
+
+    expect(invokeMock).not.toHaveBeenCalled();
   });
 
   it("buffers refreshed posts until the pending chip is applied", async () => {

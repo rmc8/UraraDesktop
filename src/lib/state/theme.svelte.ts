@@ -5,17 +5,27 @@ export type AccentTarget = ThemeMode;
 export const ACCENT_IDS = [
   "urara",
   "red",
+  "coral",
   "orange",
   "amber",
+  "gold",
+  "olive",
   "lime",
   "forest",
   "emerald",
+  "mint",
+  "teal",
   "cyan",
   "sky",
   "blue",
+  "navy",
   "indigo",
   "violet",
+  "magenta",
+  "plum",
   "pink",
+  "rose",
+  "brown",
   "slate",
 ] as const;
 
@@ -211,6 +221,146 @@ export const ACCENT_PALETTES: Record<AccentId, AccentPalette> = {
       onPrimary: "#47132b",
       container: "#6c2446",
       onContainer: "#f5dae7",
+    },
+  },
+  coral: {
+    light: {
+      primary: "#a3422d",
+      onPrimary: "#ffffff",
+      container: "#f5ddd4",
+      onContainer: "#3a140b",
+    },
+    dark: {
+      primary: "#ec9c86",
+      onPrimary: "#4a190c",
+      container: "#6e2d1c",
+      onContainer: "#f5ddd4",
+    },
+  },
+  mint: {
+    light: {
+      primary: "#1f6f5a",
+      onPrimary: "#ffffff",
+      container: "#d5ede5",
+      onContainer: "#0a2d24",
+    },
+    dark: {
+      primary: "#86d3bf",
+      onPrimary: "#0b3328",
+      container: "#1a4f40",
+      onContainer: "#d5ede5",
+    },
+  },
+  magenta: {
+    light: {
+      primary: "#8e2f77",
+      onPrimary: "#ffffff",
+      container: "#f3d9ec",
+      onContainer: "#3b1030",
+    },
+    dark: {
+      primary: "#de9bcc",
+      onPrimary: "#4a173c",
+      container: "#6d265b",
+      onContainer: "#f3d9ec",
+    },
+  },
+  brown: {
+    light: {
+      primary: "#76502c",
+      onPrimary: "#ffffff",
+      container: "#efe1d2",
+      onContainer: "#2c1a09",
+    },
+    dark: {
+      primary: "#d1ad86",
+      onPrimary: "#3b2410",
+      container: "#553a20",
+      onContainer: "#efe1d2",
+    },
+  },
+  gold: {
+    light: {
+      primary: "#7d5c0a",
+      onPrimary: "#ffffff",
+      container: "#f3e7c9",
+      onContainer: "#302205",
+    },
+    dark: {
+      primary: "#d8b95f",
+      onPrimary: "#382c07",
+      container: "#574310",
+      onContainer: "#f3e7c9",
+    },
+  },
+  olive: {
+    light: {
+      primary: "#5f6520",
+      onPrimary: "#ffffff",
+      container: "#e6ebc6",
+      onContainer: "#23260a",
+    },
+    dark: {
+      primary: "#bcc47a",
+      onPrimary: "#2f330d",
+      container: "#454b15",
+      onContainer: "#e6ebc6",
+    },
+  },
+  teal: {
+    light: {
+      primary: "#1a6a6a",
+      onPrimary: "#ffffff",
+      container: "#d0eceb",
+      onContainer: "#062b2b",
+    },
+    dark: {
+      primary: "#7fcfcd",
+      onPrimary: "#093434",
+      container: "#155050",
+      onContainer: "#d0eceb",
+    },
+  },
+  navy: {
+    light: {
+      primary: "#2b3f6b",
+      onPrimary: "#ffffff",
+      container: "#dce3f2",
+      onContainer: "#101b33",
+    },
+    dark: {
+      primary: "#9fb2dd",
+      onPrimary: "#1a2746",
+      container: "#2c3d63",
+      onContainer: "#dce3f2",
+    },
+  },
+  plum: {
+    light: {
+      primary: "#6d3564",
+      onPrimary: "#ffffff",
+      container: "#efdced",
+      onContainer: "#2d1129",
+    },
+    dark: {
+      primary: "#cba1c5",
+      onPrimary: "#3a1b35",
+      container: "#55304f",
+      onContainer: "#efdced",
+    },
+  },
+  rose: {
+    light: {
+      primary: "#9b3350",
+      onPrimary: "#ffffff",
+      container: "#f5dbe3",
+      onContainer: "#3a0f1c",
+    },
+    dark: {
+      primary: "#e89eb3",
+      onPrimary: "#4a1627",
+      container: "#6c2a3c",
+      onContainer: "#f5dbe3",
     },
   },
   slate: {

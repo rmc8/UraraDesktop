@@ -284,6 +284,15 @@ h3 {
   background: transparent;
 }
 
+.hide-horizontal-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.hide-horizontal-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 
 @layer base {
   * {

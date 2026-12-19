@@ -73,6 +73,16 @@ export const DECK_COLUMN_ICON_OPTIONS = [
   "bell",
   "search",
   "user",
+  "star",
+  "flame",
+  "users",
+  "hash",
+  "music",
+  "film",
+  "newspaper",
+  "calendar",
+  "book-open",
+  "sparkles",
 ] as const;
 
 export type DeckColumnIconId = (typeof DECK_COLUMN_ICON_OPTIONS)[number];

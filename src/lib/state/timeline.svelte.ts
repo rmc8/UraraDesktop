@@ -223,6 +223,7 @@ async function loadSlot(key: string): Promise<void> {
   slot.loadingSelection = selection;
   state.status = "loading";
   state.error = null;
+  lastRefresh.set(key, Date.now());
 
   try {
     const page = await getTimelinePage(slot.feed, null);
@@ -292,6 +293,7 @@ async function refreshSlot(key: string): Promise<void> {
   if (!slot || slot.state.status !== "ready" || refreshing.has(key)) return;
   const selection = auth.selection;
   refreshing.add(key);
+  lastRefresh.set(key, Date.now());
 
   try {
     const page = await getTimelinePage(slot.feed, null);
@@ -342,7 +344,8 @@ export function applyPendingColumn(id: string): void {
   if (slot) applyPending(slot.state);
 }
 
-const lastColumnRefresh = new Map<string, number>();
+const lastRefresh = new Map<string, number>();
+const SINGLE_REFRESH_INTERVAL_MS = 15_000;
 
 export function refreshAllTimelines(): void {
   for (const key of Object.keys(slots)) {
@@ -361,17 +364,18 @@ export function refreshDueColumns(now = Date.now()): void {
     const id = key.slice("column:".length);
     const config = columnConfigs.get(id);
     if (!config || config.autoRefreshSeconds <= 0) continue;
-    const last = lastColumnRefresh.get(id) ?? 0;
+    const last = lastRefresh.get(key) ?? 0;
     if (now - last < config.autoRefreshSeconds * 1000) continue;
-    lastColumnRefresh.set(id, now);
     void refreshSlot(key);
   }
 }
 
-/** Refresh only the single-layout timeline slots. */
-export function refreshSingleTimelines(): void {
+/** Refresh only the single-layout timeline slots when they are stale. */
+export function refreshSingleTimelines(now = Date.now()): void {
   for (const key of Object.keys(slots)) {
     if (key.startsWith("column:")) continue;
+    const last = lastRefresh.get(key) ?? 0;
+    if (now - last < SINGLE_REFRESH_INTERVAL_MS) continue;
     void refreshSlot(key);
   }
 }
@@ -470,6 +474,7 @@ export function updatePostInTimelines(
 
 export function clearTimeline(): void {
   refreshing.clear();
+  lastRefresh.clear();
   for (const slot of Object.values(slots)) {
     slot.request += 1;
     slot.loadingSelection = null;

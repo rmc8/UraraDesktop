@@ -7,6 +7,8 @@ export interface LocalPrefs {
   reduceMotion: boolean;
   /** Hide like/repost/reply counts in post cards. */
   hideReactionCounts: boolean;
+  /** Hide horizontal scrollbars in profile tabs and image strips. */
+  hideHorizontalScrollbars: boolean;
   /** Hide the sidebar and right rail for a distraction-free timeline. */
   zenMode: boolean;
   /** Show the timeline quick filter bar. */
@@ -34,6 +36,7 @@ export const DEFAULT_LOCAL_PREFS: LocalPrefs = {
   autoplayVideos: false,
   reduceMotion: false,
   hideReactionCounts: false,
+  hideHorizontalScrollbars: false,
   zenMode: false,
   showQuickFilterBar: false,
   autoTranslate: false,
@@ -127,6 +130,10 @@ export function parseLocalPrefs(raw: string | null): LocalPrefs {
         typeof data.hideReactionCounts === "boolean"
           ? data.hideReactionCounts
           : DEFAULT_LOCAL_PREFS.hideReactionCounts,
+      hideHorizontalScrollbars:
+        typeof data.hideHorizontalScrollbars === "boolean"
+          ? data.hideHorizontalScrollbars
+          : DEFAULT_LOCAL_PREFS.hideHorizontalScrollbars,
       zenMode:
         typeof data.zenMode === "boolean"
           ? data.zenMode
