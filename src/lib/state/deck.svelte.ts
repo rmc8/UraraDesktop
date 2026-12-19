@@ -344,6 +344,27 @@ export function openProfileColumn(actor: string): string | null {
   return id;
 }
 
+/**
+ * Open a hashtag topic column. Topic columns persist with the workspace so
+ * returning to a hashtag reuses the existing column.
+ */
+export function openTopicColumn(topic: string): string | null {
+  const target = topic.trim();
+  if (!target) return null;
+  const existing = deck.columns.find(
+    (column) => column.kind === "topic" && column.target === target,
+  );
+  if (existing) {
+    focusColumn(existing.id);
+    return existing.id;
+  }
+  const id = nextId("topic");
+  deck.columns = [...deck.columns, { id, kind: "topic", target }];
+  persist();
+  focusColumn(id);
+  return id;
+}
+
 export function openThreadColumn(uri: string): string | null {
   const target = uri.trim();
   if (!target) return null;

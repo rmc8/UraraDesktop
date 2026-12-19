@@ -200,6 +200,32 @@
     openThreadView(post.id);
   }
 
+  function handleCardClick(event: MouseEvent) {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (
+      target.closest(
+        "a, button, input, textarea, select, label, [role='button'], [data-card-interactive]",
+      )
+    ) {
+      return;
+    }
+    const selection = window.getSelection?.();
+    if (selection && selection.toString().trim().length > 0) return;
+    openThread();
+  }
+
+  function handleCardKeydown(event: KeyboardEvent) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    openThread();
+  }
+
   function openProfile() {
     const did = post.author.did;
     if (did) openProfileView(did);
@@ -207,11 +233,15 @@
 </script>
 
 {#if !hidden}
-<article
+<div
   data-post-id={post.id}
+  role="link"
+  tabindex="0"
   style="content-visibility:auto;contain-intrinsic-size:auto 180px;"
+  onclick={handleCardClick}
+  onkeydown={handleCardKeydown}
   class={cn(
-    "group border-b border-line",
+    "group cursor-pointer border-b border-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand/55",
     compact ? "px-4 py-4" : "px-6 py-5",
     postFocus.id === post.id &&
       "bg-ink/5 ring-1 ring-inset ring-brand/40",
@@ -266,52 +296,18 @@
     </button>
 
     <div class="min-w-0 flex-1">
-      <div class="flex items-baseline gap-2">
+      <div class="flex items-center gap-1.5">
         <button
           type="button"
           disabled={!post.author.did}
           onclick={openProfile}
-          class="flex min-w-0 items-baseline gap-2 text-left hover:underline disabled:cursor-default disabled:no-underline"
+          class="flex min-w-0 items-center gap-1.5 text-left hover:underline disabled:cursor-default disabled:no-underline"
         >
           <span class="truncate text-sm font-medium">{post.author.name}</span>
           {#if post.author.verified}
             <VerifiedBadge />
           {/if}
-          <span class="truncate text-xs text-ink-faint">
-            @{post.author.handle}
-          </span>
         </button>
-        <button
-          type="button"
-          onclick={openThread}
-          class="shrink-0 text-xs tabular-nums text-ink-faint hover:underline"
-        >
-          · {formatRelativeTime(post.createdAt)}
-        </button>
-        {#if post.editedAt}
-          <button
-            type="button"
-            onclick={() => void openPostHistory(post)}
-            class="shrink-0 text-xs text-ink-faint hover:underline"
-            title={t("post.editHistory")}
-          >
-            {t("post.edited")}
-          </button>
-        {/if}
-        {#if post.via}
-          <span class="min-w-0 truncate text-xs text-ink-faint">
-            {t("post.via", { client: post.via })}
-          </span>
-        {/if}
-        {#if pinned}
-          <span
-            class="flex shrink-0 items-center gap-1 text-xs text-ink-faint"
-            title={t("post.pinned")}
-          >
-            <Pin class="size-3.5" aria-hidden="true" />
-            {t("post.pinned")}
-          </span>
-        {/if}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
@@ -319,7 +315,7 @@
                 {...props}
                 variant="ghost"
                 size="icon-sm"
-                class="ml-auto size-7 rounded-md text-ink-faint opacity-0 transition-[color,background-color,opacity] hover:bg-panel hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                class="ml-auto -mr-1 size-7 rounded-md text-ink-faint opacity-0 transition-[color,background-color,opacity] hover:bg-panel hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
                 aria-label={t("post.more")}
               >
                 <Ellipsis />
@@ -447,10 +443,48 @@
           </DropdownMenu.Content>
         </DropdownMenu.Root>
       </div>
+      <div
+        class="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-faint"
+      >
+        <button
+          type="button"
+          disabled={!post.author.did}
+          onclick={openProfile}
+          class="min-w-0 truncate text-left hover:underline disabled:cursor-default disabled:no-underline"
+        >
+          @{post.author.handle}
+        </button>
+        <button
+          type="button"
+          onclick={openThread}
+          class="shrink-0 tabular-nums hover:underline"
+        >
+          · {formatRelativeTime(post.createdAt)}
+        </button>
+        {#if post.editedAt}
+          <button
+            type="button"
+            onclick={() => void openPostHistory(post)}
+            class="shrink-0 hover:underline"
+            title={t("post.editHistory")}
+          >
+            · {t("post.edited")}
+          </button>
+        {/if}
+        {#if pinned}
+          <span
+            class="flex shrink-0 items-center gap-1"
+            title={t("post.pinned")}
+          >
+            <Pin class="size-3.5" aria-hidden="true" />
+            {t("post.pinned")}
+          </span>
+        {/if}
+      </div>
 
       {#if post.text}
         {#if translation?.status === "ready" && translation.text && !showOriginal}
-          <p class="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
+          <p class="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed">
             {translation.text}
           </p>
           <button
@@ -461,7 +495,7 @@
             {t("post.showOriginal")}
           </button>
         {:else}
-          <RichText text={post.text} facets={post.facets} class="mt-2" />
+          <RichText text={post.text} facets={post.facets} class="mt-2.5" />
           {#if translation?.status === "ready"}
             <button
               type="button"
@@ -485,12 +519,18 @@
       {/if}
 
       {#if post.embed}
-        <div class="mt-3">
+        <div class="mt-3" data-card-interactive>
           <PostEmbed embed={post.embed} quotedCid={post.quotedCid} />
         </div>
       {/if}
 
-      <div class="mt-3 flex items-center gap-1 text-ink-faint">
+      {#if post.via}
+        <p class="mt-2 truncate text-right text-xs text-ink-faint">
+          {t("post.via", { client: post.via })}
+        </p>
+      {/if}
+
+      <div class="mt-3.5 flex items-center gap-1.5 text-ink-faint">
         <Button
           variant="ghost"
           size="sm"
@@ -603,7 +643,7 @@
     </div>
   </div>
   {/if}
-</article>
+</div>
 {#if reportOpen}
   <ReportDialog bind:open={reportOpen} subject={reportSubject} />
 {/if}

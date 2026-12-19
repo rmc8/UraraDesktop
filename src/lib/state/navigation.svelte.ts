@@ -6,6 +6,7 @@ import {
   ensureTargetColumn,
   openProfileColumn,
   openThreadColumn,
+  openTopicColumn,
 } from "$lib/state/deck.svelte";
 import { deckUi, focusColumn } from "$lib/state/deckUi.svelte";
 import { layout, setLayout, type LayoutMode } from "$lib/state/layout.svelte";
@@ -151,6 +152,11 @@ export function switchLayout(mode: LayoutMode): void {
     openThreadColumn(previous.uri);
     return;
   }
+  if (previous.kind === "topic") {
+    selectView({ kind: "home" });
+    openTopicColumn(previous.topic);
+    return;
+  }
   if (previous.kind === "feed") {
     selectView({ kind: "home" });
   }
@@ -159,11 +165,16 @@ export function switchLayout(mode: LayoutMode): void {
   }
 }
 
-/** Open a dedicated hashtag/topic page with top and latest tabs. */
-export function openTopicView(topic: string): void {
+/** Open a hashtag/topic column in deck layout, else a page with top/latest tabs. */
+export function openTopicView(topic: string): string | null {
   const value = topic.trim();
-  if (!value) return;
+  if (!value) return null;
+  if (layout.mode === "deck") {
+    if (nav.view.kind !== "home") selectView({ kind: "home" });
+    return openTopicColumn(value);
+  }
   navigate({ kind: "topic", topic: value });
+  return null;
 }
 
 export function openAtmosphereView(): void {

@@ -73,7 +73,7 @@
   <Flame />
 {:else if effective === "users"}
   <Users />
-{:else if effective === "hash"}
+{:else if effective === "topic" || effective === "hash"}
   <Hash />
 {:else if effective === "music"}
   <Music />

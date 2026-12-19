@@ -264,8 +264,8 @@
 
     {#if column}
       <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pr-3">
-        <Field.FieldGroup>
-          <Field.Field>
+        <Field.FieldGroup class="gap-6">
+          <Field.Field class="gap-2.5">
             <Field.FieldLabel for="deck-column-name">
               {t("deck.columnName")}
             </Field.FieldLabel>
@@ -280,7 +280,7 @@
             />
           </Field.Field>
 
-          <Field.Field>
+          <Field.Field class="gap-2.5">
             <div class="flex items-center justify-between gap-3">
               <Field.FieldLabel>{t("deck.width")}</Field.FieldLabel>
               <span class="text-xs tabular-nums text-ink-faint">
@@ -320,7 +320,7 @@
             </div>
           </Field.Field>
 
-          <Field.Field>
+          <Field.Field class="gap-2.5">
             <Field.FieldLabel>{t("deck.icon")}</Field.FieldLabel>
             <ToggleGroup.Root
               type="single"
@@ -334,7 +334,7 @@
               variant="outline"
               size="sm"
               spacing={4}
-              class="grid w-full grid-cols-5 gap-1.5"
+              class="grid w-full grid-cols-5 gap-2"
             >
               {#each DECK_COLUMN_ICON_OPTIONS as option (option)}
                 <ToggleGroup.Item
@@ -350,7 +350,7 @@
           </Field.Field>
 
           {#if isMediaColumn}
-            <Field.Field>
+            <Field.Field class="gap-2.5">
               <Field.FieldLabel>{t("deck.mediaColumns")}</Field.FieldLabel>
               <ToggleGroup.Root
                 type="single"
@@ -375,7 +375,7 @@
           {/if}
 
           {#if isFeed}
-            <Field.Field>
+            <Field.Field class="gap-2.5">
               <div class="flex items-center justify-between gap-3">
                 <Field.FieldLabel for="deck-auto-refresh">
                   {t("deck.autoRefresh")}
@@ -443,7 +443,7 @@
               </div>
             {/if}
 
-            <Field.Field orientation="horizontal" class="items-center justify-between">
+            <Field.Field orientation="horizontal" class="items-center justify-between gap-3">
               <Field.FieldLabel for="deck-auto-scroll">
                 {t("deck.autoScroll")}
               </Field.FieldLabel>
@@ -479,7 +479,7 @@
               <Field.Legend variant="label">
                 {t("deck.repostFrequency")}
               </Field.Legend>
-              <Field.Field orientation="horizontal" class="items-center justify-between">
+              <Field.Field orientation="horizontal" class="items-center justify-between gap-3">
                 <Field.FieldLabel for="deck-hide-repost">
                   {t("deck.hideReposts")}
                 </Field.FieldLabel>
@@ -508,7 +508,7 @@
                   </Select.Content>
                 </Select.Root>
               </Field.Field>
-              <Field.Field orientation="horizontal" class="items-center justify-between">
+              <Field.Field orientation="horizontal" class="items-center justify-between gap-3">
                 <Field.FieldLabel for="deck-hide-reply">
                   {t("deck.hideReplies")}
                 </Field.FieldLabel>
@@ -539,7 +539,7 @@
               </Field.Field>
             </Field.FieldSet>
 
-            <Field.Field orientation="horizontal" class="items-center justify-between">
+            <Field.Field orientation="horizontal" class="items-center justify-between gap-3">
               <Field.FieldLabel for="deck-show-reposted-reply">
                 {t("deck.showRepostedReply")}
               </Field.FieldLabel>
@@ -552,7 +552,7 @@
               />
             </Field.Field>
 
-            <Field.Field orientation="horizontal" class="items-center justify-between">
+            <Field.Field orientation="horizontal" class="items-center justify-between gap-3">
               <Field.FieldLabel for="deck-hide-quote">
                 {t("deck.hideQuotes")}
               </Field.FieldLabel>
@@ -565,7 +565,7 @@
               />
             </Field.Field>
 
-            <Field.Field orientation="horizontal" class="items-center justify-between">
+            <Field.Field orientation="horizontal" class="items-center justify-between gap-3">
               <Field.FieldLabel for="deck-language-filter">
                 {t("deck.languageFilterEnable")}
               </Field.FieldLabel>
@@ -609,7 +609,7 @@
               <Field.Legend variant="label">
                 {t("deck.notificationSettings")}
               </Field.Legend>
-              <Field.Field orientation="horizontal" class="items-center justify-between">
+              <Field.Field orientation="horizontal" class="items-center justify-between gap-3">
                 <Field.FieldLabel for="deck-only-unread">
                   {t("deck.onlyShowUnread")}
                 </Field.FieldLabel>
@@ -621,7 +621,7 @@
                   aria-label={t("deck.onlyShowUnread")}
                 />
               </Field.Field>
-              <Field.Field orientation="horizontal" class="items-center justify-between">
+              <Field.Field orientation="horizontal" class="items-center justify-between gap-3">
                 <Field.FieldLabel for="deck-hide-counts">
                   {t("deck.hideNotificationCounts")}
                 </Field.FieldLabel>
@@ -633,7 +633,7 @@
                   aria-label={t("deck.hideNotificationCounts")}
                 />
               </Field.Field>
-              <Field.Field orientation="horizontal" class="items-center justify-between">
+              <Field.Field orientation="horizontal" class="items-center justify-between gap-3">
                 <Field.FieldLabel for="deck-notification-priority">
                   {t("deck.notificationPriority")}
                 </Field.FieldLabel>

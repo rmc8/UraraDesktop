@@ -76,6 +76,9 @@
     if (column.kind === "thread") {
       return nav.view.kind === "thread" && nav.view.uri === column.target;
     }
+    if (column.kind === "topic") {
+      return nav.view.kind === "topic" && nav.view.topic === column.target;
+    }
     return nav.view.kind === column.kind;
   }
 
@@ -94,6 +97,9 @@
       case "messages":
       case "search":
         selectView({ kind: column.kind });
+        break;
+      case "topic":
+        selectView({ kind: "topic", topic: column.target });
         break;
       case "profile":
         selectView({ kind: "profile", actor: column.target });

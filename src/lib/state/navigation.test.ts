@@ -14,6 +14,7 @@ import {
   openProfileView,
   openSearchView,
   openThreadView,
+  openTopicView,
   selectView,
   switchLayout,
 } from "$lib/state/navigation.svelte";
@@ -72,6 +73,24 @@ describe("navigation", () => {
     selectView({ kind: "home" });
     openProfileView("did:plc:bob");
     expect(nav.view).toEqual({ kind: "profile", actor: "did:plc:bob" });
+  });
+
+  it("opens topics as deck columns in deck layout", () => {
+    setLayout("deck");
+    const id = openTopicView("#urara");
+    expect(id).toEqual(expect.any(String));
+    expect(nav.view).toEqual({ kind: "home" });
+    expect(deck.columns.at(-1)).toMatchObject({
+      id,
+      kind: "topic",
+      target: "#urara",
+    });
+    expect(openTopicView("#urara")).toBe(id);
+    expect(deck.columns.filter((column) => column.kind === "topic")).toHaveLength(1);
+
+    setLayout("single");
+    expect(openTopicView("#urara")).toBeNull();
+    expect(nav.view).toEqual({ kind: "topic", topic: "#urara" });
   });
 
   it("opens threads as deck columns in deck layout", () => {
