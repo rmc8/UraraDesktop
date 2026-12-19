@@ -2,6 +2,8 @@
   import { onDestroy, untrack } from "svelte";
   import { Spinner } from "$lib/components/ui/spinner";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Columns3 from "@lucide/svelte/icons/columns-3";
+  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import SearchIcon from "@lucide/svelte/icons/search";
   import ModerationSettingsPanel from "./ModerationSettingsPanel.svelte";
   import ThemeSettingsPanel from "./ThemeSettingsPanel.svelte";
@@ -53,6 +55,7 @@
   import { formatRelativeTime } from "$lib/domain/time";
   import { cn } from "$lib/domain/utils";
   import { auth } from "$lib/state/auth.svelte";
+  import { deckDisplay, setDeckDisplayMode } from "$lib/state/deck.svelte";
   import {
     desktopNotifications,
     sendTestDesktopNotification,
@@ -156,6 +159,7 @@
       | "autoplayVideos"
       | "reduceMotion"
       | "hideReactionCounts"
+      | "hideHorizontalScrollbars"
       | "zenMode"
       | "showQuickFilterBar"
       | "autoTranslate";
@@ -167,6 +171,10 @@
     {
       key: "hideReactionCounts",
       labelKey: "settings.local.hideReactionCounts",
+    },
+    {
+      key: "hideHorizontalScrollbars",
+      labelKey: "settings.local.hideHorizontalScrollbars",
     },
     { key: "zenMode", labelKey: "settings.local.zenMode" },
     {
@@ -244,6 +252,9 @@
     { tab: "display", labelKey: "settings.display.hideReposts" },
     { tab: "display", labelKey: "settings.display.hideQuotes" },
     { tab: "display", labelKey: "settings.display.threadSort" },
+    { tab: "display", labelKey: "layout.deckDisplay" },
+    { tab: "display", labelKey: "layout.deckColumns" },
+    { tab: "display", labelKey: "layout.deckTiles" },
     { tab: "content", labelKey: "settings.content.adult" },
     { tab: "content", labelKey: "settings.content.labels" },
     { tab: "content", labelKey: "settings.verification.hideBadges" },
@@ -252,6 +263,7 @@
     { tab: "content", labelKey: "settings.local.autoplayVideos" },
     { tab: "content", labelKey: "settings.local.reduceMotion" },
     { tab: "content", labelKey: "settings.local.hideReactionCounts" },
+    { tab: "content", labelKey: "settings.local.hideHorizontalScrollbars" },
     { tab: "content", labelKey: "settings.local.zenMode" },
     { tab: "content", labelKey: "settings.local.quickFilterBar" },
     { tab: "content", labelKey: "settings.local.autoTranslate" },
@@ -598,7 +610,7 @@
       />
     </div>
 
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto pr-3">
       {#if settingsQuery.trim()}
         {#if settingsSearchResults.length === 0}
           <p class="py-6 text-center text-sm text-ink-faint">
@@ -1090,6 +1102,36 @@
             {settingsState.errors.display}
           </p>
         {/if}
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("layout.deckDisplay")}
+          </h2>
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.display.deckDisplayDescription")}
+          </p>
+          <ToggleGroup.Root
+            type="single"
+            value={deckDisplay.mode}
+            onValueChange={(value) => {
+              if (value === "columns" || value === "tiles") {
+                setDeckDisplayMode(value);
+              }
+            }}
+            variant="outline"
+            size="sm"
+            class="w-full"
+            aria-label={t("layout.deckDisplay")}
+          >
+            <ToggleGroup.Item value="columns" class="flex-1 gap-1.5">
+              <Columns3 />
+              {t("layout.deckColumns")}
+            </ToggleGroup.Item>
+            <ToggleGroup.Item value="tiles" class="flex-1 gap-1.5">
+              <LayoutGrid />
+              {t("layout.deckTiles")}
+            </ToggleGroup.Item>
+          </ToggleGroup.Root>
+        </section>
         {#if settingsState.display}
           <section class="flex flex-col gap-2">
             <h2 class="text-xs font-medium text-ink-muted">

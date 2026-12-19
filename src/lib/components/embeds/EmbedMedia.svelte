@@ -443,7 +443,12 @@
   <EmbedVideo embed={videoEmbed} {compact} />
 {:else if imageEmbed}
   {#if localPrefs.imageLayoutMode === "horizontal" && images.length > 1}
-    <div class="flex gap-1 overflow-x-auto rounded-xl border border-line p-1">
+    <div
+      class={cn(
+        "flex gap-1 overflow-x-auto rounded-xl border border-line p-1",
+        localPrefs.hideHorizontalScrollbars && "hide-horizontal-scrollbar",
+      )}
+    >
       {#each images as image, index (image)}
         <button
           type="button"

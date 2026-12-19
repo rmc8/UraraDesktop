@@ -1,6 +1,7 @@
 <script lang="ts">
   import { profileTabs, type ProfileTab } from "$lib/domain/profileModel";
   import { t } from "$lib/state/i18n.svelte";
+  import { localPrefs } from "$lib/state/localPrefs.svelte";
   import { cn } from "$lib/domain/utils";
 
   let {
@@ -19,6 +20,7 @@
   aria-label={t("profile.tabsLabel")}
   class={cn(
     "flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-line",
+    localPrefs.hideHorizontalScrollbars && "hide-horizontal-scrollbar",
     compact ? "px-1" : "px-3",
   )}
 >
