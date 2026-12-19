@@ -93,7 +93,7 @@
 
     <span
       class={[
-        "mt-1.5 block line-clamp-2 text-sm leading-relaxed",
+        "mt-1.5 block line-clamp-2 text-pretty text-sm leading-relaxed [word-break:auto-phrase]",
         group.isRead ? "text-ink" : "font-medium text-ink",
       ]}
     >
