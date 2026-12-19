@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
   import ImageCropDialog, { type CroppedImage } from "./ImageCropDialog.svelte";
@@ -11,6 +11,7 @@
   import { refreshSession } from "$lib/state/auth.svelte";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { toAppError } from "$lib/domain/errors";
+  import { cn } from "$lib/domain/utils";
   import { t } from "$lib/state/i18n.svelte";
   import type { ProfileSummary } from "$lib/domain/profileModel";
 
@@ -45,9 +46,19 @@
   let bannerRemoved = $state(false);
   let avatarInput = $state<HTMLInputElement | null>(null);
   let bannerInput = $state<HTMLInputElement | null>(null);
-  let links = $state<
-    { uri?: string | null; cid?: string | null; url: string; title: string }[]
-  >([]);
+  interface EditableLink {
+    id: number;
+    uri?: string | null;
+    cid?: string | null;
+    url: string;
+    title: string;
+  }
+  let linkId = 0;
+  function createLink(link: Omit<EditableLink, "id">): EditableLink {
+    linkId += 1;
+    return { ...link, id: linkId };
+  }
+  let links = $state<EditableLink[]>([]);
   let cropOpen = $state(false);
   let cropSrc = $state<string | null>(null);
   let cropTarget = $state<"avatar" | "banner">("avatar");
@@ -61,12 +72,14 @@
     displayName = current?.displayName ?? "";
     description = current?.description ?? "";
     pronouns = current?.pronouns ?? "";
-    links = (current?.links ?? []).map((link) => ({
-      uri: link.uri,
-      cid: link.cid,
-      url: link.url,
-      title: link.title ?? "",
-    }));
+    links = (current?.links ?? []).map((link) =>
+      createLink({
+        uri: link.uri,
+        cid: link.cid,
+        url: link.url,
+        title: link.title ?? "",
+      }),
+    );
     avatarData = null;
     bannerData = null;
     avatarRemoved = false;
@@ -148,7 +161,7 @@
 
   function addLink() {
     if (links.length >= 10) return;
-    links = [...links, { url: "", title: "" }];
+    links = [...links, createLink({ url: "", title: "" })];
   }
 
   function removeLink(index: number) {
@@ -359,9 +372,10 @@
             class="h-9 rounded-lg"
           />
           <span
-            class="self-end font-mono text-xs tabular-nums"
-            class:text-danger={nameLength > maxDisplayName}
-            class:text-ink-faint={nameLength <= maxDisplayName}
+            class={cn(
+              "self-end font-mono text-xs tabular-nums",
+              nameLength > maxDisplayName ? "text-danger" : "text-ink-faint",
+            )}
           >
             {nameLength} / {maxDisplayName}
           </span>
@@ -391,9 +405,10 @@
             class="min-h-24 rounded-lg"
           />
           <span
-            class="self-end font-mono text-xs tabular-nums"
-            class:text-danger={descriptionLength > maxDescription}
-            class:text-ink-faint={descriptionLength <= maxDescription}
+            class={cn(
+              "self-end font-mono text-xs tabular-nums",
+              descriptionLength > maxDescription ? "text-danger" : "text-ink-faint",
+            )}
           >
             {descriptionLength} / {maxDescription}
           </span>
@@ -419,7 +434,7 @@
           {#if links.length === 0}
             <p class="text-xs text-ink-faint">{t("profile.linksEmpty")}</p>
           {:else}
-            {#each links as link, index (index)}
+            {#each links as link, index (link.id)}
               <div class="flex items-start gap-2">
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                   <Input
@@ -482,7 +497,7 @@
           class="h-8 gap-1.5 rounded-lg px-4 text-sm font-medium"
         >
           {#if saving}
-            <LoaderCircle class="animate-spin" />
+            <Spinner class="animate-spin" />
           {/if}
           {t("profile.save")}
         </Button>

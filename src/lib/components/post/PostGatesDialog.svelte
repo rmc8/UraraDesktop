@@ -1,7 +1,9 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
+  import * as Select from "$lib/components/ui/select";
+  import { Switch } from "$lib/components/ui/switch";
   import { REPLY_RESTRICTIONS } from "$lib/domain/composeModel";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { t } from "$lib/state/i18n.svelte";
@@ -31,6 +33,20 @@
   });
 
   const hasListRestriction = $derived(postGatesUi.replyRestriction === "list");
+  const replyRestrictionItems = $derived([
+    ...REPLY_RESTRICTIONS.map((option) => ({
+      value: option.id,
+      label: t(option.labelKey),
+    })),
+    ...(hasListRestriction
+      ? [
+          {
+            value: "list",
+            label: t("post.gatesListRestriction"),
+          },
+        ]
+      : []),
+  ]);
   const saving = $derived(postGatesUi.saving);
   const ready = $derived(postGatesUi.status === "ready");
 
@@ -57,7 +73,7 @@
       <div
         class="flex items-center justify-center gap-2 py-8 text-xs text-ink-faint"
       >
-        <LoaderCircle class="size-4 animate-spin" />
+        <Spinner class="size-4 animate-spin" />
         {t("timeline.loading")}
       </div>
     {:else if postGatesUi.status === "error"}
@@ -79,32 +95,50 @@
         <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           <label class="flex flex-col gap-1.5 text-xs text-ink-muted">
             <span>{t("post.gatesReplyRestriction")}</span>
-            <select
-              bind:value={replyRestriction}
+            <Select.Root
+              type="single"
+              value={replyRestriction}
+              items={replyRestrictionItems}
+              onValueChange={(value) => (replyRestriction = value)}
               disabled={saving}
-              aria-label={t("post.gatesReplyRestriction")}
-              class="h-9 rounded-lg border border-line bg-panel-2 px-2 text-sm text-ink outline-none focus-visible:border-line-strong"
             >
-              {#each REPLY_RESTRICTIONS as option (option.id)}
-                <option value={option.id}>{t(option.labelKey)}</option>
-              {/each}
-              {#if hasListRestriction}
-                <option value="list">{t("post.gatesListRestriction")}</option>
-              {/if}
-            </select>
+              <Select.Trigger
+                class="w-full"
+                aria-label={t("post.gatesReplyRestriction")}
+              >
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Group>
+                  {#each REPLY_RESTRICTIONS as option (option.id)}
+                    <Select.Item value={option.id} label={t(option.labelKey)}>
+                      {t(option.labelKey)}
+                    </Select.Item>
+                  {/each}
+                  {#if hasListRestriction}
+                    <Select.Item
+                      value="list"
+                      label={t("post.gatesListRestriction")}
+                    >
+                      {t("post.gatesListRestriction")}
+                    </Select.Item>
+                  {/if}
+                </Select.Group>
+              </Select.Content>
+            </Select.Root>
           </label>
 
-          <label
-            class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-sm text-ink"
+          <div
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2 text-sm text-ink"
           >
             <span>{t("post.gatesAllowQuotes")}</span>
-            <input
-              type="checkbox"
-              bind:checked={allowQuotes}
+            <Switch
+              checked={allowQuotes}
+              onCheckedChange={(checked) => (allowQuotes = checked)}
               disabled={saving}
-              class="size-4 accent-brand"
+              aria-label={t("post.gatesAllowQuotes")}
             />
-          </label>
+          </div>
 
           {#if postGatesUi.error}
             <p class="text-xs leading-relaxed text-danger">
@@ -131,7 +165,7 @@
             class="h-8 gap-1.5 rounded-lg px-4 text-sm font-medium"
           >
             {#if saving}
-              <LoaderCircle class="animate-spin" />
+              <Spinner class="animate-spin" />
             {/if}
             {t("common.save")}
           </Button>

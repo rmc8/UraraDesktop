@@ -3,8 +3,12 @@ import type { WireNotificationPage } from "$lib/domain/notificationModel";
 
 export function getNotifications(
   cursor: string | null,
+  priority = false,
 ): Promise<WireNotificationPage> {
-  return invoke<WireNotificationPage>("get_notifications", { cursor });
+  return invoke<WireNotificationPage>("get_notifications", {
+    cursor,
+    priority,
+  });
 }
 
 export function getUnreadCount(): Promise<number> {

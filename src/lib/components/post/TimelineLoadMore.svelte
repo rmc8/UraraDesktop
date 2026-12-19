@@ -1,7 +1,10 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import { t } from "$lib/state/i18n.svelte";
+  import { isRendered } from "$lib/domain/visibility";
+  import { layout } from "$lib/state/layout.svelte";
+  import { nav } from "$lib/state/navigation.svelte";
   import { type FeedKind, type TimelineFeed } from "$lib/domain/timelineFeed";
 import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineFor, timelineForColumn, timelineForSingle } from "$lib/state/timeline.svelte";
 
@@ -43,6 +46,9 @@ import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineF
 
   $effect(() => {
     const target = sentinel;
+    // Reconnect when the retained home layout becomes visible again.
+    void layout.mode;
+    void nav.view.kind;
     if (
       !target ||
       status !== "ready" ||
@@ -55,7 +61,10 @@ import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineF
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          isRendered(target)
+        ) {
           loadMore();
         }
       },
@@ -75,7 +84,7 @@ import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineF
     <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
     {#if loadingMore}
       <span class="flex items-center gap-2 text-xs text-ink-faint">
-        <LoaderCircle class="animate-spin" />
+        <Spinner class="animate-spin" />
         {t("timeline.loadingMore")}
       </span>
     {:else if showLoadMoreError}

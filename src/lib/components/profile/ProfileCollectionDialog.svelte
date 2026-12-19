@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { getActorStarterPacks } from "$lib/api/discovery";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
@@ -124,7 +124,7 @@
     <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
       {#if loading || (mode === "list" && savedLists.loading)}
         <div class="flex items-center gap-2 py-6 text-xs text-ink-faint">
-          <LoaderCircle class="size-4 animate-spin" />
+          <Spinner class="size-4 animate-spin" />
           {t("timeline.loading")}
         </div>
       {:else if entries.length === 0}
@@ -148,7 +148,7 @@
             </span>
             <span class="shrink-0 text-xs text-ink-faint">
               {#if pendingKey === entry.key}
-                <LoaderCircle class="size-4 animate-spin" />
+                <Spinner class="size-4 animate-spin" />
               {:else if added}
                 {t("profile.collectionAdded")}
               {:else}

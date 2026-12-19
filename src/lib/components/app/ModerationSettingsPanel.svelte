@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
@@ -248,7 +248,7 @@
 <div class="flex min-w-0 flex-col gap-5">
   {#if moderationUi.loading}
     <div class="flex items-center gap-2 py-8 text-xs text-ink-faint">
-      <LoaderCircle class="size-4 animate-spin" />
+      <Spinner class="size-4 animate-spin" />
       {t("moderation.loading")}
     </div>
   {:else if moderationUi.error}
@@ -588,7 +588,7 @@
                   </form>
                   {#if listMembersLoading && listMembers.length === 0}
                     <p class="flex items-center gap-2 text-xs text-ink-faint">
-                      <LoaderCircle class="size-3.5 animate-spin" />
+                      <Spinner class="size-3.5 animate-spin" />
                       {t("timeline.loading")}
                     </p>
                   {:else if listMembers.length === 0}

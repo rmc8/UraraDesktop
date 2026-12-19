@@ -2,7 +2,7 @@
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
@@ -10,7 +10,8 @@
   import { Button } from "$lib/components/ui/button";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { isDeckFeedColumn, type DeckColumn } from "$lib/domain/deckModel";
-  import { openColumnSettings } from "$lib/state/deckUi.svelte";
+  import { deckUi, openColumnSettings } from "$lib/state/deckUi.svelte";
+  import { layout } from "$lib/state/layout.svelte";
   import {
     deck,
     moveColumn,
@@ -38,10 +39,17 @@
     refreshing?: boolean;
     preview?: boolean;
   } = $props();
+
+  const active = $derived(
+    !preview && layout.mode === "deck" && deckUi.activeColumnId === column.id,
+  );
 </script>
 
 <header
-  class="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-canvas pl-2 pr-2"
+  class={[
+    "flex h-11 shrink-0 items-center gap-1 border-b border-line pl-2 pr-2 transition-colors",
+    active ? "bg-panel" : "bg-canvas",
+  ]}
 >
   {#if !preview && deck.columns.length > 1}
     <button
@@ -55,14 +63,29 @@
     </button>
   {/if}
   <span
-    class="grid size-7 shrink-0 place-items-center rounded-lg text-ink-muted"
+    class={[
+      "grid size-7 shrink-0 place-items-center rounded-lg transition-colors",
+      active ? "text-brand" : "text-ink-muted",
+    ]}
     aria-hidden="true"
   >
     <DeckColumnIcon kind={column.kind} icon={column.settings?.icon ?? null} />
   </span>
-  <h2 class="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
+  <h2
+    class={[
+      "min-w-0 flex-1 truncate text-sm font-semibold transition-colors",
+      active ? "text-ink" : "text-ink-muted",
+    ]}
+  >
+    {title}
+  </h2>
   {#if count !== null && count !== undefined}
-    <span class="font-mono text-xs tabular-nums text-ink-faint">
+    <span
+      class={[
+        "font-mono text-xs tabular-nums",
+        active ? "text-ink-muted" : "text-ink-faint",
+      ]}
+    >
       {count}
     </span>
   {/if}
@@ -89,18 +112,28 @@
       {#if isDeckFeedColumn(column)}
         <DropdownMenu.Separator />
         <DropdownMenu.CheckboxItem
-          checked={Boolean(column.settings?.hideReplies)}
+          checked={column.settings?.hideReply
+            ? column.settings.hideReply === "me"
+            : Boolean(column.settings?.hideReplies)}
           disabled={preview}
           onCheckedChange={(checked) =>
-            updateColumnSettings(column.id, { hideReplies: checked })}
+            updateColumnSettings(column.id, {
+              hideReply: checked ? "me" : "all",
+              hideReplies: undefined,
+            })}
         >
           {t("deck.hideReplies")}
         </DropdownMenu.CheckboxItem>
         <DropdownMenu.CheckboxItem
-          checked={Boolean(column.settings?.hideReposts)}
+          checked={column.settings?.hideRepost
+            ? column.settings.hideRepost === "none"
+            : Boolean(column.settings?.hideReposts)}
           disabled={preview}
           onCheckedChange={(checked) =>
-            updateColumnSettings(column.id, { hideReposts: checked })}
+            updateColumnSettings(column.id, {
+              hideRepost: checked ? "none" : "all",
+              hideReposts: undefined,
+            })}
         >
           {t("deck.hideReposts")}
         </DropdownMenu.CheckboxItem>
@@ -111,7 +144,7 @@
         onSelect={() => refresh?.()}
       >
         {#if refreshing}
-          <LoaderCircle data-icon="inline-start" class="animate-spin" />
+          <Spinner data-icon="inline-start" class="animate-spin" />
         {:else}
           <RefreshCw data-icon="inline-start" />
         {/if}

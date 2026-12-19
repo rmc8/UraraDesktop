@@ -434,10 +434,14 @@ pub async fn fetch_atmosphere_apps(
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty());
     let params = get_atmosphere_apps::ParametersData { category };
-    let output = agent
-        .get_atmosphere_apps(params.into())
-        .await
-        .map_err(AppError::Timeline)?;
+    let output = match agent.get_atmosphere_apps(params.clone().into()).await {
+        Ok(output) => output,
+        Err(error) if error.contains("OAuth credentials are not supported") => agent
+            .get_atmosphere_apps_direct(params.into())
+            .await
+            .map_err(AppError::Timeline)?,
+        Err(error) => return Err(AppError::Timeline(error)),
+    };
     Ok(output
         .apps
         .into_iter()
@@ -573,11 +577,12 @@ fn map_notification(notification: list_notifications::Notification) -> Notificat
 pub async fn fetch_notifications(
     agent: &ViewerAgent,
     cursor: Option<String>,
+    priority: bool,
 ) -> Result<NotificationPage, AppError> {
     let params = list_notifications::ParametersData {
         cursor,
         limit: None,
-        priority: None,
+        priority: Some(priority),
         reasons: None,
         seen_at: None,
     };
@@ -684,9 +689,8 @@ pub struct SearchPostsFilters {
     pub sort: Option<String>,
 }
 
-fn clean_filter(value: &Option<String>) -> Option<String> {
+fn clean_filter(value: Option<&str>) -> Option<String> {
     value
-        .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_string)
@@ -757,13 +761,13 @@ pub async fn search_posts(
             cursor: None,
         });
     }
-    let since = clean_filter(&filters.since);
-    let until = clean_filter(&filters.until);
-    let lang = clean_filter(&filters.lang);
-    let author = clean_filter(&filters.author);
-    let mentions = clean_filter(&filters.mentions);
-    let domain = clean_filter(&filters.domain);
-    let sort = clean_filter(&filters.sort);
+    let since = clean_filter(filters.since.as_deref());
+    let until = clean_filter(filters.until.as_deref());
+    let lang = clean_filter(filters.lang.as_deref());
+    let author = clean_filter(filters.author.as_deref());
+    let mentions = clean_filter(filters.mentions.as_deref());
+    let domain = clean_filter(filters.domain.as_deref());
+    let sort = clean_filter(filters.sort.as_deref());
     if let Some(value) = sort.as_deref()
         && value != "top"
         && value != "latest"

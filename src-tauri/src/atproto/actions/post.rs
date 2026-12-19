@@ -883,7 +883,10 @@ pub async fn fetch_link_card(url: &str) -> Result<LinkCardPreview, AppError> {
     })
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Post record builder mirrors the AT Protocol record fields"
+)]
 pub(super) fn build_post_record_with_options(
     text: &str,
     reply_root: Option<&PostReference>,
@@ -999,22 +1002,6 @@ fn validate_poll_ends_at(ends_at: &str) -> Result<String, String> {
     Ok(ends_at.to_string())
 }
 
-fn generate_poll_rkey() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    const ALPHABET: &[u8; 32] = b"234567abcdefghijklmnopqrstuvwxyz";
-    let micros = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_micros())
-        .unwrap_or_default() as u64;
-    let mut value = (micros << 10) & 0x7FFF_FFFF_FFFF_FC00;
-    let mut out = [0u8; 13];
-    for index in (0..13).rev() {
-        out[index] = ALPHABET[(value & 31) as usize];
-        value >>= 5;
-    }
-    String::from_utf8_lossy(&out).to_string()
-}
-
 fn build_poll_embed(url: &str, options: &[String]) -> serde_json::Value {
     let title = format!(
         "Poll: {}",
@@ -1062,12 +1049,16 @@ pub(super) fn build_poll_record(
 }
 
 /// Create a new post, reply, or quote for the active account.
-#[allow(clippy::too_many_arguments)]
 ///
 /// # Errors
 ///
 /// Returns [`AppError::Compose`] when validation, image upload, or record
 /// creation fails.
+#[expect(
+    clippy::too_many_arguments,
+    clippy::too_many_lines,
+    reason = "Tauri command mirrors the frontend compose payload"
+)]
 pub async fn create_post(
     agent: &ViewerAgent,
     text: &str,
@@ -1089,7 +1080,7 @@ pub async fn create_post(
     }
     let langs = validate_langs(langs).map_err(AppError::Compose)?;
     let self_labels = validate_self_labels(self_labels).map_err(AppError::Compose)?;
-    let reply_restriction = reply_restriction.map(str::trim).unwrap_or("everyone");
+    let reply_restriction = reply_restriction.map_or("everyone", str::trim);
     if !REPLY_RESTRICTIONS.contains(&reply_restriction) {
         return Err(AppError::Compose("invalid reply restriction".into()));
     }
@@ -1128,7 +1119,7 @@ pub async fn create_post(
         }
         let options = validate_poll_options(&poll.options).map_err(AppError::Compose)?;
         let ends_at = validate_poll_ends_at(&poll.ends_at).map_err(AppError::Compose)?;
-        let rkey = generate_poll_rkey();
+        let rkey = crate::atproto::id::tid_like_key(0);
         let url = format!(
             "https://poll.tokimeki.tech/p/{}/{}?options={}",
             did.as_str(),
@@ -1183,13 +1174,15 @@ pub async fn create_post(
     let post_cid = output.cid.as_ref().to_string();
     if let Some(restriction) = gate_restriction {
         let gate_result = (|| -> Result<create_record::InputData, String> {
-            let collection = Nsid::new(THREADGATE_COLLECTION.into()).map_err(|e| e.to_string())?;
+            let collection = Nsid::new(THREADGATE_COLLECTION.into())
+                .map_err(std::string::ToString::to_string)?;
             let record = build_threadgate_record(&post_uri, restriction)?;
             let rkey = post_uri
                 .rsplit('/')
                 .next()
                 .ok_or_else(|| "missing post rkey".to_string())?;
-            let rkey = RecordKey::new(rkey.to_string()).map_err(|e| e.to_string())?;
+            let rkey =
+                RecordKey::new(rkey.to_string()).map_err(std::string::ToString::to_string)?;
             Ok(create_record::InputData {
                 collection,
                 record,
@@ -1213,13 +1206,15 @@ pub async fn create_post(
     }
     if reply_root.is_none() && allow_quotes == Some(false) {
         let postgate_result = (|| -> Result<create_record::InputData, String> {
-            let collection = Nsid::new(POSTGATE_COLLECTION.into()).map_err(|e| e.to_string())?;
+            let collection =
+                Nsid::new(POSTGATE_COLLECTION.into()).map_err(std::string::ToString::to_string)?;
             let record = build_postgate_record(&post_uri)?;
             let rkey = post_uri
                 .rsplit('/')
                 .next()
                 .ok_or_else(|| "missing post rkey".to_string())?;
-            let rkey = RecordKey::new(rkey.to_string()).map_err(|e| e.to_string())?;
+            let rkey =
+                RecordKey::new(rkey.to_string()).map_err(std::string::ToString::to_string)?;
             Ok(create_record::InputData {
                 collection,
                 record,
@@ -1243,9 +1238,10 @@ pub async fn create_post(
     }
     if let Some((poll_rkey, poll_url, options, ends_at)) = poll_plan {
         let poll_result = (|| -> Result<create_record::InputData, String> {
-            let collection = Nsid::new(POLL_COLLECTION.into()).map_err(|e| e.to_string())?;
+            let collection =
+                Nsid::new(POLL_COLLECTION.into()).map_err(std::string::ToString::to_string)?;
             let record = build_poll_record(&post_uri, &post_cid, &options, &ends_at)?;
-            let rkey = RecordKey::new(poll_rkey).map_err(|e| e.to_string())?;
+            let rkey = RecordKey::new(poll_rkey).map_err(std::string::ToString::to_string)?;
             Ok(create_record::InputData {
                 collection,
                 record,
@@ -1361,10 +1357,10 @@ pub async fn fetch_post_gates(agent: &ViewerAgent, post_uri: &str) -> Result<Pos
     let threadgate = fetch_gate_record(agent, &did, THREADGATE_COLLECTION, rkey).await;
     let postgate = fetch_gate_record(agent, &did, POSTGATE_COLLECTION, rkey).await;
     Ok(PostGates {
-        reply_restriction: threadgate
-            .as_ref()
-            .map(|(value, _)| parse_threadgate_restriction(value))
-            .unwrap_or_else(|| "everyone".to_string()),
+        reply_restriction: threadgate.as_ref().map_or_else(
+            || "everyone".to_string(),
+            |(value, _)| parse_threadgate_restriction(value),
+        ),
         allow_quotes: parse_allow_quotes(postgate.as_ref().map(|(value, _)| value)),
     })
 }
@@ -1467,10 +1463,10 @@ pub async fn update_post_gates(
 
     Ok(PostGates {
         reply_restriction: if restriction == "list" {
-            threadgate
-                .as_ref()
-                .map(|(value, _)| parse_threadgate_restriction(value))
-                .unwrap_or_else(|| "everyone".to_string())
+            threadgate.as_ref().map_or_else(
+                || "everyone".to_string(),
+                |(value, _)| parse_threadgate_restriction(value),
+            )
         } else {
             restriction.to_string()
         },
@@ -1558,7 +1554,7 @@ fn extract_self_label_values(record: &serde_json::Value) -> Vec<String> {
     labels
         .get("values")
         .and_then(serde_json::Value::as_array)
-        .map(|values| {
+        .map_or_default(|values| {
             values
                 .iter()
                 .filter_map(|value| {
@@ -1569,7 +1565,6 @@ fn extract_self_label_values(record: &serde_json::Value) -> Vec<String> {
                 })
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 fn record_can_label(record: &serde_json::Value) -> bool {
@@ -1693,13 +1688,12 @@ pub async fn fetch_post_edit_target(
     let langs = record
         .get("langs")
         .and_then(serde_json::Value::as_array)
-        .map(|values| {
+        .map_or_default(|values| {
             values
                 .iter()
                 .filter_map(|value| value.as_str().map(str::to_string))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     Ok(PostEditTarget {
         cid: cid.as_ref().to_string(),
         text,
@@ -1717,6 +1711,10 @@ pub async fn fetch_post_edit_target(
 ///
 /// Returns [`AppError::Compose`] when validation, the record lookup, or the
 /// write fails.
+#[expect(
+    clippy::too_many_lines,
+    reason = "Post edits rebuild facets, embeds, langs, and labels in one transaction"
+)]
 pub async fn edit_post(
     agent: &ViewerAgent,
     post_uri: &str,

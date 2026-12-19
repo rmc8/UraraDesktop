@@ -43,13 +43,24 @@ export type DeckColumnKind =
   | "profile"
   | "thread";
 
-export type DeckColumnWidth = "narrow" | "normal" | "wide";
+export const DECK_COLUMN_WIDTH_MIN = 240;
+export const DECK_COLUMN_WIDTH_MAX = 640;
+export const DECK_COLUMN_WIDTH_STEP = 10;
+export const DECK_COLUMN_WIDTH_DEFAULT = 340;
 
-export const DECK_COLUMN_WIDTHS: Record<DeckColumnWidth, number> = {
+/** Legacy preset names mapped to pixel widths for stored settings. */
+const LEGACY_COLUMN_WIDTHS: Record<string, number> = {
   narrow: 300,
-  normal: 340,
+  normal: DECK_COLUMN_WIDTH_DEFAULT,
   wide: 420,
 };
+
+export function clampColumnWidth(width: number): number {
+  return Math.min(
+    DECK_COLUMN_WIDTH_MAX,
+    Math.max(DECK_COLUMN_WIDTH_MIN, Math.round(width)),
+  );
+}
 
 export const DECK_COLUMN_ICON_OPTIONS = [
   "house",
@@ -76,20 +87,57 @@ export const DECK_AUTO_REFRESH_OPTIONS = [
 
 export type DeckDisplayMode = "columns" | "tiles";
 
+export type RepostHideLevel = "all" | "many" | "soso" | "less" | "none";
+export type ReplyHideLevel = "all" | "following" | "me";
+
+export const REPOST_HIDE_LEVELS: readonly RepostHideLevel[] = [
+  "all",
+  "many",
+  "soso",
+  "less",
+  "none",
+];
+
+export const REPLY_HIDE_LEVELS: readonly ReplyHideLevel[] = [
+  "all",
+  "following",
+  "me",
+];
+
 export interface DeckColumnSettings {
-  width?: DeckColumnWidth;
+  /** Column width in pixels (clamped to the supported range). */
+  width?: number;
   hideReplies?: boolean;
   hideReposts?: boolean;
+  /** Share of reposts to display for this column. */
+  hideRepost?: RepostHideLevel;
+  /** Which replies to display for this column. */
+  hideReply?: ReplyHideLevel;
+  /** Keep reposted replies visible even when replies are filtered. */
+  showRepostedReply?: boolean;
+  /** Hide posts that quote another post. */
+  hideQuote?: boolean;
   /** Legacy boolean kept for backward compatibility; false maps to off. */
   autoRefresh?: boolean;
-  /** Refresh interval in seconds; 0 disables automatic refresh. */
+  /**
+   * Refresh interval in seconds; 0 disables automatic refresh. -1 enables
+   * realtime streaming for following columns.
+   */
   autoRefreshSeconds?: number;
   icon?: DeckColumnIconId;
   autoScrollSeconds?: number;
   /** Number of media tiles per row in media columns (1-3). */
   mediaColumns?: 1 | 2 | 3;
+  /** Whether the column language filter below is active. */
+  languageFilterEnabled?: boolean;
   /** Optional language filter for this column, e.g. "ja,en". */
   languageFilter?: string;
+  /** Show only notifications that were unread when loaded. */
+  onlyShowUnread?: boolean;
+  /** Hide the notification count in the column header. */
+  hideCounts?: boolean;
+  /** Request priority (following-only) notifications from the API. */
+  notificationPriority?: boolean;
 }
 
 export interface DeckWorkspace {
@@ -131,7 +179,9 @@ export function isDeckFeedColumn(column: DeckColumn): column is DeckFeedColumn {
 }
 
 export function columnWidth(column: DeckColumn): number {
-  return DECK_COLUMN_WIDTHS[column.settings?.width ?? "normal"];
+  return clampColumnWidth(
+    column.settings?.width ?? DECK_COLUMN_WIDTH_DEFAULT,
+  );
 }
 
 export function columnTimelineFeed(column: DeckFeedColumn): TimelineFeed {
@@ -203,17 +253,43 @@ function sanitizeSettings(value: unknown): DeckColumnSettings | undefined {
   if (!value || typeof value !== "object") return undefined;
   const raw = value as Record<string, unknown>;
   const settings: DeckColumnSettings = {};
-  if (raw.width === "narrow" || raw.width === "normal" || raw.width === "wide") {
-    settings.width = raw.width;
+  if (typeof raw.width === "string" && raw.width in LEGACY_COLUMN_WIDTHS) {
+    settings.width = LEGACY_COLUMN_WIDTHS[raw.width]!;
+  } else if (typeof raw.width === "number" && Number.isFinite(raw.width)) {
+    settings.width = clampColumnWidth(raw.width);
   }
-  for (const key of ["hideReplies", "hideReposts", "autoRefresh"] as const) {
+  for (const key of [
+    "hideReplies",
+    "hideReposts",
+    "showRepostedReply",
+    "hideQuote",
+    "autoRefresh",
+    "onlyShowUnread",
+    "hideCounts",
+    "notificationPriority",
+  ] as const) {
     if (typeof raw[key] === "boolean") settings[key] = raw[key];
+  }
+  if (
+    typeof raw.hideRepost === "string" &&
+    (REPOST_HIDE_LEVELS as readonly string[]).includes(raw.hideRepost)
+  ) {
+    settings.hideRepost = raw.hideRepost as RepostHideLevel;
+  }
+  if (
+    typeof raw.hideReply === "string" &&
+    (REPLY_HIDE_LEVELS as readonly string[]).includes(raw.hideReply)
+  ) {
+    settings.hideReply = raw.hideReply as ReplyHideLevel;
+  }
+  if (typeof raw.languageFilterEnabled === "boolean") {
+    settings.languageFilterEnabled = raw.languageFilterEnabled;
   }
   if (
     typeof raw.autoRefreshSeconds === "number" &&
     Number.isFinite(raw.autoRefreshSeconds) &&
-    raw.autoRefreshSeconds >= 0 &&
-    raw.autoRefreshSeconds <= 3600
+    (raw.autoRefreshSeconds === -1 ||
+      (raw.autoRefreshSeconds >= 0 && raw.autoRefreshSeconds <= 3600))
   ) {
     settings.autoRefreshSeconds = Math.round(raw.autoRefreshSeconds);
   } else if (raw.autoRefresh === false) {
@@ -242,7 +318,12 @@ function sanitizeSettings(value: unknown): DeckColumnSettings | undefined {
       .split(",")
       .map((item) => item.trim().toLowerCase())
       .filter((item) => /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(item));
-    if (languages.length > 0) settings.languageFilter = languages.join(",");
+    if (languages.length > 0) {
+      settings.languageFilter = languages.join(",");
+      if (settings.languageFilterEnabled === undefined) {
+        settings.languageFilterEnabled = true;
+      }
+    }
   }
   return Object.keys(settings).length > 0 ? settings : undefined;
 }

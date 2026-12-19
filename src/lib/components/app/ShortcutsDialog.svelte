@@ -15,13 +15,13 @@
     </Dialog.Header>
 
     <div class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
-      {#each shortcuts as item (item.labelKey)}
+      {#each shortcuts as item (item.id)}
         <div
           class="flex min-h-10 items-center justify-between gap-3 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-ink-muted"
         >
           <span class="min-w-0 truncate">{t(item.labelKey)}</span>
           <span class="flex shrink-0 items-center gap-1">
-            {#each item.keys as key}
+            {#each item.keys as key (key)}
               <kbd class="keycap">
                 {key}
               </kbd>

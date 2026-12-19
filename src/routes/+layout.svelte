@@ -2,6 +2,7 @@
   import "../app.css";
   import { onMount } from "svelte";
   import { setLucideProps } from "@lucide/svelte/context";
+  import * as Tooltip from "$lib/components/ui/tooltip";
   import { initDeck } from "$lib/state/deck.svelte";
   import { initDesktopNotificationEvents } from "$lib/state/desktopNotifications.svelte";
   import { initI18n } from "$lib/state/i18n.svelte";
@@ -45,4 +46,6 @@
   });
 </script>
 
-{@render children()}
+<Tooltip.Provider>
+  {@render children()}
+</Tooltip.Provider>

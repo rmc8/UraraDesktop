@@ -13,6 +13,14 @@ export interface TimelinePostsEventPayload {
   posts: WirePost[];
 }
 
+export interface TimelineStreamStatusPayload {
+  id: string;
+  host: string;
+  status: string;
+  followCount: number;
+  error?: string;
+}
+
 export function getTimelinePage(
   feed: TimelineFeed,
   cursor: string | null,
@@ -32,10 +40,23 @@ export function stopFollowingStream(): Promise<void> {
   return invoke("stop_following_stream");
 }
 
+export function restartFollowingStream(): Promise<void> {
+  return invoke("restart_following_stream");
+}
+
 export function listenTimelinePosts(
   handler: (payload: TimelinePostsEventPayload) => void,
 ): Promise<UnlistenFn> {
   return listen<TimelinePostsEventPayload>("timeline-new-posts", (event) =>
     handler(event.payload),
+  );
+}
+
+export function listenTimelineStreamStatus(
+  handler: (payload: TimelineStreamStatusPayload) => void,
+): Promise<UnlistenFn> {
+  return listen<TimelineStreamStatusPayload>(
+    "timeline-stream-status",
+    (event) => handler(event.payload),
   );
 }

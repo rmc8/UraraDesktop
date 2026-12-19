@@ -38,8 +38,8 @@ fn validate_description(description: &str) -> Result<Option<String>, String> {
 
 fn resolve_list_purpose(purpose: Option<&str>) -> Result<&'static str, String> {
     match purpose.map(str::trim) {
-        None | Some("") | Some("curatelist") | Some(CURATELIST_PURPOSE) => Ok(CURATELIST_PURPOSE),
-        Some("modlist") | Some(MODLIST_PURPOSE) => Ok(MODLIST_PURPOSE),
+        None | Some("" | "curatelist" | CURATELIST_PURPOSE) => Ok(CURATELIST_PURPOSE),
+        Some("modlist" | MODLIST_PURPOSE) => Ok(MODLIST_PURPOSE),
         Some(_) => Err("invalid list purpose".into()),
     }
 }

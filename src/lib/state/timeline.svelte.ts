@@ -268,8 +268,8 @@ async function loadMoreSlot(key: string): Promise<void> {
     const page = await getTimelinePage(slot.feed, state.cursor);
     if (auth.status !== "ready" || auth.selection !== selection) return;
     const existing = new Set(state.posts.map((post) => post.id));
-    const next = mapPosts(page.posts).filter(
-      (post) => !existing.has(post.id),
+    const next = mapPosts(
+      page.posts.filter((post) => !existing.has(post.id)),
     );
     state.posts = [...state.posts, ...next];
     state.cursor = page.cursor ?? null;
@@ -368,12 +368,17 @@ export function refreshDueColumns(now = Date.now()): void {
   }
 }
 
-/** Periodic refresh used by the page timer: singles plus due columns. */
-export function refreshAutomatedTimelines(): void {
+/** Refresh only the single-layout timeline slots. */
+export function refreshSingleTimelines(): void {
   for (const key of Object.keys(slots)) {
     if (key.startsWith("column:")) continue;
     void refreshSlot(key);
   }
+}
+
+/** Periodic refresh used by the page timer: singles plus due columns. */
+export function refreshAutomatedTimelines(): void {
+  refreshSingleTimelines();
   refreshDueColumns();
 }
 
@@ -399,9 +404,13 @@ export function ingestTimelinePosts(
   payloadFeed: string | undefined,
   posts: WirePost[],
 ): void {
-  for (const slot of Object.values(slots)) {
+  for (const [key, slot] of Object.entries(slots)) {
     if (!matchesStreamFeed(slot.feed, payloadFeed)) continue;
     if (slot.state.status !== "ready") continue;
+    if (key.startsWith("column:")) {
+      const config = columnConfigs.get(key.slice("column:".length));
+      if (!config || config.autoRefreshSeconds !== -1) continue;
+    }
     queueUnseen(slot.state, posts);
   }
 }

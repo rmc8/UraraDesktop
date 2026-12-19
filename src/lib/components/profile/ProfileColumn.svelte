@@ -3,30 +3,32 @@
   import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import BellPlus from "@lucide/svelte/icons/bell-plus";
   import BellRing from "@lucide/svelte/icons/bell-ring";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Mail from "@lucide/svelte/icons/mail";
   import Tag from "@lucide/svelte/icons/tag";
   import UserCheck from "@lucide/svelte/icons/user-check";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import { openUrl } from "$lib/api/opener";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
+  import { isRendered } from "$lib/domain/visibility";
   import ProfileExtrasList from "./ProfileExtrasList.svelte";
   import ProfileTabs from "./ProfileTabs.svelte";
   import SubscribeProfileDialog from "./SubscribeProfileDialog.svelte";
   import UnfollowConfirmDialog from "./UnfollowConfirmDialog.svelte";
   import VerifiedBadge from "./VerifiedBadge.svelte";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { chatState, openConvoWithMember } from "$lib/state/chat.svelte";
   import { errorText } from "$lib/state/errorText";
+  import { layout } from "$lib/state/layout.svelte";
   import { columnWidth, type DeckProfileColumn } from "$lib/domain/deckModel";
   import { openFollowList } from "$lib/state/followList.svelte";
   import { openKnownFollowers } from "$lib/state/knownFollowers.svelte";
   import { i18n, t } from "$lib/state/i18n.svelte";
-  import { openMessagesView } from "$lib/state/navigation.svelte";
+  import { nav, openMessagesView } from "$lib/state/navigation.svelte";
   import {
     loadMoreProfileColumn,
     loadProfileColumn,
@@ -134,7 +136,10 @@
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          isRendered(target)
+        ) {
           void loadMoreProfileColumn(columnId);
         }
       },
@@ -197,7 +202,7 @@
   />
 
   <div
-    use:scrollMemory={scrollKey}
+    {@attach scrollMemory(scrollKey)}
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
   >
     {#if preview ||
@@ -282,7 +287,7 @@
                   )}
                 >
                   {#if profileSlot.pendingFollow}
-                    <LoaderCircle data-icon="inline-start" class="animate-spin" />
+                    <Spinner data-icon="inline-start" class="animate-spin" />
                   {:else if isFollowing}
                     <UserCheck data-icon="inline-start" />
                   {:else}
@@ -300,7 +305,7 @@
                   class="h-8 gap-1.5 rounded-lg border-line bg-transparent px-3 text-xs font-medium text-ink hover:bg-panel-2"
                 >
                   {#if startingConvo}
-                    <LoaderCircle data-icon="inline-start" class="animate-spin" />
+                    <Spinner data-icon="inline-start" class="animate-spin" />
                   {:else}
                     <Mail data-icon="inline-start" />
                   {/if}
@@ -490,7 +495,7 @@
           <div
             class="flex items-center justify-center gap-2 px-4 py-8 text-xs text-ink-faint"
           >
-            <LoaderCircle class="size-4 animate-spin" />
+            <Spinner class="size-4 animate-spin" />
             {t("timeline.loading")}
           </div>
         {:else if profileSlot.tabStatus === "error"}
@@ -522,7 +527,7 @@
         <div
           class="flex items-center justify-center gap-2 px-4 py-8 text-xs text-ink-faint"
         >
-          <LoaderCircle class="size-4 animate-spin" />
+          <Spinner class="size-4 animate-spin" />
           {t("timeline.loading")}
         </div>
       {:else if profileSlot.tabStatus === "error"}
@@ -547,8 +552,13 @@
         </p>
       {:else}
         <div>
-          {#each profileSlot.posts as post (post.id)}
-            <PostCard {post} compact />
+          {#each profileSlot.posts as post, index (post.id)}
+            <LazyPostCard
+              {post}
+              compact
+              eager={index < 6}
+              active={nav.view.kind === "home" && layout.mode === "deck"}
+            />
           {/each}
         </div>
         {#if profileSlot.tabStatus === "ready" &&
@@ -559,7 +569,7 @@
             <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
             {#if profileSlot.loadingMore}
               <span class="flex items-center gap-2 text-xs text-ink-faint">
-                <LoaderCircle class="animate-spin" />
+                <Spinner class="animate-spin" />
                 {t("timeline.loadingMore")}
               </span>
             {:else if profileSlot.loadMoreError}

@@ -1,7 +1,9 @@
 pub(crate) mod actions;
 pub(crate) mod chat;
 pub(crate) mod explorer;
+pub(crate) mod id;
 pub(crate) mod moderation;
+pub(crate) mod pds;
 pub(crate) mod poll;
 pub(crate) mod settings;
 pub(crate) mod social;
@@ -12,3 +14,4 @@ pub(crate) mod stream;
 pub(crate) mod timeline;
 pub(crate) mod translate;
 pub(crate) mod viewer;
+pub(crate) mod xrpc_error;

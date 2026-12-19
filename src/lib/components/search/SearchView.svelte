@@ -1,13 +1,16 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import SearchIcon from "@lucide/svelte/icons/search";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import VerifiedBadge from "../profile/VerifiedBadge.svelte";
   import SearchIdlePanel from "./SearchIdlePanel.svelte";
   import { Button } from "$lib/components/ui/button";
+  import { Checkbox } from "$lib/components/ui/checkbox";
   import { Input } from "$lib/components/ui/input";
+  import { Label } from "$lib/components/ui/label";
+  import * as Select from "$lib/components/ui/select";
   import * as Tabs from "$lib/components/ui/tabs";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { t } from "$lib/state/i18n.svelte";
@@ -25,10 +28,20 @@
     { id: "latest", labelKey: "search.sortLatest" },
     { id: "top", labelKey: "search.sortTop" },
   ];
+  const languageItems = $derived(
+    LANGUAGE_OPTIONS.map((option) => ({
+      value: option.id || "auto",
+      label: t(option.labelKey),
+    })),
+  );
+  const sortItems = $derived(
+    sortOptions.map((option) => ({
+      value: option.id || "default",
+      label: t(option.labelKey),
+    })),
+  );
 
   let filtersOpen = $state(false);
-  const selectClass =
-    "h-8 w-full cursor-pointer rounded-lg border border-line bg-panel-2 px-2 text-xs text-ink outline-none focus-visible:border-line-strong";
 
   const activeCursor = $derived(
     searchState.tab === "posts"
@@ -77,7 +90,7 @@
       <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
       {#if searchState.loadingMore}
         <span class="flex items-center gap-2 text-xs text-ink-faint">
-          <LoaderCircle class="animate-spin" />
+          <Spinner class="animate-spin" />
           {t("timeline.loadingMore")}
         </span>
       {:else if searchState.loadMoreError}
@@ -104,7 +117,7 @@
   <button
     type="button"
     onclick={() => navigate({ kind: "profile", actor: actor.did })}
-    class="flex w-full items-start gap-3 border-b border-line px-6 py-4 text-left transition-colors hover:bg-panel-2/60"
+    class="flex w-full items-start gap-3 border-b border-line px-6 py-4 text-left transition-colors hover:bg-ink/5"
   >
     {#if actor.avatar}
       <img
@@ -208,17 +221,32 @@
             </label>
             <label class="flex flex-col gap-1">
               <span class="text-xs text-ink-muted">{t("search.language")}</span>
-              <select
-                value={searchState.filters.lang}
-                onchange={(event) =>
-                  (searchState.filters.lang = event.currentTarget.value)}
-                aria-label={t("search.language")}
-                class={selectClass}
+              <Select.Root
+                type="single"
+                value={searchState.filters.lang || "auto"}
+                items={languageItems}
+                onValueChange={(value) =>
+                  (searchState.filters.lang = value === "auto" ? "" : value)}
               >
-                {#each LANGUAGE_OPTIONS as option (option.id)}
-                  <option value={option.id}>{t(option.labelKey)}</option>
-                {/each}
-              </select>
+                <Select.Trigger
+                  class="w-full"
+                  aria-label={t("search.language")}
+                >
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Group>
+                    {#each LANGUAGE_OPTIONS as option (option.id)}
+                      <Select.Item
+                        value={option.id || "auto"}
+                        label={t(option.labelKey)}
+                      >
+                        {t(option.labelKey)}
+                      </Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Root>
             </label>
             <label class="flex flex-col gap-1">
               <span class="text-xs text-ink-muted">{t("search.domain")}</span>
@@ -255,32 +283,45 @@
             </label>
             <label class="flex flex-col gap-1">
               <span class="text-xs text-ink-muted">{t("search.sort")}</span>
-              <select
-                value={searchState.filters.sort}
-                onchange={(event) =>
-                  (searchState.filters.sort = event.currentTarget
-                    .value as SearchPostSort)}
-                aria-label={t("search.sort")}
-                class={selectClass}
+              <Select.Root
+                type="single"
+                value={searchState.filters.sort || "default"}
+                items={sortItems}
+                onValueChange={(value) =>
+                  (searchState.filters.sort =
+                    value === "default" ? "" : (value as SearchPostSort))}
               >
-                {#each sortOptions as option (option.id)}
-                  <option value={option.id}>{t(option.labelKey)}</option>
-                {/each}
-              </select>
+                <Select.Trigger class="w-full" aria-label={t("search.sort")}>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Group>
+                    {#each sortOptions as option (option.id)}
+                      <Select.Item
+                        value={option.id || "default"}
+                        label={t(option.labelKey)}
+                      >
+                        {t(option.labelKey)}
+                      </Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Root>
             </label>
-            <label
+            <div
               class="flex items-center gap-2 md:col-span-2 md:self-end md:pb-1 text-xs text-ink-muted"
             >
-              <input
-                type="checkbox"
+              <Checkbox
+                id="search-exact-phrase"
                 checked={searchState.filters.exactPhrase}
-                onchange={(event) =>
-                  (searchState.filters.exactPhrase =
-                    event.currentTarget.checked)}
-                class="size-3.5 accent-[var(--u-brand)]"
+                onCheckedChange={(checked) =>
+                  (searchState.filters.exactPhrase = checked)}
+                aria-label={t("search.exactPhrase")}
               />
-              <span>{t("search.exactPhrase")}</span>
-            </label>
+              <Label for="search-exact-phrase" class="font-normal text-xs">
+                {t("search.exactPhrase")}
+              </Label>
+            </div>
             <div class="flex items-end md:col-span-3 md:justify-end">
               <button
                 type="button"
@@ -345,8 +386,8 @@
           <TimelineState message={t("search.empty")} />
         {:else if searchState.tab === "posts"}
           <div>
-            {#each searchState.posts as post (post.id)}
-              <PostCard {post} />
+            {#each searchState.posts as post, index (post.id)}
+              <LazyPostCard {post} eager={index < 8} />
             {/each}
           </div>
           {@render loadMoreFooter()}

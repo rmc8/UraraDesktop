@@ -3,7 +3,7 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Bell from "@lucide/svelte/icons/bell";
   import BellOff from "@lucide/svelte/icons/bell-off";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Reply from "@lucide/svelte/icons/reply";
   import PostCard from "../post/PostCard.svelte";
@@ -110,7 +110,7 @@
           class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
         >
           {#if threadState.status === "loading"}
-            <LoaderCircle class="animate-spin" />
+            <Spinner class="animate-spin" />
           {:else}
             <RefreshCw />
           {/if}

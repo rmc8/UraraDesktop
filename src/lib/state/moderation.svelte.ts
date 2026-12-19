@@ -24,6 +24,7 @@ import {
 } from "$lib/api/savedLists";
 import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
 import { toAppError, type AppError } from "$lib/domain/errors";
+import { restartTimelineStream } from "$lib/state/timelineStream.svelte";
 import type {
   BlockedActor,
   LabelerSummary,
@@ -65,6 +66,29 @@ function ensureReady(): void {
   }
 }
 
+export function clearModeration(): void {
+  moderationUi.loading = false;
+  moderationUi.mutes = [];
+  moderationUi.blocks = [];
+  moderationUi.labelers = [];
+  moderationUi.modlists = [];
+  moderationUi.error = null;
+}
+
+/** Load muted and blocked actors used to filter timelines and streams. */
+export async function loadModerationFilter(): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  const selection = auth.selection;
+  const [mutes, blocks] = await Promise.allSettled([listMutes(), listBlocks()]);
+  if (auth.status !== "ready" || auth.selection !== selection) return;
+  if (mutes.status === "fulfilled") {
+    moderationUi.mutes = Array.isArray(mutes.value) ? mutes.value : [];
+  }
+  if (blocks.status === "fulfilled") {
+    moderationUi.blocks = Array.isArray(blocks.value) ? blocks.value : [];
+  }
+}
+
 export async function loadModerationLists(): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;
   moderationUi.loading = true;
@@ -90,21 +114,30 @@ export async function loadModerationLists(): Promise<void> {
 export async function muteActor(actor: string): Promise<void> {
   ensureReady();
   await requestMuteActor(actor);
+  await loadModerationFilter();
+  void restartTimelineStream();
 }
 
 export async function unmuteActor(actor: string): Promise<void> {
   ensureReady();
   await requestUnmuteActor(actor);
+  await loadModerationFilter();
+  void restartTimelineStream();
 }
 
 export async function blockActor(did: string): Promise<string> {
   ensureReady();
-  return requestBlockActor(did);
+  const blockUri = await requestBlockActor(did);
+  await loadModerationFilter();
+  void restartTimelineStream();
+  return blockUri;
 }
 
 export async function unblockActor(blockUri: string): Promise<void> {
   ensureReady();
   await requestUnblockActor(blockUri);
+  await loadModerationFilter();
+  void restartTimelineStream();
 }
 
 export async function subscribeLabeler(input: string): Promise<void> {

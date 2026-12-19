@@ -2,11 +2,12 @@
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Compass from "@lucide/svelte/icons/compass";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Plus from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import TimelineState from "../post/TimelineState.svelte";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { t } from "$lib/state/i18n.svelte";
@@ -21,7 +22,6 @@
     starterPackSearchState,
     searchStarterPacks,
   } from "$lib/state/starterPack.svelte";
-  import { cn } from "$lib/domain/utils";
 
   let mode = $state<"feeds" | "packs">("feeds");
   let filter = $state("");
@@ -78,38 +78,24 @@
 
     <div class="flex-1 overflow-y-auto">
       <div class="mx-auto w-full max-w-content px-6 py-5">
-        <div
-          class="mb-3 grid grid-cols-2 gap-1 rounded-lg border border-line bg-panel-2 p-1"
-          role="group"
+        <ToggleGroup.Root
+          type="single"
+          value={mode}
+          onValueChange={(value) => {
+            if (value === "feeds" || value === "packs") mode = value;
+          }}
+          variant="outline"
+          size="sm"
+          class="mb-3 w-full"
           aria-label={t("explore.tabsLabel")}
         >
-          <button
-            type="button"
-            aria-pressed={mode === "feeds"}
-            onclick={() => (mode = "feeds")}
-            class={cn(
-              "h-8 rounded-md px-2 text-xs transition-colors",
-              mode === "feeds"
-                ? "bg-brand-soft font-medium text-brand"
-                : "text-ink-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
+          <ToggleGroup.Item value="feeds" class="flex-1">
             {t("explore.tabFeeds")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "packs"}
-            onclick={() => (mode = "packs")}
-            class={cn(
-              "h-8 rounded-md px-2 text-xs transition-colors",
-              mode === "packs"
-                ? "bg-brand-soft font-medium text-brand"
-                : "text-ink-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
+          </ToggleGroup.Item>
+          <ToggleGroup.Item value="packs" class="flex-1">
             {t("explore.tabStarterPacks")}
-          </button>
-        </div>
+          </ToggleGroup.Item>
+        </ToggleGroup.Root>
 
         {#if mode === "feeds"}
           <div class="relative">
@@ -132,7 +118,7 @@
             <TimelineState loading message={t("timeline.loading")} />
           {:else if exploreState.status === "loading" && exploreState.feeds.length === 0}
             <div class="flex items-center justify-center gap-2 py-10 text-xs text-ink-faint">
-              <LoaderCircle class="size-4 animate-spin" />
+              <Spinner class="size-4 animate-spin" />
               {t("timeline.loading")}
             </div>
           {:else if exploreState.status === "error" && exploreState.feeds.length === 0}
@@ -244,7 +230,7 @@
               <TimelineState loading message={t("timeline.loading")} />
             {:else if starterPackSearchState.status === "loading"}
               <div class="flex items-center justify-center gap-2 py-10 text-xs text-ink-faint">
-                <LoaderCircle class="size-4 animate-spin" />
+                <Spinner class="size-4 animate-spin" />
                 {t("timeline.loading")}
               </div>
             {:else if starterPackSearchState.status === "error"}

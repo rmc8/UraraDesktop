@@ -65,6 +65,10 @@ pub async fn fetch_post_versions(
 /// # Errors
 ///
 /// Returns [`AppError::Timeline`] when the `AppView` request fails.
+#[expect(
+    clippy::too_many_lines,
+    reason = "Timeline mapping keeps all feed variants in one exhaustive match"
+)]
 pub async fn fetch_timeline(
     agent: &ViewerAgent,
     feed_kind: TimelineFeed,
@@ -109,19 +113,18 @@ pub async fn fetch_timeline(
         }
         TimelineFeed::Author { actor } => fetch_author_feed(agent, &actor, cursor, None).await,
         TimelineFeed::Media { actor } => {
-            let actor = match actor
+            let actor = if let Some(actor) = actor
                 .map(|value| value.trim().to_string())
                 .filter(|value| !value.is_empty())
             {
-                Some(actor) => actor,
-                None => {
-                    let did = agent
-                        .did()
-                        .await
-                        .ok_or_else(|| AppError::Timeline("no active session".into()))?;
-                    let did_ref: &str = did.as_ref();
-                    did_ref.to_string()
-                }
+                actor
+            } else {
+                let did = agent
+                    .did()
+                    .await
+                    .ok_or_else(|| AppError::Timeline("no active session".into()))?;
+                let did_ref: &str = did.as_ref();
+                did_ref.to_string()
             };
             fetch_author_feed(agent, &actor, cursor, Some("posts_with_media")).await
         }
@@ -228,6 +231,14 @@ fn validate_feed_uri(uri: &str) -> Result<(), AppError> {
 /// # Errors
 ///
 /// Returns [`AppError::Timeline`] when the preferences request fails.
+#[derive(Default)]
+struct FeedMeta {
+    title: String,
+    avatar: Option<String>,
+    description: Option<String>,
+    creator_handle: Option<String>,
+}
+
 pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSummary>, AppError> {
     let preferences = agent
         .get_preferences(get_preferences::ParametersData {}.into())
@@ -273,14 +284,6 @@ pub async fn fetch_saved_feeds(agent: &ViewerAgent) -> Result<Vec<SavedFeedSumma
         }
     }
     let uris: Vec<String> = entries.iter().map(|(uri, _, _)| uri.clone()).collect();
-
-    #[derive(Default)]
-    struct FeedMeta {
-        title: String,
-        avatar: Option<String>,
-        description: Option<String>,
-        creator_handle: Option<String>,
-    }
 
     let mut metas: HashMap<String, FeedMeta> = HashMap::new();
     for chunk in uris.chunks(25) {
@@ -359,7 +362,6 @@ fn map_generator_view(
 /// # Errors
 ///
 /// Returns [`AppError::Timeline`] when both discovery requests fail.
-#[allow(clippy::items_after_statements)]
 pub async fn fetch_explore_feeds(agent: &ViewerAgent) -> Result<Vec<ExploreFeedSummary>, AppError> {
     let mut feeds: Vec<ExploreFeedSummary> = Vec::new();
     let mut seen = HashSet::new();
@@ -423,22 +425,6 @@ pub async fn fetch_explore_feeds(agent: &ViewerAgent) -> Result<Vec<ExploreFeedS
     Ok(feeds)
 }
 
-fn generate_saved_feed_id(offset: u64) -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    const ALPHABET: &[u8; 32] = b"234567abcdefghijklmnopqrstuvwxyz";
-    let micros = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_micros())
-        .unwrap_or_default() as u64;
-    let mut value = ((micros.wrapping_add(offset)) << 10) & 0x7FFF_FFFF_FFFF_FC00;
-    let mut out = [0u8; 13];
-    for index in (0..13).rev() {
-        out[index] = ALPHABET[(value & 31) as usize];
-        value >>= 5;
-    }
-    String::from_utf8_lossy(&out).to_string()
-}
-
 /// Persist the order and pinned state of saved feeds via `putPreferences`.
 ///
 /// # Errors
@@ -462,7 +448,7 @@ pub async fn update_saved_feeds(
             continue;
         }
         let id = if item.id.trim().is_empty() || item.id.starts_with("legacy-") {
-            generate_saved_feed_id(index as u64)
+            crate::atproto::id::tid_like_key(u64::try_from(index).unwrap_or(u64::MAX))
         } else {
             item.id.trim().to_string()
         };

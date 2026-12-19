@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import VerifiedBadge from "./VerifiedBadge.svelte";
@@ -35,7 +35,7 @@
         <p
           class="flex items-center justify-center gap-2 px-5 py-8 text-sm text-ink-faint"
         >
-          <LoaderCircle class="animate-spin" />
+          <Spinner class="animate-spin" />
           {t("timeline.loading")}
         </p>
       {:else if knownFollowersState.status === "error"}
@@ -65,7 +65,7 @@
             <button
               type="button"
               onclick={() => openActor(actor)}
-              class="flex w-full items-start gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-panel-2/60"
+              class="flex w-full items-start gap-3 border-b border-line px-5 py-4 text-left transition-colors hover:bg-ink/5"
             >
               {#if actor.avatar}
                 <img
@@ -108,7 +108,7 @@
           <div class="flex flex-col items-center gap-2 px-5 py-4">
             {#if knownFollowersState.loadingMore}
               <span class="flex items-center gap-2 text-xs text-ink-faint">
-                <LoaderCircle class="animate-spin" />
+                <Spinner class="animate-spin" />
                 {t("timeline.loadingMore")}
               </span>
             {:else if knownFollowersState.loadMoreError}

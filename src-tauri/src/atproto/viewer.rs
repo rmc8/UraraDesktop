@@ -57,38 +57,29 @@ use atrium_oauth::store::state::MemoryStateStore;
 use atrium_oauth::{DefaultHttpClient, OAuthClient, OAuthSession};
 use atrium_xrpc_client::reqwest::ReqwestClient;
 
+use crate::atproto::xrpc_error::XrpcError;
 use crate::auth::session_store::KeychainSessionStore;
 
 const BSKY_PUBLIC_SERVICE: &str = "https://bsky.social";
 
-fn extract_job_status(value: &serde_json::Value) -> &serde_json::Value {
-    value.get("jobStatus").unwrap_or(value)
-}
-
-fn pds_host_from_did_doc(doc: &serde_json::Value) -> Option<String> {
-    let services = doc.get("service").and_then(serde_json::Value::as_array)?;
-    for service in services {
-        let service_type = service
-            .get("type")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default();
-        let id = service
-            .get("id")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default();
-        if service_type != "AtprotoPersonalDataServer" && !id.ends_with("#atproto_pds") {
-            continue;
-        }
-        if let Some(endpoint) = service
-            .get("serviceEndpoint")
-            .and_then(serde_json::Value::as_str)
-            && let Ok(url) = url::Url::parse(endpoint)
-            && let Some(host) = url.host_str()
-        {
-            return Some(host.to_string());
+fn optional_record_result<T>(
+    result: Result<T, atrium_api::xrpc::Error<get_record::Error>>,
+) -> Result<Option<T>, String> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(error) => {
+            let error = XrpcError::from_atrium(error);
+            if error.is_record_not_found() {
+                Ok(None)
+            } else {
+                Err(error.to_string())
+            }
         }
     }
-    None
+}
+
+fn extract_job_status(value: &serde_json::Value) -> &serde_json::Value {
+    value.get("jobStatus").unwrap_or(value)
 }
 
 fn video_error_message(body: &str) -> String {
@@ -247,7 +238,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.com.atproto.server.update_email(input).await,
             Self::Password { agent, .. } => agent.api.com.atproto.server.update_email(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     pub async fn did(&self) -> Option<Did> {
@@ -349,7 +340,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.actor.put_preferences(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.actor.put_preferences(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -403,6 +394,78 @@ impl ViewerAgent {
         params: get_atmosphere_apps::Parameters,
     ) -> Result<get_atmosphere_apps::OutputData, String> {
         viewer_call!(self, params, unspecced, get_atmosphere_apps)
+    }
+
+    /// Fetch Atmosphere apps directly from the `AppView` using a PDS
+    /// service-auth token when the PDS proxy rejects an OAuth session.
+    ///
+    /// # Errors
+    ///
+    /// Returns the XRPC or transport error message as a string.
+    pub async fn get_atmosphere_apps_direct(
+        &self,
+        params: get_atmosphere_apps::Parameters,
+    ) -> Result<get_atmosphere_apps::OutputData, String> {
+        let exp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| {
+                i64::try_from(duration.as_secs())
+                    .unwrap_or(i64::MAX)
+                    .saturating_add(1800)
+            });
+        let lxm = atrium_api::types::string::Nsid::new(
+            "app.bsky.unspecced.getAtmosphereApps".to_string(),
+        )
+        .map_err(std::string::ToString::to_string)?;
+        let input = get_service_auth::ParametersData {
+            aud: "did:web:api.bsky.app".to_string(),
+            exp: Some(exp),
+            lxm: Some(lxm),
+        };
+        let token = match self {
+            Self::OAuth(agent) => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .get_service_auth(input.into())
+                    .await
+            }
+            Self::Password { agent, .. } => {
+                agent
+                    .api
+                    .com
+                    .atproto
+                    .server
+                    .get_service_auth(input.into())
+                    .await
+            }
+        }
+        .map(|output| output.data.token)
+        .map_err(|error| error.to_string())?;
+
+        let client = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .map_err(|error| error.to_string())?;
+        let mut request = client
+            .get("https://api.bsky.app/xrpc/app.bsky.unspecced.getAtmosphereApps")
+            .bearer_auth(token);
+        if let Some(category) = params.data.category.as_deref() {
+            request = request.query(&[("category", category)]);
+        }
+        let response = request.send().await.map_err(|error| error.to_string())?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.text().await.unwrap_or_default();
+            return Err(format!("{status}: {body}"));
+        }
+        response
+            .json::<get_atmosphere_apps::OutputData>()
+            .await
+            .map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -649,7 +712,7 @@ impl ViewerAgent {
                     .await
             }
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -799,6 +862,23 @@ impl ViewerAgent {
             .map_err(|error| error.to_string())
     }
 
+    /// Fetch a record, returning `None` when it does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string when the request fails for
+    /// any reason other than a missing record.
+    pub async fn get_record_optional(
+        &self,
+        parameters: get_record::Parameters,
+    ) -> Result<Option<get_record::OutputData>, String> {
+        let result = match self {
+            Self::OAuth(agent) => agent.api.com.atproto.repo.get_record(parameters).await,
+            Self::Password { agent, .. } => agent.api.com.atproto.repo.get_record(parameters).await,
+        };
+        optional_record_result(result).map(|output| output.map(|output| output.data))
+    }
+
     /// # Errors
     ///
     /// Returns the XRPC error message as a string.
@@ -823,7 +903,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.graph.mute_actor(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.graph.mute_actor(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -834,7 +914,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.graph.unmute_actor(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.graph.unmute_actor(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -845,7 +925,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.graph.mute_actor_list(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.graph.mute_actor_list(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -856,7 +936,7 @@ impl ViewerAgent {
             Self::OAuth(agent) => agent.api.app.bsky.graph.unmute_actor_list(input).await,
             Self::Password { agent, .. } => agent.api.app.bsky.graph.unmute_actor_list(input).await,
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map_err(|error| error.to_string())
     }
 
     /// # Errors
@@ -918,6 +998,10 @@ impl ViewerAgent {
     /// # Errors
     ///
     /// Returns the service error message as a string.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Upload flow keeps service auth, upload, and job polling together"
+    )]
     pub async fn upload_video(
         &self,
         bytes: Vec<u8>,
@@ -930,14 +1014,17 @@ impl ViewerAgent {
             .did_doc
             .as_ref()
             .and_then(|doc| serde_json::to_value(doc).ok())
-            .and_then(|doc| pds_host_from_did_doc(&doc))
+            .and_then(|doc| crate::atproto::pds::pds_host(&doc))
             .unwrap_or_else(|| "bsky.social".to_string());
         let exp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|duration| duration.as_secs() as i64 + 1800)
-            .unwrap_or(0);
+            .map_or(0, |duration| {
+                i64::try_from(duration.as_secs())
+                    .unwrap_or(i64::MAX)
+                    .saturating_add(1800)
+            });
         let lxm = atrium_api::types::string::Nsid::new("com.atproto.repo.uploadBlob".to_string())
-            .map_err(|error| error.to_string())?;
+            .map_err(std::string::ToString::to_string)?;
         let input = get_service_auth::ParametersData {
             aud: format!("did:web:{host}"),
             exp: Some(exp),
@@ -966,7 +1053,11 @@ impl ViewerAgent {
         .map(|output| output.data.token)
         .map_err(|error| error.to_string())?;
 
-        let client = reqwest::Client::new();
+        let client = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .timeout(std::time::Duration::from_secs(120))
+            .build()
+            .map_err(|error| error.to_string())?;
         let response = client
             .post("https://video.bsky.app/xrpc/app.bsky.video.uploadVideo")
             .query(&[("did", did.as_str()), ("name", name)])
@@ -1081,14 +1172,14 @@ impl ViewerAgent {
     pub async fn get_convo_log(
         &self,
         params: get_log::Parameters,
-    ) -> Result<get_log::OutputData, String> {
+    ) -> Result<get_log::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, get_log, params),
             Self::Password { agent, .. } => chat_call!(agent, get_log, params),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1097,14 +1188,14 @@ impl ViewerAgent {
     pub async fn list_convos(
         &self,
         params: list_convos::Parameters,
-    ) -> Result<list_convos::OutputData, String> {
+    ) -> Result<list_convos::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, list_convos, params),
             Self::Password { agent, .. } => chat_call!(agent, list_convos, params),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1113,14 +1204,14 @@ impl ViewerAgent {
     pub async fn accept_convo(
         &self,
         input: accept_convo::Input,
-    ) -> Result<accept_convo::OutputData, String> {
+    ) -> Result<accept_convo::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, accept_convo, input),
             Self::Password { agent, .. } => chat_call!(agent, accept_convo, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1129,25 +1220,25 @@ impl ViewerAgent {
     pub async fn get_messages(
         &self,
         params: get_messages::Parameters,
-    ) -> Result<get_messages::OutputData, String> {
+    ) -> Result<get_messages::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, get_messages, params),
             Self::Password { agent, .. } => chat_call!(agent, get_messages, params),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
     ///
     /// Returns the XRPC error message as a string.
-    pub async fn send_message(&self, input: send_message::Input) -> Result<MessageView, String> {
+    pub async fn send_message(&self, input: send_message::Input) -> Result<MessageView, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, send_message, input),
             Self::Password { agent, .. } => chat_call!(agent, send_message, input),
         };
-        result.map_err(|error| error.to_string())
+        result.map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1156,12 +1247,12 @@ impl ViewerAgent {
     pub async fn delete_message_for_self(
         &self,
         input: delete_message_for_self::Input,
-    ) -> Result<(), String> {
+    ) -> Result<(), XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, delete_message_for_self, input),
             Self::Password { agent, .. } => chat_call!(agent, delete_message_for_self, input),
         };
-        result.map(|_| ()).map_err(|error| error.to_string())
+        result.map(|_| ()).map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1170,14 +1261,14 @@ impl ViewerAgent {
     pub async fn update_read(
         &self,
         input: update_read::Input,
-    ) -> Result<update_read::OutputData, String> {
+    ) -> Result<update_read::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, update_read, input),
             Self::Password { agent, .. } => chat_call!(agent, update_read, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1186,7 +1277,7 @@ impl ViewerAgent {
     pub async fn get_convo_for_members(
         &self,
         params: get_convo_for_members::Parameters,
-    ) -> Result<get_convo_for_members::OutputData, String> {
+    ) -> Result<get_convo_for_members::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, get_convo_for_members, params),
             Self::Password { agent, .. } => {
@@ -1195,7 +1286,7 @@ impl ViewerAgent {
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1204,14 +1295,14 @@ impl ViewerAgent {
     pub async fn get_convo_unread_counts(
         &self,
         params: get_convo_unread_counts::Parameters,
-    ) -> Result<get_convo_unread_counts::OutputData, String> {
+    ) -> Result<get_convo_unread_counts::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, get_unread_counts, params),
             Self::Password { agent, .. } => chat_call!(agent, get_unread_counts, params),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1220,27 +1311,27 @@ impl ViewerAgent {
     pub async fn get_convo_members(
         &self,
         params: get_convo_members::Parameters,
-    ) -> Result<get_convo_members::OutputData, String> {
+    ) -> Result<get_convo_members::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, get_convo_members, params),
             Self::Password { agent, .. } => chat_call!(agent, get_convo_members, params),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
     ///
     /// Returns the XRPC error message as a string.
-    pub async fn add_reaction(&self, input: add_reaction::Input) -> Result<MessageView, String> {
+    pub async fn add_reaction(&self, input: add_reaction::Input) -> Result<MessageView, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, add_reaction, input),
             Self::Password { agent, .. } => chat_call!(agent, add_reaction, input),
         };
         result
             .map(|output| output.data.message)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1249,14 +1340,14 @@ impl ViewerAgent {
     pub async fn remove_reaction(
         &self,
         input: remove_reaction::Input,
-    ) -> Result<MessageView, String> {
+    ) -> Result<MessageView, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, remove_reaction, input),
             Self::Password { agent, .. } => chat_call!(agent, remove_reaction, input),
         };
         result
             .map(|output| output.data.message)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1265,14 +1356,14 @@ impl ViewerAgent {
     pub async fn leave_convo(
         &self,
         input: leave_convo::Input,
-    ) -> Result<leave_convo::OutputData, String> {
+    ) -> Result<leave_convo::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, leave_convo, input),
             Self::Password { agent, .. } => chat_call!(agent, leave_convo, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1281,14 +1372,14 @@ impl ViewerAgent {
     pub async fn mute_convo(
         &self,
         input: mute_convo::Input,
-    ) -> Result<mute_convo::OutputData, String> {
+    ) -> Result<mute_convo::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, mute_convo, input),
             Self::Password { agent, .. } => chat_call!(agent, mute_convo, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1297,14 +1388,14 @@ impl ViewerAgent {
     pub async fn unmute_convo(
         &self,
         input: unmute_convo::Input,
-    ) -> Result<unmute_convo::OutputData, String> {
+    ) -> Result<unmute_convo::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, unmute_convo, input),
             Self::Password { agent, .. } => chat_call!(agent, unmute_convo, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// Fetch chat notification preferences over the chat service proxy.
@@ -1314,7 +1405,7 @@ impl ViewerAgent {
     /// Returns the XRPC error message as a string.
     pub async fn chat_notification_get_preferences(
         &self,
-    ) -> Result<chat_get_preferences::OutputData, String> {
+    ) -> Result<chat_get_preferences::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => {
                 let api = agent.api_with_proxy(chat_service_did(), AtprotoServiceType::BskyChat);
@@ -1327,7 +1418,7 @@ impl ViewerAgent {
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// Update chat notification preferences over the chat service proxy.
@@ -1338,7 +1429,7 @@ impl ViewerAgent {
     pub async fn chat_notification_put_preferences(
         &self,
         input: chat_put_preferences::Input,
-    ) -> Result<chat_put_preferences::OutputData, String> {
+    ) -> Result<chat_put_preferences::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => {
                 let api = agent.api_with_proxy(chat_service_did(), AtprotoServiceType::BskyChat);
@@ -1351,7 +1442,7 @@ impl ViewerAgent {
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1470,14 +1561,14 @@ impl ViewerAgent {
     pub async fn create_group(
         &self,
         input: create_group::Input,
-    ) -> Result<create_group::OutputData, String> {
+    ) -> Result<create_group::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, create_group, input),
             Self::Password { agent, .. } => chat_group_call!(agent, create_group, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1486,14 +1577,14 @@ impl ViewerAgent {
     pub async fn add_group_members(
         &self,
         input: group_add_members::Input,
-    ) -> Result<group_add_members::OutputData, String> {
+    ) -> Result<group_add_members::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, add_members, input),
             Self::Password { agent, .. } => chat_group_call!(agent, add_members, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1502,14 +1593,14 @@ impl ViewerAgent {
     pub async fn remove_group_members(
         &self,
         input: group_remove_members::Input,
-    ) -> Result<group_remove_members::OutputData, String> {
+    ) -> Result<group_remove_members::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, remove_members, input),
             Self::Password { agent, .. } => chat_group_call!(agent, remove_members, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1518,14 +1609,14 @@ impl ViewerAgent {
     pub async fn edit_group(
         &self,
         input: edit_group::Input,
-    ) -> Result<edit_group::OutputData, String> {
+    ) -> Result<edit_group::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, edit_group, input),
             Self::Password { agent, .. } => chat_group_call!(agent, edit_group, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1534,14 +1625,14 @@ impl ViewerAgent {
     pub async fn create_join_link(
         &self,
         input: create_join_link::Input,
-    ) -> Result<create_join_link::OutputData, String> {
+    ) -> Result<create_join_link::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, create_join_link, input),
             Self::Password { agent, .. } => chat_group_call!(agent, create_join_link, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1550,14 +1641,14 @@ impl ViewerAgent {
     pub async fn edit_join_link(
         &self,
         input: edit_join_link::Input,
-    ) -> Result<edit_join_link::OutputData, String> {
+    ) -> Result<edit_join_link::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, edit_join_link, input),
             Self::Password { agent, .. } => chat_group_call!(agent, edit_join_link, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1566,14 +1657,14 @@ impl ViewerAgent {
     pub async fn enable_join_link(
         &self,
         input: enable_join_link::Input,
-    ) -> Result<enable_join_link::OutputData, String> {
+    ) -> Result<enable_join_link::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, enable_join_link, input),
             Self::Password { agent, .. } => chat_group_call!(agent, enable_join_link, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1582,14 +1673,14 @@ impl ViewerAgent {
     pub async fn disable_join_link(
         &self,
         input: disable_join_link::Input,
-    ) -> Result<disable_join_link::OutputData, String> {
+    ) -> Result<disable_join_link::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, disable_join_link, input),
             Self::Password { agent, .. } => chat_group_call!(agent, disable_join_link, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1598,14 +1689,14 @@ impl ViewerAgent {
     pub async fn list_join_requests(
         &self,
         params: list_join_requests::Parameters,
-    ) -> Result<list_join_requests::OutputData, String> {
+    ) -> Result<list_join_requests::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, list_join_requests, params),
             Self::Password { agent, .. } => chat_group_call!(agent, list_join_requests, params),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1614,14 +1705,14 @@ impl ViewerAgent {
     pub async fn approve_join_request(
         &self,
         input: approve_join_request::Input,
-    ) -> Result<approve_join_request::OutputData, String> {
+    ) -> Result<approve_join_request::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, approve_join_request, input),
             Self::Password { agent, .. } => chat_group_call!(agent, approve_join_request, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1630,14 +1721,14 @@ impl ViewerAgent {
     pub async fn reject_join_request(
         &self,
         input: reject_join_request::Input,
-    ) -> Result<reject_join_request::OutputData, String> {
+    ) -> Result<reject_join_request::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, reject_join_request, input),
             Self::Password { agent, .. } => chat_group_call!(agent, reject_join_request, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1646,7 +1737,7 @@ impl ViewerAgent {
     pub async fn update_join_requests_read(
         &self,
         input: update_join_requests_read::Input,
-    ) -> Result<update_join_requests_read::OutputData, String> {
+    ) -> Result<update_join_requests_read::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, update_join_requests_read, input),
             Self::Password { agent, .. } => {
@@ -1655,7 +1746,7 @@ impl ViewerAgent {
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1664,14 +1755,14 @@ impl ViewerAgent {
     pub async fn request_join(
         &self,
         input: request_join::Input,
-    ) -> Result<request_join::OutputData, String> {
+    ) -> Result<request_join::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, request_join, input),
             Self::Password { agent, .. } => chat_group_call!(agent, request_join, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 
     /// # Errors
@@ -1680,20 +1771,21 @@ impl ViewerAgent {
     pub async fn withdraw_join_request(
         &self,
         input: withdraw_join_request::Input,
-    ) -> Result<withdraw_join_request::OutputData, String> {
+    ) -> Result<withdraw_join_request::OutputData, XrpcError> {
         let result = match self {
             Self::OAuth(agent) => chat_group_call!(agent, withdraw_join_request, input),
             Self::Password { agent, .. } => chat_group_call!(agent, withdraw_join_request, input),
         };
         result
             .map(|output| output.data)
-            .map_err(|error| error.to_string())
+            .map_err(XrpcError::from_atrium)
     }
 }
 
 #[cfg(test)]
 mod upload_tests {
-    use super::{extract_job_status, pds_host_from_did_doc, video_error_message};
+    use super::{extract_job_status, video_error_message};
+    use crate::atproto::pds::pds_host;
     use serde_json::json;
 
     #[test]
@@ -1703,11 +1795,17 @@ mod upload_tests {
                 {"id": "#atproto_pds", "type": "AtprotoPersonalDataServer", "serviceEndpoint": "https://pds.example.com"}
             ]
         });
-        assert_eq!(pds_host_from_did_doc(&doc), Some("pds.example.com".into()));
-        assert_eq!(pds_host_from_did_doc(&json!({})), None);
+        assert_eq!(pds_host(&doc), Some("pds.example.com".into()));
+        assert_eq!(pds_host(&json!({})), None);
         assert_eq!(
-            pds_host_from_did_doc(&json!({
+            pds_host(&json!({
                 "service": [{"id": "#atproto_labeler", "type": "AtprotoLabeler", "serviceEndpoint": "https://label.example.com"}]
+            })),
+            None
+        );
+        assert_eq!(
+            pds_host(&json!({
+                "service": [{"id": "#atproto_pds", "type": "AtprotoPersonalDataServer", "serviceEndpoint": "http://pds.example.com"}]
             })),
             None
         );
@@ -1721,5 +1819,46 @@ mod upload_tests {
         assert_eq!(extract_job_status(&direct)["state"], "JOB_STATE_FAILED");
         assert_eq!(video_error_message("{\"message\":\"too big\"}"), "too big");
         assert_eq!(video_error_message("not json"), "Video upload failed");
+    }
+}
+
+#[cfg(test)]
+mod record_optional_tests {
+    use super::optional_record_result;
+    use atrium_api::com::atproto::repo::get_record;
+    use atrium_api::xrpc::error::{ErrorResponseBody, XrpcError as AtriumXrpcError, XrpcErrorKind};
+    use atrium_api::xrpc::http::StatusCode;
+
+    fn error(kind: XrpcErrorKind<get_record::Error>) -> atrium_api::xrpc::Error<get_record::Error> {
+        atrium_api::xrpc::Error::XrpcResponse(AtriumXrpcError {
+            status: StatusCode::BAD_REQUEST,
+            error: Some(kind),
+        })
+    }
+
+    #[test]
+    fn maps_missing_record_to_none() {
+        let custom: Result<u8, _> = Err(error(XrpcErrorKind::Custom(
+            get_record::Error::RecordNotFound(None),
+        )));
+        assert_eq!(optional_record_result(custom), Ok(None));
+
+        let undefined: Result<u8, _> = Err(error(XrpcErrorKind::Undefined(ErrorResponseBody {
+            error: Some("RecordNotFound".into()),
+            message: None,
+        })));
+        assert_eq!(optional_record_result(undefined), Ok(None));
+    }
+
+    #[test]
+    fn keeps_other_errors_and_ok_values() {
+        let ok: Result<u8, _> = Ok(7);
+        assert_eq!(optional_record_result(ok), Ok(Some(7)));
+
+        let failure: Result<u8, _> = Err(error(XrpcErrorKind::Undefined(ErrorResponseBody {
+            error: Some("InternalServerError".into()),
+            message: None,
+        })));
+        assert!(optional_record_result(failure).is_err());
     }
 }

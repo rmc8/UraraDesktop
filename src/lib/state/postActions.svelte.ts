@@ -1,7 +1,7 @@
 import {
   blockActor,
   muteActor,
-} from "$lib/api/moderation";
+} from "$lib/state/moderation.svelte";
 import {
   bookmarkPost,
   deletePost as requestDeletePost,

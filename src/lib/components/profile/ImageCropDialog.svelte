@@ -1,7 +1,8 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
+  import { Slider } from "$lib/components/ui/slider";
   import { t } from "$lib/state/i18n.svelte";
 
   export interface CroppedImage {
@@ -109,15 +110,14 @@
         </div>
         <label class="flex items-center gap-3 text-xs text-ink-muted">
           <span class="shrink-0">{t("profile.cropZoom")}</span>
-          <input
-            type="range"
-            min="1"
-            max="3"
-            step="0.05"
-            bind:value={zoom}
+          <Slider
+            type="single"
+            min={1}
+            max={3}
+            step={0.05}
+            value={zoom}
+            onValueChange={(value) => (zoom = value)}
             aria-label={t("profile.cropZoom")}
-            class="w-full cursor-pointer"
-            style="accent-color: var(--u-brand);"
           />
         </label>
         {#if error}
@@ -142,7 +142,7 @@
         class="h-8 gap-1.5 rounded-lg px-3 text-sm font-medium"
       >
         {#if applying}
-          <LoaderCircle class="size-4 animate-spin" />
+          <Spinner class="size-4 animate-spin" />
         {/if}
         {t("profile.cropApply")}
       </Button>

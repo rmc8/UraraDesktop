@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import SearchIcon from "@lucide/svelte/icons/search";
   import { env } from "$env/dynamic/public";
   import { Input } from "$lib/components/ui/input";
@@ -114,7 +114,7 @@
 
   {#if loading}
     <div class="flex items-center justify-center gap-2 py-6 text-xs text-ink-faint">
-      <LoaderCircle class="size-4 animate-spin" />
+      <Spinner class="size-4 animate-spin" />
       {t("timeline.loading")}
     </div>
   {:else if error}

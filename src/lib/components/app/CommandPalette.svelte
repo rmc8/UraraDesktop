@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import Bell from "@lucide/svelte/icons/bell";
   import CommandIcon from "@lucide/svelte/icons/command";
   import Compass from "@lucide/svelte/icons/compass";
@@ -14,14 +13,15 @@
   import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
   import Pen from "@lucide/svelte/icons/pen";
+  import Radio from "@lucide/svelte/icons/radio";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import SearchIcon from "@lucide/svelte/icons/search";
   import Settings from "@lucide/svelte/icons/settings";
   import Sun from "@lucide/svelte/icons/sun";
   import User from "@lucide/svelte/icons/user";
   import type { LucideIcon } from "@lucide/svelte";
+  import * as Command from "$lib/components/ui/command";
   import * as Dialog from "$lib/components/ui/dialog";
-  import { Input } from "$lib/components/ui/input";
   import { accountList, auth, switchAccount } from "$lib/state/auth.svelte";
   import {
     commandPaletteUi,
@@ -52,7 +52,7 @@
   import { singleView } from "$lib/state/singleView.svelte";
   import { setThemePreference } from "$lib/state/theme.svelte";
   import { refreshAllTimelines } from "$lib/state/timeline.svelte";
-  import { cn } from "$lib/domain/utils";
+  import { openTimelineStreamDialog } from "$lib/state/timelineStream.svelte";
 
   interface PaletteCommand {
     id: string;
@@ -63,9 +63,6 @@
     run: () => void;
   }
 
-  let query = $state("");
-  let selected = $state(0);
-  let inputEl = $state<HTMLInputElement | null>(null);
 
   const settingsTabs: { id: SettingsTab; labelKey: string }[] = [
     { id: "notifications", labelKey: "settings.tabs.notifications" },
@@ -189,6 +186,14 @@
         icon: RefreshCw,
         keywords: "refresh reload timelines",
         run: refreshAllTimelines,
+      },
+      {
+        id: "action-realtime-listeners",
+        label: t("realtime.listenersTitle"),
+        group: actionsGroup,
+        icon: Radio,
+        keywords: "realtime jetstream stream listeners follows live",
+        run: openTimelineStreamDialog,
       },
       {
         id: "action-layout",
@@ -321,7 +326,7 @@
   });
 
   const filteredCommands = $derived.by(() => {
-    const raw = query.trim();
+    const raw = commandPaletteUi.query.trim();
     const list = [...commands];
     if (
       raw.startsWith("at://") &&
@@ -345,117 +350,58 @@
     );
   });
 
-  $effect(() => {
-    if (!commandPaletteUi.open) return;
-    query = "";
-    selected = 0;
-    void tick().then(() => {
-      inputEl?.focus();
-      inputEl?.select();
-    });
+  const groupedCommands = $derived.by(() => {
+    const groups: { group: string; items: PaletteCommand[] }[] = [];
+    for (const command of filteredCommands) {
+      const last = groups.at(-1);
+      if (last && last.group === command.group) last.items.push(command);
+      else groups.push({ group: command.group, items: [command] });
+    }
+    return groups;
   });
+
 
   function execute(command: PaletteCommand) {
     closeCommandPalette();
     command.run();
   }
-
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      if (filteredCommands.length === 0) return;
-      selected = (selected + 1) % filteredCommands.length;
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (filteredCommands.length === 0) return;
-      selected =
-        (selected - 1 + filteredCommands.length) % filteredCommands.length;
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      const command = filteredCommands[selected];
-      if (command) execute(command);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      closeCommandPalette();
-    }
-  }
-
-  function onQueryInput(value: string) {
-    query = value;
-    selected = 0;
-  }
 </script>
 
 <Dialog.Root bind:open={commandPaletteUi.open}>
   <Dialog.Content
-    class="top-[18%] max-h-[70vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg"
+    class="top-[18%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg"
     showCloseButton={false}
   >
-    <div class="flex items-center gap-2 border-b border-line px-3">
-      <SearchIcon class="size-4 shrink-0 text-ink-faint" aria-hidden="true" />
-      <Input
-        bind:ref={inputEl}
-        value={query}
-        oninput={(event) => onQueryInput(event.currentTarget.value)}
-        onkeydown={handleKeydown}
+    <Command.Root
+      shouldFilter={false}
+      label={t("palette.placeholder")}
+      class="rounded-none bg-transparent"
+    >
+      <Command.Input
+        bind:value={commandPaletteUi.query}
         placeholder={t("palette.placeholder")}
         aria-label={t("palette.placeholder")}
-        role="combobox"
-        aria-expanded="true"
-        aria-controls="command-palette-list"
-        aria-activedescendant={
-          filteredCommands[selected]
-            ? `command-${filteredCommands[selected].id}`
-            : undefined
-        }
-        class="h-11 flex-1 border-0 bg-transparent px-0 text-sm outline-none ring-0 focus-visible:ring-0"
       />
-      <kbd class="keycap shrink-0">esc</kbd>
-    </div>
-
-    <div
-      id="command-palette-list"
-      role="listbox"
-      aria-label={t("palette.placeholder")}
-      class="flex min-h-0 flex-1 flex-col overflow-y-auto p-1"
-    >
-      {#if filteredCommands.length === 0}
-        <p class="px-3 py-8 text-center text-sm text-ink-faint">
-          {t("palette.empty")}
-        </p>
-      {:else}
-        {#each filteredCommands as command, index (command.id)}
-          {#if index === 0 ||
-            filteredCommands[index - 1]?.group !== command.group}
-            <div
-              class={cn(
-                "px-2 pb-1 text-xs text-ink-faint",
-                index === 0 ? "pt-1" : "pt-3",
-              )}
-            >
-              {command.group}
-            </div>
-          {/if}
-          {@const Icon = command.icon}
-          <button
-            type="button"
-            id={`command-${command.id}`}
-            role="option"
-            aria-selected={index === selected}
-            onmouseenter={() => (selected = index)}
-            onclick={() => execute(command)}
-            class={cn(
-              "flex h-9 w-full shrink-0 items-center gap-2.5 rounded-md px-2 text-left text-sm transition-colors",
-              index === selected
-                ? "bg-panel-2 text-ink"
-                : "text-ink-muted hover:bg-panel-2 hover:text-ink",
-            )}
-          >
-            <Icon class="size-4 shrink-0 text-ink-faint" aria-hidden="true" />
-            <span class="min-w-0 flex-1 truncate">{command.label}</span>
-          </button>
+      <Command.List class="max-h-[60vh]">
+        {#if filteredCommands.length === 0}
+          <Command.Empty>{t("palette.empty")}</Command.Empty>
+        {/if}
+        {#each groupedCommands as section (section.group)}
+          <Command.Group heading={section.group}>
+            {#each section.items as command (command.id)}
+              {@const Icon = command.icon}
+              <Command.Item
+                value={command.id}
+                onSelect={() => execute(command)}
+                class="h-9 gap-2.5 px-2"
+              >
+                <Icon class="shrink-0 text-ink-faint" aria-hidden="true" />
+                <span class="min-w-0 flex-1 truncate">{command.label}</span>
+              </Command.Item>
+            {/each}
+          </Command.Group>
         {/each}
-      {/if}
-    </div>
+      </Command.List>
+    </Command.Root>
   </Dialog.Content>
 </Dialog.Root>

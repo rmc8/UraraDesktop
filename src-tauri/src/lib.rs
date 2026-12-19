@@ -112,6 +112,14 @@ async fn refresh_session(state: State<'_, AppState>) -> Result<AccountSummary, A
 }
 
 #[tauri::command]
+async fn get_auth_kind(state: State<'_, AppState>) -> Result<Option<String>, AppError> {
+    let Some(service) = state.auth.get() else {
+        return Ok(None);
+    };
+    Ok(service.active_auth_kind().await.map(str::to_string))
+}
+
+#[tauri::command]
 async fn oauth_current_account(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
@@ -249,11 +257,12 @@ async fn remove_list_member(item: String, state: State<'_, AppState>) -> Result<
 #[tauri::command]
 async fn get_notifications(
     cursor: Option<String>,
+    priority: Option<bool>,
     state: State<'_, AppState>,
 ) -> Result<NotificationPage, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    social::fetch_notifications(&agent, cursor).await
+    social::fetch_notifications(&agent, cursor, priority.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -853,7 +862,7 @@ async fn get_starter_pack(
 ) -> Result<starter_pack::StarterPackDetail, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    starter_pack::fetch_starter_pack(&agent, &uri).await
+    Box::pin(starter_pack::fetch_starter_pack(&agent, &uri)).await
 }
 
 #[tauri::command]
@@ -1031,7 +1040,10 @@ async fn toggle_standard_site_reaction(
 }
 
 #[tauri::command]
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Tauri command mirrors the frontend compose payload"
+)]
 async fn create_post(
     text: String,
     reply_root: Option<actions::PostReference>,
@@ -1180,6 +1192,17 @@ async fn stop_following_stream(state: State<'_, AppState>) -> Result<(), AppErro
 }
 
 #[tauri::command]
+async fn restart_following_stream(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    let service = auth_service(app.clone(), &state).await?;
+    let agent = service.viewer_agent().await?;
+    stream::restart(app, &state.stream, agent).await;
+    Ok(())
+}
+
+#[tauri::command]
 async fn get_chat_settings(state: State<'_, AppState>) -> Result<settings::ChatSettings, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
@@ -1316,13 +1339,21 @@ async fn get_display_settings(
 #[tauri::command]
 async fn update_feed_view_prefs(
     hide_replies: bool,
+    hide_replies_by_unfollowed: bool,
     hide_reposts: bool,
     hide_quote_posts: bool,
     state: State<'_, AppState>,
 ) -> Result<settings::DisplaySettings, AppError> {
     let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
     let agent = service.viewer_agent().await?;
-    settings::update_feed_view_prefs(&agent, hide_replies, hide_reposts, hide_quote_posts).await
+    settings::update_feed_view_prefs(
+        &agent,
+        hide_replies,
+        hide_replies_by_unfollowed,
+        hide_reposts,
+        hide_quote_posts,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -1550,11 +1581,19 @@ async fn revoke_app_password(
 }
 
 #[tauri::command]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes command arguments by value"
+)]
 fn update_tray_unread(count: u32, tooltip: String, app: tauri::AppHandle) {
     desktop::set_tray_unread(&app, count, &tooltip);
 }
 
 #[tauri::command]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri deserializes command arguments by value"
+)]
 fn show_desktop_notification(
     id: i32,
     title: String,
@@ -1562,11 +1601,15 @@ fn show_desktop_notification(
     target: String,
     subject: Option<String>,
     app: tauri::AppHandle,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     desktop::show_desktop_notification(&app, id, &title, &body, &target, subject.as_deref())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "Tauri setup and command registration live together in run()"
+)]
 pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
@@ -1582,6 +1625,7 @@ pub fn run() {
             password_login,
             oauth_complete,
             refresh_session,
+            get_auth_kind,
             oauth_current_account,
             list_accounts,
             remove_account,
@@ -1730,7 +1774,8 @@ pub fn run() {
             follow_actor,
             unfollow_actor,
             start_following_stream,
-            stop_following_stream
+            stop_following_stream,
+            restart_following_stream
         ])
         .build(tauri::generate_context!());
 

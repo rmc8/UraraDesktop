@@ -93,6 +93,7 @@ export interface MutedWord {
 
 export interface FeedViewSettings {
   hideReplies: boolean;
+  hideRepliesByUnfollowed: boolean;
   hideReposts: boolean;
   hideQuotePosts: boolean;
 }

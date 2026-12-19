@@ -5,6 +5,8 @@
   import Sun from "@lucide/svelte/icons/sun";
   import type { LucideIcon } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
+  import { Slider } from "$lib/components/ui/slider";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { t } from "$lib/state/i18n.svelte";
   import {
     ACCENT_IDS,
@@ -17,6 +19,7 @@
     setFontScale,
     setThemePreference,
     theme,
+    type AccentId,
     type AccentTarget,
     type ThemePreference,
   } from "$lib/state/theme.svelte";
@@ -60,29 +63,30 @@
       <span class="text-xs font-medium text-ink-muted">
         {t("theme.mode")}
       </span>
-      <div
-        class="grid grid-cols-3 gap-1 rounded-lg border border-line bg-panel-2 p-1"
-        role="group"
+      <ToggleGroup.Root
+        type="single"
+        value={theme.preference}
+        onValueChange={(value) => {
+          if (value === "system" || value === "light" || value === "dark") {
+            setThemePreference(value);
+          }
+        }}
+        variant="outline"
+        size="sm"
+        class="w-full"
         aria-label={t("theme.mode")}
       >
-        {#each themeModes as mode}
+        {#each themeModes as mode (mode.id)}
           {@const ModeIcon = mode.icon}
-          <button
-            type="button"
-            aria-pressed={theme.preference === mode.id}
-            onclick={() => setThemePreference(mode.id)}
-            class={cn(
-              "flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-xs transition-colors",
-              theme.preference === mode.id
-                ? "bg-brand-soft font-medium text-brand"
-                : "text-ink-muted hover:bg-canvas hover:text-ink",
-            )}
+          <ToggleGroup.Item
+            value={mode.id}
+            class="flex h-8 flex-1 items-center gap-1.5"
           >
             <ModeIcon />
             {t(mode.labelKey)}
-          </button>
+          </ToggleGroup.Item>
         {/each}
-      </div>
+      </ToggleGroup.Root>
     </section>
 
     <section class="flex flex-col gap-2">
@@ -106,16 +110,14 @@
           {/if}
         </div>
       </div>
-      <input
-        type="range"
+      <Slider
+        type="single"
         min={MIN_FONT_SCALE}
         max={MAX_FONT_SCALE}
-        step="0.05"
+        step={0.05}
         value={theme.fontScale}
-        oninput={(event) => setFontScale(Number(event.currentTarget.value))}
+        onValueChange={(value) => setFontScale(value)}
         aria-label={t("theme.fontSize")}
-        class="w-full cursor-pointer"
-        style="accent-color: var(--u-brand);"
       />
       <div
         class="flex justify-between font-mono text-xs tabular-nums text-ink-faint"
@@ -131,42 +133,43 @@
       <span class="text-xs font-medium text-ink-muted">
         {t("theme.accent")}
       </span>
-      <div
-        class="flex gap-1 rounded-lg border border-line bg-panel-2 p-1"
-        role="group"
+      <ToggleGroup.Root
+        type="single"
+        value={editing}
+        onValueChange={(value) => {
+          if (value === "light" || value === "dark") {
+            selectTarget(value);
+          }
+        }}
+        variant="outline"
+        size="sm"
         aria-label={t("theme.accent")}
       >
-        {#each accentTargets as target}
-          <button
-            type="button"
-            aria-pressed={editing === target}
-            onclick={() => selectTarget(target)}
-            class={cn(
-              "h-8 rounded-md px-2.5 text-xs transition-colors",
-              editing === target
-                ? "bg-brand-soft font-medium text-brand"
-                : "text-ink-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
+        {#each accentTargets as target (target)}
+          <ToggleGroup.Item value={target}>
             {target === "light" ? t("theme.light") : t("theme.dark")}
-          </button>
+          </ToggleGroup.Item>
         {/each}
-      </div>
+      </ToggleGroup.Root>
     </div>
 
-    <div class="grid grid-cols-7 gap-2">
-      {#each ACCENT_IDS as id}
+    <ToggleGroup.Root
+      type="single"
+      value={currentAccent}
+      onValueChange={(value) => setAccentColor(editing, value as AccentId)}
+      class="grid grid-cols-7 gap-2"
+      aria-label={t("theme.accent")}
+    >
+      {#each ACCENT_IDS as id (id)}
         {@const colors = accentPalette(id, editing)}
         {@const selected = currentAccent === id}
         {@const label = t(`theme.color.${id}`)}
-        <button
-          type="button"
+        <ToggleGroup.Item
+          value={id}
           aria-label={label}
-          aria-pressed={selected}
           title={label}
-          onclick={() => setAccentColor(editing, id)}
           class={cn(
-            "grid aspect-square place-items-center rounded-full border transition-colors",
+            "grid aspect-square place-items-center rounded-full border p-0",
             selected && "ring-2 ring-brand ring-offset-2 ring-offset-popover",
           )}
           style={`background-color:${colors.primary};border-color:color-mix(in srgb, var(--u-ink) 18%, transparent);color:${colors.onPrimary};`}
@@ -174,9 +177,9 @@
           {#if selected}
             <Check />
           {/if}
-        </button>
+        </ToggleGroup.Item>
       {/each}
-    </div>
+    </ToggleGroup.Root>
 
     <div
       class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"

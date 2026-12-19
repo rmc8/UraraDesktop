@@ -157,7 +157,7 @@ fn validates_and_embeds_self_labels() {
         vec!["sexual".to_string()]
     );
     assert!(validate_self_labels(Some(&["unknown".into()])).is_err());
-    assert!(validate_self_labels(None).unwrap().is_empty());
+    assert_eq!(validate_self_labels(None).unwrap(), Vec::<String>::new());
 
     let record = build_post_record_with_options(
         "Labeled",

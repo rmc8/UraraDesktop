@@ -20,6 +20,7 @@
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
+  import * as Select from "$lib/components/ui/select";
   import { Separator } from "$lib/components/ui/separator";
   import { auth } from "$lib/state/auth.svelte";
   import { chatUnread } from "$lib/state/chat.svelte";
@@ -61,6 +62,13 @@ import { deck } from "$lib/state/deck.svelte";
   import { sidebarCollapsedFor } from "$lib/domain/responsive";
   import { cn } from "$lib/domain/utils";
   import { viewport } from "$lib/state/viewport.svelte";
+
+  const languageItems = $derived(
+    SUPPORTED_LOCALES.map((locale) => ({
+      value: locale,
+      label: localeNames[locale],
+    })),
+  );
 
   function isColumnActive(column: DeckColumn): boolean {
     if (layout.mode === "deck") return deckUi.activeColumnId === column.id;
@@ -481,16 +489,29 @@ import { deck } from "$lib/state/deck.svelte";
       >
         <Globe />
         <span class="flex-1">{t("sidebar.language")}</span>
-        <select
+        <Select.Root
+          type="single"
           value={i18n.locale}
-          onchange={(event) => setLocale(event.currentTarget.value as Locale)}
-          aria-label={t("sidebar.language")}
-          class="cursor-pointer rounded-md bg-transparent text-xs text-ink-faint outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
+          items={languageItems}
+          onValueChange={(value) => setLocale(value as Locale)}
         >
-          {#each SUPPORTED_LOCALES as locale}
-            <option value={locale}>{localeNames[locale]}</option>
-          {/each}
-        </select>
+          <Select.Trigger
+            size="sm"
+            aria-label={t("sidebar.language")}
+            class="border-transparent bg-transparent text-ink-faint hover:text-ink"
+          >
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Content>
+            <Select.Group>
+              {#each SUPPORTED_LOCALES as locale (locale)}
+                <Select.Item value={locale} label={localeNames[locale]}>
+                  {localeNames[locale]}
+                </Select.Item>
+              {/each}
+            </Select.Group>
+          </Select.Content>
+        </Select.Root>
       </div>
     {/if}
   </div>

@@ -1,8 +1,9 @@
 <script lang="ts">
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import SearchIcon from "@lucide/svelte/icons/search";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
-  import PostCard from "../post/PostCard.svelte";
+  import { isRendered } from "$lib/domain/visibility";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import SearchIdlePanel from "./SearchIdlePanel.svelte";
   import { Button } from "$lib/components/ui/button";
@@ -12,8 +13,9 @@
   import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { displayColumnTitle } from "$lib/domain/deckPresentation";
   import { t } from "$lib/state/i18n.svelte";
+  import { layout } from "$lib/state/layout.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
-  import { openProfileView } from "$lib/state/navigation.svelte";
+  import { nav, openProfileView } from "$lib/state/navigation.svelte";
   import {
     loadMoreColumnSearch,
     runColumnSearch,
@@ -87,7 +89,10 @@
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          isRendered(target)
+        ) {
           void loadMoreColumnSearch(column.id, tab);
         }
       },
@@ -109,7 +114,7 @@
   <button
     type="button"
     onclick={() => openProfileView(actor.did)}
-    class="flex w-full items-start gap-2.5 border-b border-line px-4 py-3 text-left transition-colors hover:bg-panel-2/60"
+    class="flex w-full items-start gap-2.5 border-b border-line px-4 py-3 text-left transition-colors hover:bg-ink/5"
   >
     {#if actor.avatar}
       <img
@@ -213,7 +218,7 @@
   </header>
 
   <div
-    use:scrollMemory={scrollKey}
+    {@attach scrollMemory(scrollKey)}
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
   >
     {#if preview ||
@@ -242,8 +247,13 @@
       <TimelineState message={t("search.empty")} />
     {:else if searchSlot.tab === "posts"}
       <div>
-        {#each searchSlot.posts as post (post.id)}
-          <PostCard {post} compact />
+        {#each searchSlot.posts as post, index (post.id)}
+          <LazyPostCard
+            {post}
+            compact
+            eager={index < 6}
+            active={nav.view.kind === "home" && layout.mode === "deck"}
+          />
         {/each}
       </div>
     {:else}
@@ -260,7 +270,7 @@
         <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
         {#if searchSlot.loadingMore}
           <span class="flex items-center gap-2 text-xs text-ink-faint">
-            <LoaderCircle class="animate-spin" />
+            <Spinner class="animate-spin" />
             {t("timeline.loadingMore")}
           </span>
         {:else if searchSlot.loadMoreError}

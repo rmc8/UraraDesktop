@@ -57,6 +57,12 @@ pub struct AccountDirectory {
 /// binary), and so OAuth lookups do not hit the keychain on every API call.
 static CACHE: LazyLock<Mutex<StoredAccounts>> =
     LazyLock::new(|| Mutex::new(StoredAccounts::default()));
+/// Serializes keychain writes so a newer snapshot cannot be overwritten by an
+/// earlier snapshot that finishes its blocking write later.
+static PERSIST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// Last snapshot successfully written to the keychain, so unchanged refreshes
+/// and restarts do not trigger redundant keychain prompts.
+static LAST_PERSISTED: LazyLock<Mutex<Option<String>>> = LazyLock::new(|| Mutex::new(None));
 
 /// Persists OAuth sessions and `DPoP` keys per DID in the OS keychain.
 #[derive(Clone, Copy, Debug, Default)]
@@ -75,7 +81,11 @@ impl KeychainSessionStore {
     /// parsed. Platform access failures degrade to an empty in-memory store.
     pub async fn load_directory() -> Result<AccountDirectory, SessionStoreError> {
         match run_blocking(read_store).await {
-            Ok(stored) => *cache() = stored,
+            Ok(stored) => {
+                let json = serde_json::to_string(&stored)?;
+                *cache() = stored;
+                *last_persisted() = Some(json);
+            }
             Err(SessionStoreError::Keychain(error)) => {
                 eprintln!("keychain unavailable; accounts stay in memory for this run: {error}");
             }
@@ -103,6 +113,28 @@ impl KeychainSessionStore {
             let mut guard = cache();
             if let Some(account) = guard.accounts.get_mut(&summary.did) {
                 account.summary = Some(summary.clone());
+            }
+        }
+        persist().await
+    }
+
+    /// Store an account's profile summary and, when provided, mark it active in
+    /// a single keychain write.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SessionStoreError`] when a non-platform storage error occurs.
+    pub async fn save_account(
+        summary: &AccountSummary,
+        active: Option<&str>,
+    ) -> Result<(), SessionStoreError> {
+        {
+            let mut guard = cache();
+            if let Some(account) = guard.accounts.get_mut(&summary.did) {
+                account.summary = Some(summary.clone());
+            }
+            if let Some(did) = active {
+                guard.active = Some(did.to_string());
             }
         }
         persist().await
@@ -141,6 +173,7 @@ impl KeychainSessionStore {
     /// Returns [`SessionStoreError`] when the keychain cannot be updated.
     pub async fn clear_stored(&self) -> Result<(), SessionStoreError> {
         *cache() = StoredAccounts::default();
+        *last_persisted() = None;
         match run_blocking(delete_entries).await {
             Ok(()) => Ok(()),
             Err(SessionStoreError::Keychain(error)) => {
@@ -199,14 +232,33 @@ impl Store<Did, Session> for KeychainSessionStore {
 impl SessionStore for KeychainSessionStore {}
 
 fn cache() -> MutexGuard<'static, StoredAccounts> {
+    // The critical sections only clone or replace plain map values, so a
+    // poisoned lock cannot leave the cache in an inconsistent state.
     CACHE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn last_persisted() -> MutexGuard<'static, Option<String>> {
+    LAST_PERSISTED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
 async fn persist() -> Result<(), SessionStoreError> {
+    // Held across the blocking keychain write to keep writes ordered; the
+    // lock is tokio's async mutex, so awaiting it does not block a runtime
+    // worker thread.
+    let _guard = PERSIST_LOCK.lock().await;
     let snapshot = cache().clone();
     let json = serde_json::to_string(&snapshot)?;
-    match run_blocking(move || write_store(&json)).await {
-        Ok(()) => Ok(()),
+    if last_persisted().as_deref() == Some(json.as_str()) {
+        return Ok(());
+    }
+    let write_json = json.clone();
+    match run_blocking(move || write_store(&write_json)).await {
+        Ok(()) => {
+            *last_persisted() = Some(json);
+            Ok(())
+        }
         Err(SessionStoreError::Keychain(error)) => {
             eprintln!("keychain unavailable; sessions kept in memory only: {error}");
             Ok(())
@@ -272,4 +324,23 @@ where
     tokio::task::spawn_blocking(operation)
         .await
         .map_err(|error| SessionStoreError::Task(error.to_string()))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serialized_snapshot_is_stable_across_round_trips() {
+        let stored = StoredAccounts {
+            active: Some("did:plc:test".to_string()),
+            accounts: BTreeMap::new(),
+        };
+        let json = serde_json::to_string(&stored).expect("serialize snapshot");
+        let parsed: StoredAccounts = serde_json::from_str(&json).expect("parse snapshot");
+        assert_eq!(
+            serde_json::to_string(&parsed).expect("re-serialize snapshot"),
+            json
+        );
+    }
 }

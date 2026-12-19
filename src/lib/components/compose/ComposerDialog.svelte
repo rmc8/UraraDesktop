@@ -14,17 +14,16 @@
 </script>
 
 <Dialog.Root bind:open={composeState.open}>
-  <Dialog.Content class="sm:max-w-lg">
-    <Dialog.Header>
+  <Dialog.Content class="sm:max-w-2xl flex h-[80dvh] max-h-[80dvh] flex-col overflow-hidden">
+    <Dialog.Header class="shrink-0">
       <Dialog.Title>{title}</Dialog.Title>
     </Dialog.Header>
-    {#key `${composeState.mode}:${composeState.target?.id ?? ""}`}
-      <Composer
-        framed={false}
-        mode={composeState.mode}
-        target={composeState.target}
-        onSubmitted={closeComposer}
-      />
-    {/key}
+    <Composer
+      framed={false}
+      fill
+      mode={composeState.mode}
+      target={composeState.target}
+      onSubmitted={closeComposer}
+    />
   </Dialog.Content>
 </Dialog.Root>

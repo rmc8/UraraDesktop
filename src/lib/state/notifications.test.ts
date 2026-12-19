@@ -130,4 +130,38 @@ describe("notifications state", () => {
     await refreshUnreadCount();
     expect(notificationUnread.count).toBe(4);
   });
+
+  it("passes the priority flag and reloads when it changes", async () => {
+    invokeMock.mockImplementation((command: string) => {
+      if (command === "get_notifications") {
+        return Promise.resolve({
+          notifications: [wireNotification("n1", "like")],
+          cursor: null,
+        });
+      }
+      return Promise.resolve(undefined);
+    });
+
+    await loadNotifications(false, true);
+    await Promise.resolve();
+    expect(invokeMock).toHaveBeenCalledWith("get_notifications", {
+      cursor: null,
+      priority: true,
+    });
+    expect(notificationsState.priority).toBe(true);
+
+    invokeMock.mockClear();
+    await loadNotifications(false, true);
+    expect(invokeMock).not.toHaveBeenCalledWith("get_notifications", {
+      cursor: null,
+      priority: true,
+    });
+
+    await loadNotifications(false, false);
+    await Promise.resolve();
+    expect(invokeMock).toHaveBeenCalledWith("get_notifications", {
+      cursor: null,
+      priority: false,
+    });
+  });
 });

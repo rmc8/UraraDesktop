@@ -3,11 +3,12 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Copy from "@lucide/svelte/icons/copy";
   import Check from "@lucide/svelte/icons/check";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Play from "@lucide/svelte/icons/play";
   import Square from "@lucide/svelte/icons/square";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { copyToClipboard } from "$lib/domain/clipboard";
   import { isTauriRuntime } from "$lib/state/auth.svelte";
   import { t } from "$lib/state/i18n.svelte";
@@ -88,27 +89,25 @@
 
     <div class="flex-1 overflow-y-auto">
       <div class="mx-auto flex w-full max-w-content flex-col gap-4 px-6 py-5">
-        <div
-          class="grid grid-cols-3 gap-1 rounded-lg border border-line bg-panel-2 p-1"
-          role="group"
+        <ToggleGroup.Root
+          type="single"
+          value={mode}
+          onValueChange={(value) => {
+            if (value === "record" || value === "collection" || value === "live") {
+              mode = value;
+            }
+          }}
+          variant="outline"
+          size="sm"
+          class="w-full"
           aria-label={t("explorer.tabsLabel")}
         >
           {#each modeButtons as item (item.id)}
-            <button
-              type="button"
-              aria-pressed={mode === item.id}
-              onclick={() => (mode = item.id)}
-              class={cn(
-                "h-8 rounded-md px-2 text-xs transition-colors",
-                mode === item.id
-                  ? "bg-brand-soft font-medium text-brand"
-                  : "text-ink-muted hover:bg-canvas hover:text-ink",
-              )}
-            >
+            <ToggleGroup.Item value={item.id} class="flex-1">
               {t(item.labelKey)}
-            </button>
+            </ToggleGroup.Item>
           {/each}
-        </div>
+        </ToggleGroup.Root>
 
         {#if mode === "record"}
           <form
@@ -143,7 +142,7 @@
 
           {#if explorerState.recordStatus === "loading"}
             <div class="flex items-center gap-2 py-8 text-xs text-ink-faint">
-              <LoaderCircle class="size-4 animate-spin" />
+              <Spinner class="size-4 animate-spin" />
               {t("timeline.loading")}
             </div>
           {:else if explorerState.recordStatus === "error"}
@@ -224,7 +223,7 @@
 
           {#if explorerState.collectionStatus === "loading" && !explorerState.page}
             <div class="flex items-center gap-2 py-8 text-xs text-ink-faint">
-              <LoaderCircle class="size-4 animate-spin" />
+              <Spinner class="size-4 animate-spin" />
               {t("timeline.loading")}
             </div>
           {:else if explorerState.collectionStatus === "error"}
@@ -348,7 +347,7 @@
                   >
                     <span
                       class={cn(
-                        "mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] uppercase",
+                        "mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono text-xs",
                         event.operation === "create"
                           ? "bg-brand-soft text-brand"
                           : event.operation === "delete"

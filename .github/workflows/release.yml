@@ -58,13 +58,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
+            build-essential \
+            curl \
+            wget \
+            file \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
+            libayatana-appindicator3-dev \
             librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
             patchelf
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Check version matches tag
+        run: node scripts/check-version.mjs --tag ${{ github.ref_name }}
 
       - name: Build and publish draft release
         uses: tauri-apps/tauri-action@v0
@@ -81,10 +90,23 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          # Optional Windows Authenticode signing secrets (base64 PFX).
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Urara Desktop ${{ github.ref_name }}
-          releaseBody: See the assets below for this release.
+          releaseBody: |
+            Urara Desktop ${{ github.ref_name }}
+
+            | OS | Packages |
+            | --- | --- |
+            | macOS (Apple Silicon) | `.dmg` |
+            | macOS (Intel) | `.dmg` |
+            | Windows | `.exe` (NSIS), `.msi` |
+            | Linux | `.deb`, `.rpm`, `.AppImage` |
+
+            Builds are unsigned unless the repository signing secrets are configured.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

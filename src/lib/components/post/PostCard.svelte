@@ -191,6 +191,10 @@
       post.stats.reposts + (reposted ? 1 : 0) - (post.reposted ? 1 : 0),
     ),
   );
+  const repostedByLabel = $derived(
+    post.repostedByName?.trim() ||
+      (post.repostedBy ? `@${post.repostedBy}` : ""),
+  );
 
   function openThread() {
     openThreadView(post.id);
@@ -207,10 +211,10 @@
   data-post-id={post.id}
   style="content-visibility:auto;contain-intrinsic-size:auto 180px;"
   class={cn(
-    "group border-b border-line transition-colors hover:bg-panel-2/60",
+    "group border-b border-line",
     compact ? "px-4 py-4" : "px-6 py-5",
     postFocus.id === post.id &&
-      "bg-panel-2/50 ring-1 ring-inset ring-brand/40",
+      "bg-ink/5 ring-1 ring-inset ring-brand/40",
   )}
 >
   {#if warningLabel && !revealedWarning}
@@ -228,6 +232,28 @@
       </Button>
     </div>
   {:else}
+  {#if repostedByLabel || (post.isReply && post.replyParentHandle)}
+    <div class="mb-2 flex flex-col gap-1 pl-[52px] text-xs text-ink-faint">
+      {#if repostedByLabel}
+        <span class="flex min-w-0 items-center gap-1.5">
+          <Repeat2 class="size-3.5 shrink-0" aria-hidden="true" />
+          <span class="truncate">
+            {t("post.repostedBy", { name: repostedByLabel })}
+          </span>
+        </span>
+      {/if}
+      {#if post.isReply && post.replyParentHandle}
+        <span class="flex min-w-0 items-center gap-1.5">
+          <Reply class="size-3.5 shrink-0" aria-hidden="true" />
+          <span class="truncate">
+            {t("post.replyingTo", {
+              handle: `@${post.replyParentHandle}`,
+            })}
+          </span>
+        </span>
+      {/if}
+    </div>
+  {/if}
   <div class="flex items-start gap-3">
     <button
       type="button"
@@ -578,6 +604,10 @@
   </div>
   {/if}
 </article>
-<ReportDialog bind:open={reportOpen} subject={reportSubject} />
-<PostInspectorDialog bind:open={inspectorOpen} {post} />
+{#if reportOpen}
+  <ReportDialog bind:open={reportOpen} subject={reportSubject} />
+{/if}
+{#if inspectorOpen}
+  <PostInspectorDialog bind:open={inspectorOpen} {post} />
+{/if}
 {/if}

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import { Spinner } from "$lib/components/ui/spinner";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import NotificationFilterBar from "./NotificationFilterBar.svelte";
   import NotificationRow from "./NotificationRow.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
+  import { Skeleton } from "$lib/components/ui/skeleton";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
+  import { isRendered } from "$lib/domain/visibility";
   import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { t } from "$lib/state/i18n.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
@@ -30,16 +32,24 @@
     preview = false,
   }: { column: DeckUtilityColumn; index: number; preview?: boolean } = $props();
 
+  const SKELETON_ROWS = ["a", "b", "c", "d", "e", "f"] as const;
+
   const width = $derived(columnWidth(column));
   const scrollKey = $derived(
     accountScrollKey(auth.account?.did, `column:${column.id}`),
   );
 
-  const groups = $derived(
-    groupNotifications(
-      filterNotifications(notificationsState.items, notificationFilter.value),
-    ),
-  );
+  const groups = $derived.by(() => {
+    let items = filterNotifications(
+      notificationsState.items,
+      notificationFilter.value,
+    );
+    if (column.settings?.onlyShowUnread) {
+      const unreadIds = new Set(notificationsState.unreadIds);
+      items = items.filter((item) => !item.isRead || unreadIds.has(item.id));
+    }
+    return groupNotifications(items);
+  });
 
   function openNotification(group: GroupedNotification) {
     const target = notificationTarget(group);
@@ -52,10 +62,12 @@
     const ready = auth.status === "ready" && Boolean(auth.account);
     // Track status so the reset on account switch triggers a reload.
     const status = notificationsState.status;
+    const priority = Boolean(column.settings?.notificationPriority);
     void auth.selection;
     if (preview || !ready || !isTauriRuntime()) return;
-    if (status !== "idle") return;
-    untrack(() => void loadNotifications());
+    if (status === "loading") return;
+    if (status === "ready" && notificationsState.priority === priority) return;
+    untrack(() => void loadNotifications(status === "ready", priority));
   });
 
   let sentinel = $state<HTMLDivElement | null>(null);
@@ -73,7 +85,10 @@
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          isRendered(target)
+        ) {
           void loadMoreNotifications();
         }
       },
@@ -93,18 +108,20 @@
     {column}
     {index}
     title={t("notifications.title")}
-    count={notificationsState.status === "ready"
-      ? notificationsState.items.length
-      : null}
+    count={column.settings?.hideCounts
+      ? null
+      : notificationsState.status === "ready"
+        ? notificationsState.items.length
+        : null}
     {preview}
-    refresh={() => void loadNotifications(true)}
+    refresh={() => void loadNotifications(true, Boolean(column.settings?.notificationPriority))}
     refreshing={notificationsState.status === "loading"}
   />
 
   <NotificationFilterBar compact />
 
   <div
-    use:scrollMemory={scrollKey}
+    {@attach scrollMemory(scrollKey)}
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
   >
     {#if preview ||
@@ -115,7 +132,17 @@
       <TimelineState loading message={t("timeline.loading")} />
     {:else if notificationsState.status === "idle" ||
       notificationsState.status === "loading"}
-      <TimelineState loading message={t("notifications.loading")} />
+      <div class="flex flex-col gap-3 px-4 py-4">
+        {#each SKELETON_ROWS as row (row)}
+          <div class="flex items-start gap-3">
+            <Skeleton class="size-7 rounded-full" />
+            <div class="flex flex-1 flex-col gap-2">
+              <Skeleton class="h-3 w-3/4" />
+              <Skeleton class="h-3 w-1/2" />
+            </div>
+          </div>
+        {/each}
+      </div>
     {:else if notificationsState.status === "error"}
       <TimelineState
         message={t("notifications.error", {
@@ -163,7 +190,7 @@
           <div bind:this={sentinel} class="h-px w-full" aria-hidden="true"></div>
           {#if notificationsState.loadingMore}
             <span class="flex items-center gap-2 text-xs text-ink-faint">
-              <LoaderCircle class="animate-spin" />
+              <Spinner class="animate-spin" />
               {t("timeline.loadingMore")}
             </span>
           {:else if notificationsState.loadMoreError}

@@ -1,5 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use base64::Engine as _;
+
 use crate::atproto::timeline::is_http_url;
 use atrium_api::app::bsky::actor::defs::{
     AdultContentPrefData, ContentLabelPrefData, FeedViewPrefData, HiddenPostsPrefData,
@@ -118,8 +120,13 @@ pub struct MutedWordItem {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "FeedViewSettings mirrors the AT Protocol feed view flags"
+)]
 pub struct FeedViewSettings {
     pub hide_replies: bool,
+    pub hide_replies_by_unfollowed: bool,
     pub hide_reposts: bool,
     pub hide_quote_posts: bool,
 }
@@ -199,8 +206,7 @@ fn validate_muted_word(value: &str) -> Result<String, AppError> {
 fn generate_muted_word_id() -> String {
     let micros = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_micros())
-        .unwrap_or_default();
+        .map_or_default(|duration| duration.as_micros());
     format!("mw{micros:x}")
 }
 
@@ -369,8 +375,8 @@ pub async fn fetch_chat_settings(agent: &ViewerAgent) -> Result<ChatSettings, Ap
         repo,
         rkey,
     };
-    match agent.get_record(params.into()).await {
-        Ok(output) => {
+    match agent.get_record_optional(params.into()).await {
+        Ok(Some(output)) => {
             let data = ChatDeclarationData::try_from_unknown(output.value)
                 .map_err(|error| AppError::Settings(error.to_string()))?;
             Ok(ChatSettings {
@@ -380,11 +386,7 @@ pub async fn fetch_chat_settings(agent: &ViewerAgent) -> Result<ChatSettings, Ap
                     .unwrap_or_else(|| "following".to_string()),
             })
         }
-        Err(error)
-            if error.contains("RecordNotFound") || error.contains("Could not locate record") =>
-        {
-            Ok(default_chat_settings())
-        }
+        Ok(None) => Ok(default_chat_settings()),
         Err(error) => Err(AppError::Settings(error)),
     }
 }
@@ -456,7 +458,7 @@ pub async fn fetch_chat_notification_prefs(
     let output = agent
         .chat_notification_get_preferences()
         .await
-        .map_err(AppError::Settings)?;
+        .map_err(|error| AppError::Settings(error.to_string()))?;
     Ok(map_chat_notification_prefs(&output.preferences))
 }
 
@@ -496,7 +498,7 @@ pub async fn update_chat_notification_pref(
     let output = agent
         .chat_notification_put_preferences(data.into())
         .await
-        .map_err(AppError::Settings)?;
+        .map_err(|error| AppError::Settings(error.to_string()))?;
     Ok(map_chat_notification_prefs(&output.preferences))
 }
 
@@ -737,6 +739,7 @@ pub async fn fetch_display_settings(agent: &ViewerAgent) -> Result<DisplaySettin
     let preferences = load_preferences(agent).await?;
     let mut feed_view = FeedViewSettings {
         hide_replies: false,
+        hide_replies_by_unfollowed: true,
         hide_reposts: false,
         hide_quote_posts: false,
     };
@@ -748,6 +751,10 @@ pub async fn fetch_display_settings(agent: &ViewerAgent) -> Result<DisplaySettin
             Union::Refs(PreferencesItem::FeedViewPref(pref)) => {
                 let candidate = FeedViewSettings {
                     hide_replies: pref.data.hide_replies.unwrap_or(false),
+                    hide_replies_by_unfollowed: pref
+                        .data
+                        .hide_replies_by_unfollowed
+                        .unwrap_or(true),
                     hide_reposts: pref.data.hide_reposts.unwrap_or(false),
                     hide_quote_posts: pref.data.hide_quote_posts.unwrap_or(false),
                 };
@@ -760,7 +767,7 @@ pub async fn fetch_display_settings(agent: &ViewerAgent) -> Result<DisplaySettin
             }
             Union::Refs(PreferencesItem::ThreadViewPref(pref)) => {
                 if let Some(sort) = &pref.data.sort {
-                    thread_sort = sort.clone();
+                    sort.clone_into(&mut thread_sort);
                 }
             }
             _ => {}
@@ -783,17 +790,24 @@ pub async fn fetch_display_settings(agent: &ViewerAgent) -> Result<DisplaySettin
 pub async fn update_feed_view_prefs(
     agent: &ViewerAgent,
     hide_replies: bool,
+    hide_replies_by_unfollowed: bool,
     hide_reposts: bool,
     hide_quote_posts: bool,
 ) -> Result<DisplaySettings, AppError> {
     let preferences = load_preferences(agent).await?;
+    let hide_replies_by_like_count = preferences.iter().find_map(|preference| match preference {
+        Union::Refs(PreferencesItem::FeedViewPref(pref)) if pref.data.feed == HOME_FEED_KEY => {
+            pref.data.hide_replies_by_like_count
+        }
+        _ => None,
+    });
     let replacement = Union::Refs(PreferencesItem::FeedViewPref(Box::new(
         FeedViewPrefData {
             feed: HOME_FEED_KEY.to_string(),
             hide_quote_posts: Some(hide_quote_posts),
             hide_replies: Some(hide_replies),
-            hide_replies_by_like_count: None,
-            hide_replies_by_unfollowed: None,
+            hide_replies_by_like_count,
+            hide_replies_by_unfollowed: Some(hide_replies_by_unfollowed),
             hide_reposts: Some(hide_reposts),
         }
         .into(),
@@ -1022,7 +1036,9 @@ pub async fn update_post_interaction_settings(
     let mut postgate_embedding_rules = None;
     for preference in &preferences {
         if let Union::Refs(PreferencesItem::PostInteractionSettingsPref(pref)) = preference {
-            postgate_embedding_rules = pref.data.postgate_embedding_rules.clone();
+            pref.data
+                .postgate_embedding_rules
+                .clone_into(&mut postgate_embedding_rules);
         }
     }
     let threadgate_allow_rules = match reply_restriction {
@@ -1077,31 +1093,9 @@ pub struct AccountEmailInfo {
 const DEFAULT_PDS_ENDPOINT: &str = "https://bsky.social";
 const MAX_REPO_EXPORT_BYTES: usize = 100 * 1024 * 1024;
 
-fn pds_endpoint_from_did_doc(value: &serde_json::Value) -> Option<String> {
-    let services = value.get("service")?.as_array()?;
-    for service in services {
-        let service_type = service.get("type").and_then(serde_json::Value::as_str);
-        let service_id = service.get("id").and_then(serde_json::Value::as_str);
-        let is_pds = service_type.is_some_and(|kind| kind.contains("AtprotoPersonalDataServer"))
-            || service_id.is_some_and(|id| id.ends_with("#atproto_pds"));
-        if !is_pds {
-            continue;
-        }
-        let endpoint = service
-            .get("serviceEndpoint")
-            .and_then(serde_json::Value::as_str)?
-            .trim()
-            .trim_end_matches('/');
-        if endpoint.starts_with("https://") || endpoint.starts_with("http://") {
-            return Some(endpoint.to_string());
-        }
-    }
-    None
-}
-
 fn resolve_pds_endpoint(did_doc: Option<&serde_json::Value>) -> String {
     did_doc
-        .and_then(pds_endpoint_from_did_doc)
+        .and_then(crate::atproto::pds::pds_endpoint_string)
         .unwrap_or_else(|| DEFAULT_PDS_ENDPOINT.to_string())
 }
 
@@ -1158,7 +1152,12 @@ pub async fn export_repo_car(agent: &ViewerAgent) -> Result<String, AppError> {
         .as_ref()
         .and_then(|doc| serde_json::to_value(doc).ok());
     let endpoint = resolve_pds_endpoint(did_doc.as_ref());
-    let response = reqwest::Client::new()
+    let client = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(120))
+        .build()
+        .map_err(|error| AppError::Settings(error.to_string()))?;
+    let response = client
         .get(format!("{endpoint}/xrpc/com.atproto.sync.getRepo"))
         .query(&[("did", did.as_str())])
         .send()
@@ -1180,7 +1179,6 @@ pub async fn export_repo_car(agent: &ViewerAgent) -> Result<String, AppError> {
     if bytes.len() > MAX_REPO_EXPORT_BYTES {
         return Err(AppError::Settings("repo export is too large".into()));
     }
-    use base64::Engine as _;
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
@@ -1447,7 +1445,7 @@ pub async fn fetch_interests_settings(agent: &ViewerAgent) -> Result<InterestsSe
     };
     for preference in &preferences {
         if let Union::Refs(PreferencesItem::InterestsPref(pref)) = preference {
-            settings.tags = pref.data.tags.clone();
+            pref.data.tags.clone_into(&mut settings.tags);
             settings.updated_at = pref
                 .data
                 .updated_at
@@ -1598,13 +1596,13 @@ mod tests {
             ]
         });
         assert_eq!(
-            pds_endpoint_from_did_doc(&doc).as_deref(),
+            crate::atproto::pds::pds_endpoint_string(&doc).as_deref(),
             Some("https://pds.example")
         );
         let invalid = serde_json::json!({
             "service": [{"id": "#atproto_pds", "type": "AtprotoPersonalDataServer", "serviceEndpoint": "javascript:alert(1)"}]
         });
-        assert_eq!(pds_endpoint_from_did_doc(&invalid), None);
+        assert_eq!(crate::atproto::pds::pds_endpoint_string(&invalid), None);
         assert_eq!(resolve_pds_endpoint(None), "https://bsky.social");
     }
 
@@ -1613,7 +1611,7 @@ mod tests {
         let cleaned = clean_interest_tags(vec![
             " Art ".into(),
             "art".into(),
-            "".into(),
+            String::new(),
             "video-games".into(),
         ])
         .expect("valid tags");

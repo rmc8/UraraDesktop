@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import type { NotificationFilter } from "$lib/domain/notificationGroups";
   import { t } from "$lib/state/i18n.svelte";
   import { notificationFilter } from "$lib/state/notifications.svelte";
 
@@ -18,26 +20,25 @@
   role="group"
   aria-label={t("notifications.filterLabel")}
 >
-  <div
+  <ToggleGroup.Root
+    type="single"
+    value={notificationFilter.value}
+    onValueChange={(value) => {
+      if (value) notificationFilter.value = value as NotificationFilter;
+    }}
+    variant="outline"
+    size="sm"
     class={compact
-      ? "flex flex-wrap items-center gap-1 px-4 py-1.5"
-      : "mx-auto flex w-full max-w-content flex-wrap items-center gap-1 px-6 py-1.5"}
+      ? "flex-wrap px-4 py-1.5"
+      : "mx-auto w-full max-w-content flex-wrap px-6 py-1.5"}
   >
     {#each options as option (option.id)}
-      {@const active = notificationFilter.value === option.id}
-      <button
-        type="button"
-        aria-pressed={active}
-        onclick={() => (notificationFilter.value = option.id)}
-        class={[
-          "h-7 rounded-lg border px-2.5 text-xs transition-colors",
-          active
-            ? "border-line bg-panel-2 font-medium text-ink"
-            : "border-transparent text-ink-muted hover:bg-panel-2 hover:text-ink",
-        ]}
+      <ToggleGroup.Item
+        value={option.id}
+        aria-label={t(option.labelKey)}
       >
         {t(option.labelKey)}
-      </button>
+      </ToggleGroup.Item>
     {/each}
-  </div>
+  </ToggleGroup.Root>
 </div>

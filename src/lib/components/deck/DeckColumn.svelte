@@ -2,19 +2,30 @@
   import { tick, untrack } from "svelte";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import DeckColumnHeader from "./DeckColumnHeader.svelte";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import MediaGallery from "./MediaGallery.svelte";
   import TimelineLoadMore from "../post/TimelineLoadMore.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { auth } from "$lib/state/auth.svelte";
-  import { columnWidth, type DeckColumnSettings, type DeckFeedColumn } from "$lib/domain/deckModel";
+  import {
+    columnWidth,
+    type DeckFeedColumn,
+  } from "$lib/domain/deckModel";
+  import { filterColumnPosts } from "$lib/domain/deckFilters";
+  import { filterModeratedPosts } from "$lib/domain/postFilter";
+  import { filterUnfollowedReplies } from "$lib/domain/replyFilter";
+  import { moderationUi } from "$lib/state/moderation.svelte";
   import { displayColumnTitle } from "$lib/domain/deckPresentation";
   import { t } from "$lib/state/i18n.svelte";
   import type { TimelinePost } from "$lib/domain/post";
   import { actionFor } from "$lib/state/postActions.svelte";
   import { savedFeeds } from "$lib/state/savedFeeds.svelte";
   import { savedLists } from "$lib/state/savedLists.svelte";
+  import { layout } from "$lib/state/layout.svelte";
+  import { nav } from "$lib/state/navigation.svelte";
+  import { settingsState } from "$lib/state/settings.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
+  import { isRendered } from "$lib/domain/visibility";
   import {
     applyPendingColumn,
     loadColumnTimeline,
@@ -90,37 +101,6 @@
     }
   });
 
-  function filterPosts(
-    posts: TimelinePost[],
-    settings: DeckColumnSettings | undefined,
-  ): TimelinePost[] {
-    if (!settings) return posts;
-    const languages = (settings.languageFilter ?? "")
-      .split(",")
-      .map((item) => item.trim().toLowerCase())
-      .filter(Boolean);
-    return posts.filter((post) => {
-      if (settings.hideReplies && post.isReply) return false;
-      if (settings.hideReposts && post.isRepost) return false;
-      if (languages.length > 0) {
-        const postLangs = (post.langs ?? []).map((lang) =>
-          lang.toLowerCase(),
-        );
-        if (
-          postLangs.length > 0 &&
-          !postLangs.some((lang) =>
-            languages.some(
-              (wanted) => lang === wanted || lang.startsWith(`${wanted}-`),
-            ),
-          )
-        ) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }
-
   function isMediaColumn(column: DeckFeedColumn): boolean {
     return column.kind === "media" || column.kind === "author-media";
   }
@@ -131,7 +111,21 @@
       column.kind === "bookmarks"
         ? posts.filter((post) => actionFor(post).bookmarked)
         : posts;
-    return filterPosts(bookmarked, column.settings);
+    const viewerDid = auth.account?.did ?? null;
+    const filtered = filterColumnPosts(bookmarked, column.settings, viewerDid);
+    const visible =
+      column.kind === "replies" || column.kind === "author-replies"
+        ? filtered
+        : filterUnfollowedReplies(
+            filtered,
+            viewerDid,
+            settingsState.display?.feedView.hideRepliesByUnfollowed ?? true,
+          );
+    return filterModeratedPosts(
+      visible,
+      moderationUi.mutes,
+      moderationUi.blocks,
+    );
   }
 
   const posts = $derived(postsFor(column));
@@ -161,7 +155,7 @@
     const target = scroller;
     if (preview || seconds <= 0 || !target) return;
     const timer = window.setInterval(() => {
-      if (!scroller) return;
+      if (!scroller || !isRendered(scroller)) return;
       const atBottom =
         scroller.scrollTop + scroller.clientHeight >=
         scroller.scrollHeight - 4;
@@ -209,7 +203,7 @@
 
   <div
     bind:this={scroller}
-    use:scrollMemory={scrollKey}
+    {@attach scrollMemory(scrollKey)}
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
   >
     {#if !preview && pendingCount > 0}
@@ -245,8 +239,13 @@
         />
       {:else}
         <div>
-          {#each posts as post (post.id)}
-            <PostCard {post} compact />
+          {#each posts as post, index (post.id)}
+            <LazyPostCard
+              {post}
+              compact
+              eager={index < 6}
+              active={nav.view.kind === "home" && layout.mode === "deck"}
+            />
           {/each}
         </div>
       {/if}

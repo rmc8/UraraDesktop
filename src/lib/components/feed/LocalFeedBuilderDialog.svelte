@@ -4,6 +4,7 @@
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { QUICK_FILTERS, type QuickFilterId } from "$lib/domain/quickFilter";
   import { t } from "$lib/state/i18n.svelte";
@@ -18,12 +19,6 @@
 
   let name = $state("");
   let selected = $state<QuickFilterId[]>([]);
-
-  function toggleFilter(id: QuickFilterId) {
-    selected = selected.includes(id)
-      ? selected.filter((item) => item !== id)
-      : [...selected, id];
-  }
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -63,26 +58,25 @@
           <span class="text-xs font-medium text-ink-muted">
             {t("localFeeds.filters")}
           </span>
-          <div class="grid grid-cols-2 gap-1.5">
+          <ToggleGroup.Root
+            type="multiple"
+            value={selected}
+            onValueChange={(next) => {
+              selected = QUICK_FILTERS.map((filter) => filter.id).filter(
+                (id) => next.includes(id),
+              );
+            }}
+            variant="outline"
+            size="sm"
+            class="grid w-full grid-cols-2 gap-1.5"
+            aria-label={t("localFeeds.filters")}
+          >
             {#each QUICK_FILTERS as filter (filter.id)}
-              {@const active = selected.includes(filter.id)}
-              <button
-                type="button"
-                aria-pressed={active}
-                onclick={() => toggleFilter(filter.id)}
-                class="h-8 rounded-lg border px-2.5 text-left text-xs transition-colors"
-                class:border-brand={active}
-                class:bg-brand-soft={active}
-                class:text-brand={active}
-                class:border-line={!active}
-                class:bg-panel={!active}
-                class:text-ink-muted={!active}
-                class:hover:text-ink={!active}
-              >
+              <ToggleGroup.Item value={filter.id} class="justify-start">
                 {t(filter.labelKey)}
-              </button>
+              </ToggleGroup.Item>
             {/each}
-          </div>
+          </ToggleGroup.Root>
         </div>
         <Button
           type="submit"

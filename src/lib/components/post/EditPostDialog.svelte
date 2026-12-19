@@ -3,6 +3,7 @@
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
+  import * as Select from "$lib/components/ui/select";
   import { Textarea } from "$lib/components/ui/textarea";
   import {
     LANGUAGE_OPTIONS,
@@ -13,6 +14,7 @@
     editTimeRemaining,
     formatEditRemaining,
   } from "$lib/domain/postEdit";
+  import { cn } from "$lib/domain/utils";
   import { t } from "$lib/state/i18n.svelte";
   import {
     closeEditPost,
@@ -39,6 +41,8 @@
   );
 
   $effect(() => {
+    if (!postEditUi.editing) return;
+    now = Date.now();
     const interval = setInterval(() => {
       now = Date.now();
     }, 1000);
@@ -97,6 +101,12 @@
       !LANGUAGE_OPTIONS.some((option) => option.id === primaryLang)
       ? [{ id: primaryLang, labelKey: primaryLang }, ...LANGUAGE_OPTIONS]
       : LANGUAGE_OPTIONS,
+  );
+  const langItems = $derived(
+    langOptions.map((option) => ({
+      value: option.id || "auto",
+      label: t(option.labelKey),
+    })),
   );
 
   function toggleLabel(id: string): void {
@@ -171,24 +181,36 @@
           <div class="flex items-center justify-between gap-2 text-xs text-ink-muted">
             <label class="flex items-center gap-2">
               <span>{t("compose.language")}</span>
-              <select
-                value={primaryLang}
+              <Select.Root
+                type="single"
+                value={primaryLang || "auto"}
+                items={langItems}
+                onValueChange={(value) =>
+                  (primaryLang = value === "auto" ? "" : value)}
                 disabled={postEditUi.saving}
-                onchange={(event) =>
-                  (primaryLang = event.currentTarget.value)}
-                aria-label={t("compose.language")}
-                class="h-7 cursor-pointer rounded-md border border-line bg-panel px-2 text-xs text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55"
               >
-                <option value="">{t("compose.lang.auto")}</option>
-                {#each langOptions as option (option.id)}
-                  <option value={option.id}>{t(option.labelKey)}</option>
-                {/each}
-              </select>
+                <Select.Trigger size="sm" aria-label={t("compose.language")}>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Group>
+                    {#each langOptions as option (option.id)}
+                      <Select.Item
+                        value={option.id || "auto"}
+                        label={t(option.labelKey)}
+                      >
+                        {t(option.labelKey)}
+                      </Select.Item>
+                    {/each}
+                  </Select.Group>
+                </Select.Content>
+              </Select.Root>
             </label>
             <span
-              class="font-mono tabular-nums"
-              class:text-danger={length > maxLength}
-              class:text-ink-faint={length <= maxLength}
+              class={cn(
+                "font-mono tabular-nums",
+                length > maxLength ? "text-danger" : "text-ink-faint",
+              )}
             >
               {length} / {maxLength}
             </span>

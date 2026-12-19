@@ -62,12 +62,24 @@ describe("mapWirePost", () => {
       reposted: false,
       bookmarked: false,
     };
-    const reply = mapWirePost({ ...base, isReply: true });
-    const repost = mapWirePost({ ...base, isRepost: true });
+    const reply = mapWirePost({
+      ...base,
+      isReply: true,
+      replyParentDid: "did:plc:bob",
+      replyParentHandle: "bob.test",
+    });
+    const repost = mapWirePost({
+      ...base,
+      isRepost: true,
+      repostedBy: "bob.test",
+      repostedByName: "Bob",
+    });
 
     expect(reply.isReply).toBe(true);
     expect(reply.isRepost).toBeUndefined();
+    expect(reply.replyParentHandle).toBe("bob.test");
     expect(repost.isRepost).toBe(true);
     expect(repost.isReply).toBeUndefined();
+    expect(repost.repostedByName).toBe("Bob");
   });
 });

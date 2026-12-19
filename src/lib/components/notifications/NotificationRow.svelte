@@ -28,7 +28,7 @@
   type="button"
   onclick={() => onopen(group)}
   class={[
-    "flex w-full items-start border-b border-line text-left transition-colors hover:bg-panel-2/60",
+    "flex w-full items-start border-b border-line text-left transition-colors hover:bg-ink/5",
     compact ? "gap-2.5 px-4 py-3" : "gap-3 px-6 py-4",
   ]}
 >
@@ -93,7 +93,7 @@
 
     <span
       class={[
-        "mt-1.5 block line-clamp-2 text-sm leading-relaxed",
+        "mt-1.5 block line-clamp-2 text-pretty text-sm leading-relaxed [word-break:auto-phrase]",
         group.isRead ? "text-ink" : "font-medium text-ink",
       ]}
     >

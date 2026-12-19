@@ -109,8 +109,11 @@ subscribed posts, and verification notices are configurable.
   contrast-aware foreground and soft container colors.
 - [x] Live Bluesky service status — polls the public status summary and shows a
   dismissible incident banner with a link to details.
-- [ ] Realtime follows/listeners, AI alt-text — reference: tokimeki `realtime/*`,
-  `routes/api/ai/alt`.
+- [x] Realtime follows/listeners — Jetstream stream for followed accounts' new
+  posts and reposts, a realtime refresh option on following columns, and a
+  listener dialog (status, follow count, reconnect/disconnect) in the command
+  palette.
+- [ ] AI alt-text — reference: tokimeki `routes/api/ai/alt`.
 - [x] Tip jar / support — dialog and settings/command palette entry points linking
   to GitHub Sponsors, Buy Me a Coffee, and OFUSE.
 

@@ -8,9 +8,12 @@
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import type Hls from "hls.js";
   import type { VideoEmbed } from "$lib/domain/post";
+  import { Slider } from "$lib/components/ui/slider";
   import { t } from "$lib/state/i18n.svelte";
   import { localPrefs } from "$lib/state/localPrefs.svelte";
   import { cn } from "$lib/domain/utils";
+  import { isRendered } from "$lib/domain/visibility";
+  import { layout } from "$lib/state/layout.svelte";
 
   let { embed, compact = false }: { embed: VideoEmbed; compact?: boolean } =
     $props();
@@ -32,7 +35,12 @@
     if (!target || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (
+          !entries.some((entry) => entry.isIntersecting) ||
+          !isRendered(target)
+        ) {
+          return;
+        }
         autoStarted = true;
         observer.disconnect();
         void startPlayback();
@@ -41,6 +49,15 @@
     );
     observer.observe(target);
     return () => observer.disconnect();
+  });
+
+  // Pause playback when the containing home layout is hidden.
+  $effect(() => {
+    void layout.mode;
+    const target = containerEl;
+    if (!target || isRendered(target)) return;
+    videoEl?.pause();
+    playing = false;
   });
 
   const aspectRatio = $derived(
@@ -179,16 +196,16 @@
           <Volume2 />
         {/if}
       </button>
-      <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.05"
+      <Slider
+        type="single"
+        min={0}
+        max={1}
+        step={0.05}
         value={muted ? 0 : volume}
-        oninput={(event) => setVolume(Number(event.currentTarget.value))}
+        onValueChange={(value) => setVolume(value)}
         aria-label={t("embed.volume")}
         title={t("embed.volume")}
-        class="h-1 w-16 cursor-pointer accent-white"
+        class="w-16"
       />
       <button
         type="button"

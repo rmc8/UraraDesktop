@@ -71,9 +71,9 @@
           class="mb-1.5 rounded-md border border-line bg-panel-2/60 px-2 py-1 text-xs text-ink-muted"
         >
           {#if message.replyTo.unavailable === "beforeJoin"}
-            <span class="italic">{t("messages.replyBeforeJoin")}</span>
+            <span class="text-ink-faint">{t("messages.replyBeforeJoin")}</span>
           {:else if message.replyTo.unavailable === "deleted"}
-            <span class="italic">{t("messages.replyDeleted")}</span>
+            <span class="text-ink-faint">{t("messages.replyDeleted")}</span>
           {:else if message.replyTo.text}
             <span class="line-clamp-2 whitespace-pre-wrap break-words">
               {message.replyTo.text}
@@ -155,7 +155,7 @@
       <div
         class="mt-1 flex flex-wrap gap-1 rounded-lg border border-line bg-panel p-1"
       >
-        {#each QUICK_REACTIONS as emoji}
+        {#each QUICK_REACTIONS as emoji (emoji)}
           <button
             type="button"
             onclick={() => {
