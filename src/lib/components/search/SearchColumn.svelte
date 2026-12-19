@@ -3,7 +3,7 @@
   import SearchIcon from "@lucide/svelte/icons/search";
   import DeckColumnHeader from "../deck/DeckColumnHeader.svelte";
   import { isRendered } from "$lib/domain/visibility";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import SearchIdlePanel from "./SearchIdlePanel.svelte";
   import { Button } from "$lib/components/ui/button";
@@ -13,8 +13,9 @@
   import { columnWidth, type DeckUtilityColumn } from "$lib/domain/deckModel";
   import { displayColumnTitle } from "$lib/domain/deckPresentation";
   import { t } from "$lib/state/i18n.svelte";
+  import { layout } from "$lib/state/layout.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
-  import { openProfileView } from "$lib/state/navigation.svelte";
+  import { nav, openProfileView } from "$lib/state/navigation.svelte";
   import {
     loadMoreColumnSearch,
     runColumnSearch,
@@ -246,8 +247,13 @@
       <TimelineState message={t("search.empty")} />
     {:else if searchSlot.tab === "posts"}
       <div>
-        {#each searchSlot.posts as post (post.id)}
-          <PostCard {post} compact />
+        {#each searchSlot.posts as post, index (post.id)}
+          <LazyPostCard
+            {post}
+            compact
+            eager={index < 6}
+            active={nav.view.kind === "home" && layout.mode === "deck"}
+          />
         {/each}
       </div>
     {:else}

@@ -16,18 +16,19 @@
   import SubscribeProfileDialog from "./SubscribeProfileDialog.svelte";
   import UnfollowConfirmDialog from "./UnfollowConfirmDialog.svelte";
   import VerifiedBadge from "./VerifiedBadge.svelte";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { chatState, openConvoWithMember } from "$lib/state/chat.svelte";
   import { errorText } from "$lib/state/errorText";
+  import { layout } from "$lib/state/layout.svelte";
   import { columnWidth, type DeckProfileColumn } from "$lib/domain/deckModel";
   import { openFollowList } from "$lib/state/followList.svelte";
   import { openKnownFollowers } from "$lib/state/knownFollowers.svelte";
   import { i18n, t } from "$lib/state/i18n.svelte";
-  import { openMessagesView } from "$lib/state/navigation.svelte";
+  import { nav, openMessagesView } from "$lib/state/navigation.svelte";
   import {
     loadMoreProfileColumn,
     loadProfileColumn,
@@ -551,8 +552,13 @@
         </p>
       {:else}
         <div>
-          {#each profileSlot.posts as post (post.id)}
-            <PostCard {post} compact />
+          {#each profileSlot.posts as post, index (post.id)}
+            <LazyPostCard
+              {post}
+              compact
+              eager={index < 6}
+              active={nav.view.kind === "home" && layout.mode === "deck"}
+            />
           {/each}
         </div>
         {#if profileSlot.tabStatus === "ready" &&

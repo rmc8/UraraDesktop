@@ -268,8 +268,8 @@ async function loadMoreSlot(key: string): Promise<void> {
     const page = await getTimelinePage(slot.feed, state.cursor);
     if (auth.status !== "ready" || auth.selection !== selection) return;
     const existing = new Set(state.posts.map((post) => post.id));
-    const next = mapPosts(page.posts).filter(
-      (post) => !existing.has(post.id),
+    const next = mapPosts(
+      page.posts.filter((post) => !existing.has(post.id)),
     );
     state.posts = [...state.posts, ...next];
     state.cursor = page.cursor ?? null;

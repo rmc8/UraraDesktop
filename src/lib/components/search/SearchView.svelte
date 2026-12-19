@@ -2,7 +2,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import SearchIcon from "@lucide/svelte/icons/search";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import VerifiedBadge from "../profile/VerifiedBadge.svelte";
   import SearchIdlePanel from "./SearchIdlePanel.svelte";
@@ -386,8 +386,8 @@
           <TimelineState message={t("search.empty")} />
         {:else if searchState.tab === "posts"}
           <div>
-            {#each searchState.posts as post (post.id)}
-              <PostCard {post} />
+            {#each searchState.posts as post, index (post.id)}
+              <LazyPostCard {post} eager={index < 8} />
             {/each}
           </div>
           {@render loadMoreFooter()}

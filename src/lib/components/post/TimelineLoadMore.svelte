@@ -3,6 +3,8 @@
   import { Button } from "$lib/components/ui/button";
   import { t } from "$lib/state/i18n.svelte";
   import { isRendered } from "$lib/domain/visibility";
+  import { layout } from "$lib/state/layout.svelte";
+  import { nav } from "$lib/state/navigation.svelte";
   import { type FeedKind, type TimelineFeed } from "$lib/domain/timelineFeed";
 import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineFor, timelineForColumn, timelineForSingle } from "$lib/state/timeline.svelte";
 
@@ -44,6 +46,9 @@ import { loadMoreColumnTimeline, loadMoreSingleFeed, loadMoreTimeline, timelineF
 
   $effect(() => {
     const target = sentinel;
+    // Reconnect when the retained home layout becomes visible again.
+    void layout.mode;
+    void nav.view.kind;
     if (
       !target ||
       status !== "ready" ||

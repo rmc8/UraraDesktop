@@ -1,7 +1,7 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import { Spinner } from "$lib/components/ui/spinner";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
@@ -147,8 +147,8 @@
           <TimelineState message={t("search.empty")} />
         {:else}
           <div>
-            {#each posts as post (post.id)}
-              <PostCard {post} />
+            {#each posts as post, index (post.id)}
+              <LazyPostCard {post} eager={index < 8} />
             {/each}
           </div>
           {#if cursor}

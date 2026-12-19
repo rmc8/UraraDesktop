@@ -22,6 +22,7 @@
   import { savedFeeds } from "$lib/state/savedFeeds.svelte";
   import { savedLists } from "$lib/state/savedLists.svelte";
   import { layout } from "$lib/state/layout.svelte";
+  import { nav } from "$lib/state/navigation.svelte";
   import { settingsState } from "$lib/state/settings.svelte";
   import { accountScrollKey, scrollMemory } from "$lib/domain/scrollMemory";
   import { isRendered } from "$lib/domain/visibility";
@@ -243,7 +244,7 @@
               {post}
               compact
               eager={index < 6}
-              active={layout.mode === "deck"}
+              active={nav.view.kind === "home" && layout.mode === "deck"}
             />
           {/each}
         </div>

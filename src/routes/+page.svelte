@@ -107,17 +107,17 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 
   initTimelineLifecycle(preview);
 
-  // Keep a visited home layout mounted so switching between single and deck
-  // only toggles visibility instead of remounting every post card.
+  // Keep visited home layouts mounted so switching layouts or returning from
+  // another page only toggles visibility instead of remounting post cards.
+  let homeVisited = $state(nav.view.kind === "home");
   let singleVisited = $state(layout.mode === "single");
   let deckVisited = $state(layout.mode === "deck");
 
   $effect(() => {
-    if (nav.view.kind !== "home") {
-      singleVisited = false;
-      deckVisited = false;
-      return;
-    }
+    if (nav.view.kind === "home") homeVisited = true;
+  });
+
+  $effect(() => {
     if (layout.mode === "deck") deckVisited = true;
     else singleVisited = true;
   });
@@ -174,30 +174,13 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
     </button>
   {/if}
 
-  {#if nav.view.kind === "notifications"}
-    <NotificationsView />
-  {:else if nav.view.kind === "messages"}
-    <MessagesView />
-  {:else if nav.view.kind === "search"}
-    <SearchView />
-  {:else if nav.view.kind === "explore"}
-    <ExploreView />
-  {:else if nav.view.kind === "explorer"}
-    <ExplorerView />
-  {:else if nav.view.kind === "topic"}
-    <TopicView topic={nav.view.topic} />
-  {:else if nav.view.kind === "atmosphere"}
-    <AtmosphereView />
-  {:else if nav.view.kind === "profile"}
-    <ProfileView actor={nav.view.actor} />
-  {:else if nav.view.kind === "thread"}
-    <ThreadDetailView uri={nav.view.uri} />
-  {:else if nav.view.kind === "feed"}
-    <SingleFeedView feed={nav.view.feed} title={nav.view.title} />
-  {:else if nav.view.kind === "starterPack"}
-    <StarterPackView uri={nav.view.uri} />
-  {:else}
-    <div class="relative flex min-w-0 flex-1">
+  <div class="relative flex min-w-0 flex-1">
+    {#if homeVisited}
+      <div
+        class={nav.view.kind === "home"
+          ? "visible relative flex min-w-0 flex-1"
+          : "pointer-events-none invisible absolute inset-0 flex min-w-0"}
+      >
       {#if singleVisited || layout.mode === "single"}
         <main
           class={layout.mode === "single"
@@ -278,7 +261,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
                     <LazyPostCard
                       {post}
                       eager={index < 8}
-                      active={layout.mode === "single"}
+                      active={nav.view.kind === "home" && layout.mode === "single"}
                     />
                   {/each}
                 </div>
@@ -321,8 +304,33 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
           {/if}
         </main>
       {/if}
-    </div>
-  {/if}
+      </div>
+    {/if}
+
+    {#if nav.view.kind === "notifications"}
+      <NotificationsView />
+    {:else if nav.view.kind === "messages"}
+      <MessagesView />
+    {:else if nav.view.kind === "search"}
+      <SearchView />
+    {:else if nav.view.kind === "explore"}
+      <ExploreView />
+    {:else if nav.view.kind === "explorer"}
+      <ExplorerView />
+    {:else if nav.view.kind === "topic"}
+      <TopicView topic={nav.view.topic} />
+    {:else if nav.view.kind === "atmosphere"}
+      <AtmosphereView />
+    {:else if nav.view.kind === "profile"}
+      <ProfileView actor={nav.view.actor} />
+    {:else if nav.view.kind === "thread"}
+      <ThreadDetailView uri={nav.view.uri} />
+    {:else if nav.view.kind === "feed"}
+      <SingleFeedView feed={nav.view.feed} title={nav.view.title} />
+    {:else if nav.view.kind === "starterPack"}
+      <StarterPackView uri={nav.view.uri} />
+    {/if}
+  </div>
 </div>
 
 <BskyStatusBanner />

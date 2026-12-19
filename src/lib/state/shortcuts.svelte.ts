@@ -11,6 +11,7 @@ import { deck } from "$lib/state/deck.svelte";
 import { deckUi } from "$lib/state/deckUi.svelte";
 import { bindingFor } from "$lib/state/keybindings.svelte";
 import { localPrefs, setLocalPref } from "$lib/state/localPrefs.svelte";
+import { isRendered } from "$lib/domain/visibility";
 import { layout } from "$lib/state/layout.svelte";
 import { postFocus, setPostFocus } from "$lib/state/postFocus.svelte";
 import { openSettings } from "$lib/state/settings.svelte";
@@ -108,12 +109,18 @@ function focusColumnAt(index: number): void {
 
 function postScope(): ParentNode {
   if (layout.mode === "deck" && deckUi.activeColumnId) {
-    const node = document.querySelector<HTMLElement>(
-      `[data-column-id="${CSS.escape(deckUi.activeColumnId)}"]`,
+    const node = [
+      ...document.querySelectorAll<HTMLElement>("[data-column-id]"),
+    ].find(
+      (item) =>
+        item.dataset.columnId === deckUi.activeColumnId && isRendered(item),
     );
     if (node) return node;
   }
-  return document.querySelector("main") ?? document.body;
+  const main = [...document.querySelectorAll<HTMLElement>("main")].find(
+    isRendered,
+  );
+  return main ?? document.body;
 }
 
 function movePostFocus(direction: 1 | -1): void {

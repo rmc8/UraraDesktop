@@ -37,7 +37,7 @@
   import UnfollowConfirmDialog from "./UnfollowConfirmDialog.svelte";
   import VerifiedBadge from "./VerifiedBadge.svelte";
   import ReportDialog from "../moderation/ReportDialog.svelte";
-  import PostCard from "../post/PostCard.svelte";
+  import LazyPostCard from "../post/LazyPostCard.svelte";
   import StandardSiteLogo from "../brand/StandardSiteLogo.svelte";
   import TimelineState from "../post/TimelineState.svelte";
   import { openUrl } from "$lib/api/opener";
@@ -914,8 +914,8 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
                 </p>
               {:else}
                 <div>
-                  {#each profileState.searchPosts as post (post.id)}
-                    <PostCard {post} />
+                  {#each profileState.searchPosts as post, index (post.id)}
+                    <LazyPostCard {post} eager={index < 8} />
                   {/each}
                 </div>
                 {#if profileState.searchLoadingMore ||
@@ -1088,10 +1088,11 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
             </p>
           {:else}
             <div>
-              {#each profileState.posts as post (post.id)}
-                <PostCard
+              {#each profileState.posts as post, index (post.id)}
+                <LazyPostCard
                   {post}
                   pinned={profileState.profile?.pinnedPost === post.id}
+                  eager={index < 8}
                 />
               {/each}
             </div>
