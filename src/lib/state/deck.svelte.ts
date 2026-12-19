@@ -15,6 +15,7 @@ import {
   createColumnState,
   removeColumnState,
 } from "$lib/state/columnRegistry";
+import { closeDeckWindow } from "$lib/state/deckWindow.svelte";
 import { deckUi, focusColumn } from "$lib/state/deckUi.svelte";
 
 export function updateColumnSettings(
@@ -334,12 +335,14 @@ export function openProfileColumn(actor: string): string | null {
     (column) => column.kind === "profile" && column.target === target,
   );
   if (existing) {
+    closeDeckWindow();
     focusColumn(existing.id);
     return existing.id;
   }
   const id = nextId("profile");
   createColumnState("profile", id);
   deck.columns = [...deck.columns, { id, kind: "profile", target }];
+  closeDeckWindow();
   focusColumn(id);
   return id;
 }
@@ -372,12 +375,14 @@ export function openThreadColumn(uri: string): string | null {
     (column) => column.kind === "thread" && column.target === target,
   );
   if (existing) {
+    closeDeckWindow();
     focusColumn(existing.id);
     return existing.id;
   }
   const id = nextId("thread");
   createColumnState("thread", id);
   deck.columns = [...deck.columns, { id, kind: "thread", target }];
+  closeDeckWindow();
   focusColumn(id);
   return id;
 }

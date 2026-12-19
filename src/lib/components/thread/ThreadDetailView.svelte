@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Bell from "@lucide/svelte/icons/bell";
+  import Plus from "@lucide/svelte/icons/plus";
   import BellOff from "@lucide/svelte/icons/bell-off";
   import { Spinner } from "$lib/components/ui/spinner";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
@@ -13,7 +14,14 @@
   import { auth, isAuthInProgress, isTauriRuntime } from "$lib/state/auth.svelte";
   import { openReply } from "$lib/state/compose.svelte";
   import { t } from "$lib/state/i18n.svelte";
-  import { goBack } from "$lib/state/navigation.svelte";
+  import { openThreadColumn } from "$lib/state/deck.svelte";
+  import { closeDeckWindow } from "$lib/state/deckWindow.svelte";
+  import { layout, setLayout } from "$lib/state/layout.svelte";
+  import {
+    focusDeckColumn,
+    goBack,
+    selectView,
+  } from "$lib/state/navigation.svelte";
   import {
     loadThread,
     threadState,
@@ -25,7 +33,28 @@
   } from "$lib/state/threadMute.svelte";
   import { errorText } from "$lib/state/errorText";
 
-  let { uri }: { uri: string } = $props();
+  let {
+    uri,
+    inWindow = false,
+    onClose,
+  }: {
+    uri: string;
+    inWindow?: boolean;
+    onClose?: () => void;
+  } = $props();
+
+  function handleBack() {
+    if (inWindow && onClose) onClose();
+    else goBack();
+  }
+
+  function addThreadToDeck() {
+    closeDeckWindow();
+    if (layout.mode !== "deck") setLayout("deck");
+    selectView({ kind: "home" });
+    const id = openThreadColumn(uri);
+    if (id) focusDeckColumn(id);
+  }
 
   const rootUri = $derived(
     threadState.parents[0]?.id ?? threadState.focus?.id ?? uri,
@@ -45,8 +74,12 @@
   });
 </script>
 
-<main class="flex min-w-0 flex-1">
-  <section class="flex min-w-0 flex-1 flex-col border-r border-line">
+<main class="flex min-h-0 min-w-0 flex-1">
+  <section
+    class={inWindow
+      ? "flex min-w-0 flex-1 flex-col"
+      : "flex min-w-0 flex-1 flex-col border-r border-line"}
+  >
     <header class="flex h-11 shrink-0 items-center border-b border-line bg-canvas">
       <div
         class="mx-auto flex h-full w-full max-w-content items-center gap-1 px-6"
@@ -56,65 +89,80 @@
           size="icon-sm"
           aria-label={t("profile.back")}
           title={t("profile.back")}
-          onclick={goBack}
+          onclick={handleBack}
           class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink"
         >
           <ArrowLeft />
         </Button>
         <h1 class="text-sm font-semibold">{t("thread.title")}</h1>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={muted ? t("thread.unmute") : t("thread.mute")}
-          title={muted ? t("thread.unmute") : t("thread.mute")}
-          disabled={!threadState.focus ||
-            threadMuteState.pending === rootUri ||
-            auth.status !== "ready"}
-          onclick={() => void toggleThreadMute(rootUri)}
-          class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-        >
-          {#if muted}
-            <Bell />
-          {:else}
-            <BellOff />
+        <div class="ml-auto flex items-center gap-1">
+          {#if inWindow}
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t("deck.addToDeck")}
+              title={t("deck.addToDeck")}
+              onclick={addThreadToDeck}
+              class="h-8 gap-1.5 rounded-lg border-line px-2.5 text-xs"
+            >
+              <Plus class="size-3.5" />
+              {t("deck.addToDeck")}
+            </Button>
           {/if}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("post.reply")}
-          title={threadState.focus?.replyDisabled
-            ? t("thread.replyNotAllowed")
-            : t("post.reply")}
-          disabled={!threadState.focus?.cid ||
-            threadState.focus?.replyDisabled ||
-            auth.status !== "ready"}
-          onclick={() => {
-            if (threadState.focus && !threadState.focus.replyDisabled) {
-              openReply(threadState.focus);
-            }
-          }}
-          class="ml-auto size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-        >
-          <Reply />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("common.refresh")}
-          title={t("common.refresh")}
-          disabled={threadState.status === "loading" ||
-            !isTauriRuntime() ||
-            auth.status !== "ready"}
-          onclick={() => void loadThread(uri, true)}
-          class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
-        >
-          {#if threadState.status === "loading"}
-            <Spinner class="animate-spin" />
-          {:else}
-            <RefreshCw />
-          {/if}
-        </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={muted ? t("thread.unmute") : t("thread.mute")}
+            title={muted ? t("thread.unmute") : t("thread.mute")}
+            disabled={!threadState.focus ||
+              threadMuteState.pending === rootUri ||
+              auth.status !== "ready"}
+            onclick={() => void toggleThreadMute(rootUri)}
+            class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          >
+            {#if muted}
+              <Bell />
+            {:else}
+              <BellOff />
+            {/if}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("post.reply")}
+            title={threadState.focus?.replyDisabled
+              ? t("thread.replyNotAllowed")
+              : t("post.reply")}
+            disabled={!threadState.focus?.cid ||
+              threadState.focus?.replyDisabled ||
+              auth.status !== "ready"}
+            onclick={() => {
+              if (threadState.focus && !threadState.focus.replyDisabled) {
+                openReply(threadState.focus);
+              }
+            }}
+            class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          >
+            <Reply />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("common.refresh")}
+            title={t("common.refresh")}
+            disabled={threadState.status === "loading" ||
+              !isTauriRuntime() ||
+              auth.status !== "ready"}
+            onclick={() => void loadThread(uri, true)}
+            class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-ink"
+          >
+            {#if threadState.status === "loading"}
+              <Spinner class="animate-spin" />
+            {:else}
+              <RefreshCw />
+            {/if}
+          </Button>
+        </div>
       </div>
     </header>
 

@@ -8,7 +8,13 @@ import {
   openThreadColumn,
   openTopicColumn,
 } from "$lib/state/deck.svelte";
+import {
+  closeDeckWindow,
+  openDeckProfileWindow,
+  openDeckThreadWindow,
+} from "$lib/state/deckWindow.svelte";
 import { deckUi, focusColumn } from "$lib/state/deckUi.svelte";
+import { localPrefs } from "$lib/state/localPrefs.svelte";
 import { layout, setLayout, type LayoutMode } from "$lib/state/layout.svelte";
 import { singleView } from "$lib/state/singleView.svelte";
 
@@ -63,6 +69,7 @@ export function selectView(view: AppView): void {
 function openDeckColumn(
   kind: "notifications" | "messages" | "search",
 ): string | null {
+  closeDeckWindow();
   if (nav.view.kind !== "home") selectView({ kind: "home" });
   return ensureColumn(kind);
 }
@@ -71,6 +78,7 @@ function openDeckColumn(
 export function openPrimaryView(view: AppView): void {
   if (layout.mode === "deck") {
     if (view.kind === "home") {
+      closeDeckWindow();
       selectView(view);
       deckUi.activeColumnId = null;
       const firstHome = deck.columns.find(
@@ -133,7 +141,10 @@ export function switchLayout(mode: LayoutMode): void {
   if (layout.mode === mode) return;
   const previous = nav.view;
   setLayout(mode);
-  if (mode !== "deck") return;
+  if (mode !== "deck") {
+    closeDeckWindow();
+    return;
+  }
   if (
     previous.kind === "notifications" ||
     previous.kind === "messages" ||
@@ -170,6 +181,7 @@ export function openTopicView(topic: string): string | null {
   const value = topic.trim();
   if (!value) return null;
   if (layout.mode === "deck") {
+    closeDeckWindow();
     if (nav.view.kind !== "home") selectView({ kind: "home" });
     return openTopicColumn(value);
   }
@@ -197,27 +209,40 @@ export function openMessagesView(): void {
   navigate({ kind: "messages" });
 }
 
-/** Open a profile in a deck column when viewing the deck, else as a page. */
+/** Open a profile in the deck window or column when viewing the deck, else as a page. */
 export function openProfileView(actor: string): void {
+  const value = actor.trim();
+  if (!value) return;
   if (layout.mode === "deck" && nav.view.kind === "home") {
-    openProfileColumn(actor);
+    if (localPrefs.openInDeckDirectly) {
+      openProfileColumn(value);
+    } else {
+      openDeckProfileWindow(value);
+    }
     return;
   }
-  navigate({ kind: "profile", actor });
+  navigate({ kind: "profile", actor: value });
 }
 
-/** Open a thread in a deck column when viewing the deck, else as a page. */
+/** Open a thread in the deck window or column when viewing the deck, else as a page. */
 export function openThreadView(uri: string): void {
+  const value = uri.trim();
+  if (!value) return;
   if (layout.mode === "deck" && nav.view.kind === "home") {
-    openThreadColumn(uri);
+    if (localPrefs.openInDeckDirectly) {
+      openThreadColumn(value);
+    } else {
+      openDeckThreadWindow(value);
+    }
     return;
   }
-  navigate({ kind: "thread", uri });
+  navigate({ kind: "thread", uri: value });
 }
 
 /** Open an arbitrary timeline feed as a page, or as a deck column in deck layout. */
 export function openFeedView(feed: TimelineFeed, title: string): void {
   if (layout.mode === "deck") {
+    closeDeckWindow();
     if (nav.view.kind !== "home") selectView({ kind: "home" });
     switch (feed.kind) {
       case "feed":

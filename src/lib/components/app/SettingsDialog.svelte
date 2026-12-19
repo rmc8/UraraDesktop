@@ -255,6 +255,7 @@
     { tab: "display", labelKey: "layout.deckDisplay" },
     { tab: "display", labelKey: "layout.deckColumns" },
     { tab: "display", labelKey: "layout.deckTiles" },
+    { tab: "display", labelKey: "settings.local.openInDeckDirectly" },
     { tab: "content", labelKey: "settings.content.adult" },
     { tab: "content", labelKey: "settings.content.labels" },
     { tab: "content", labelKey: "settings.verification.hideBadges" },
@@ -1131,6 +1132,29 @@
               {t("layout.deckTiles")}
             </ToggleGroup.Item>
           </ToggleGroup.Root>
+        </section>
+        <section class="flex flex-col gap-3">
+          <div
+            class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
+          >
+            <span class="min-w-0">
+              <span class="block text-sm text-ink">
+                {t("settings.local.openInDeckDirectly")}
+              </span>
+              <span class="mt-0.5 block text-xs leading-relaxed text-ink-faint">
+                {t("settings.local.openInDeckDirectlyDescription")}
+              </span>
+            </span>
+            {@render toggle(
+              localPrefs.openInDeckDirectly,
+              () =>
+                setLocalPref(
+                  "openInDeckDirectly",
+                  !localPrefs.openInDeckDirectly,
+                ),
+              t("settings.local.openInDeckDirectly"),
+            )}
+          </div>
         </section>
         {#if settingsState.display}
           <section class="flex flex-col gap-3">

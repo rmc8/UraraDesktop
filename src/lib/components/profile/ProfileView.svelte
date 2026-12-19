@@ -16,6 +16,7 @@
   import MessageCircle from "@lucide/svelte/icons/message-circle";
   import MoreHorizontal from "@lucide/svelte/icons/more-horizontal";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Plus from "@lucide/svelte/icons/plus";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Radio from "@lucide/svelte/icons/radio";
   import Repeat from "@lucide/svelte/icons/repeat";
@@ -48,6 +49,7 @@
   import { openConvoWithMember } from "$lib/state/chat.svelte";
   import { type DeckTargetFeedKind } from "$lib/domain/deckModel";
 import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
+  import { closeDeckWindow } from "$lib/state/deckWindow.svelte";
   import { toAppError } from "$lib/domain/errors";
   import { errorText } from "$lib/state/errorText";
   import { i18n, t } from "$lib/state/i18n.svelte";
@@ -82,7 +84,15 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   import { chatState } from "$lib/state/chat.svelte";
   import { cn } from "$lib/domain/utils";
 
-  let { actor }: { actor: string } = $props();
+  let {
+    actor,
+    inWindow = false,
+    onClose,
+  }: {
+    actor: string;
+    inWindow?: boolean;
+    onClose?: () => void;
+  } = $props();
   let startingConvo = $state(false);
   let messageError = $state("");
   let editOpen = $state(false);
@@ -182,9 +192,20 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   }
 
   function showColumn(id: string) {
+    closeDeckWindow();
     if (layout.mode !== "deck") setLayout("deck");
     selectView({ kind: "home" });
     focusDeckColumn(id);
+  }
+
+  function handleBack() {
+    if (inWindow && onClose) onClose();
+    else goBack();
+  }
+
+  function addProfileToDeck() {
+    const id = openProfileColumn(profileState.profile?.did || actor);
+    if (id) showColumn(id);
   }
 
   function openActorColumn(kind: DeckTargetFeedKind, labelKey: string) {
@@ -349,8 +370,13 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
   });
 </script>
 
-<main class="flex min-w-0 flex-1">
-  <section class="flex min-w-0 flex-1 flex-col border-r border-line">
+<main class="flex min-h-0 min-w-0 flex-1">
+  <section
+    class={cn(
+      "flex min-w-0 flex-1 flex-col",
+      !inWindow && "border-r border-line",
+    )}
+  >
     <header class="flex h-11 shrink-0 items-center border-b border-line bg-canvas">
       <div class="mx-auto flex h-full w-full max-w-content items-center gap-1 px-6">
         <Button
@@ -358,13 +384,26 @@ import { ensureTargetColumn, openProfileColumn } from "$lib/state/deck.svelte";
           size="icon-sm"
           aria-label={t("profile.back")}
           title={t("profile.back")}
-          onclick={goBack}
+          onclick={handleBack}
           class="size-8 rounded-lg text-ink-muted hover:bg-panel-2 hover:text-ink"
         >
           <ArrowLeft />
         </Button>
         <h1 class="text-sm font-semibold">{t("profile.title")}</h1>
         <div class="ml-auto flex items-center gap-1">
+        {#if inWindow}
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t("deck.addToDeck")}
+            title={t("deck.addToDeck")}
+            onclick={addProfileToDeck}
+            class="h-8 gap-1.5 rounded-lg border-line px-2.5 text-xs"
+          >
+            <Plus class="size-3.5" />
+            {t("deck.addToDeck")}
+          </Button>
+        {/if}
         <Button
           variant="ghost"
           size="icon-sm"

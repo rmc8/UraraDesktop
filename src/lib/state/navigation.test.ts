@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { deckUi } from "$lib/state/deckUi.svelte";
 import { deck, initDeck, removeEphemeralColumns } from "$lib/state/deck.svelte";
+import {
+  closeDeckWindow,
+  deckWindow,
+} from "$lib/state/deckWindow.svelte";
+import { setLocalPref } from "$lib/state/localPrefs.svelte";
 import { setLayout } from "$lib/state/layout.svelte";
 import {
   activePrimaryNav,
@@ -22,14 +27,18 @@ import {
 describe("navigation", () => {
   beforeEach(() => {
     localStorage.clear();
+    setLocalPref("openInDeckDirectly", false);
+    closeDeckWindow();
     initDeck();
     setLayout("single");
     selectView({ kind: "home" });
   });
 
   afterEach(() => {
+    closeDeckWindow();
     removeEphemeralColumns();
     setLayout("single");
+    setLocalPref("openInDeckDirectly", false);
     localStorage.clear();
   });
 
@@ -56,10 +65,22 @@ describe("navigation", () => {
     expect(nav.stack).toEqual([{ kind: "home" }]);
   });
 
-  it("opens profiles as deck columns only in deck layout on home", () => {
+  it("opens profiles in the deck window by default and columns when direct open is enabled", () => {
     setLayout("deck");
     openProfileView("did:plc:alice");
     expect(nav.view).toEqual({ kind: "home" });
+    expect(deckWindow.view).toEqual({
+      kind: "profile",
+      actor: "did:plc:alice",
+    });
+    expect(deck.columns.some((column) => column.kind === "profile")).toBe(
+      false,
+    );
+
+    closeDeckWindow();
+    setLocalPref("openInDeckDirectly", true);
+    openProfileView("did:plc:alice");
+    expect(deckWindow.view).toBeNull();
     expect(deck.columns.at(-1)).toMatchObject({
       kind: "profile",
       target: "did:plc:alice",
@@ -93,11 +114,20 @@ describe("navigation", () => {
     expect(nav.view).toEqual({ kind: "topic", topic: "#urara" });
   });
 
-  it("opens threads as deck columns in deck layout", () => {
+  it("opens threads in the deck window by default and columns when direct open is enabled", () => {
     const threadUri = "at://did:plc:alice/app.bsky.feed.post/1";
     setLayout("deck");
     openThreadView(threadUri);
     expect(nav.view).toEqual({ kind: "home" });
+    expect(deckWindow.view).toEqual({ kind: "thread", uri: threadUri });
+    expect(deck.columns.some((column) => column.kind === "thread")).toBe(
+      false,
+    );
+
+    closeDeckWindow();
+    setLocalPref("openInDeckDirectly", true);
+    openThreadView(threadUri);
+    expect(deckWindow.view).toBeNull();
     expect(deck.columns.at(-1)).toMatchObject({
       kind: "thread",
       target: threadUri,
