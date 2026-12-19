@@ -333,6 +333,7 @@
                 )}
               variant="outline"
               size="sm"
+              spacing={4}
               class="grid w-full grid-cols-5 gap-1.5"
             >
               {#each DECK_COLUMN_ICON_OPTIONS as option (option)}
@@ -361,6 +362,7 @@
                 }}
                 variant="outline"
                 size="sm"
+                spacing={4}
                 class="w-full gap-1.5"
               >
                 {#each [1, 2, 3] as count (count)}

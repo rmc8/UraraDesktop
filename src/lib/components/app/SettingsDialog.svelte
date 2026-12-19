@@ -259,15 +259,14 @@
     { tab: "content", labelKey: "settings.local.defaultPostLanguage" },
     { tab: "content", labelKey: "settings.local.contentLanguages" },
     { tab: "content", labelKey: "settings.local.imageLayout" },
-    { tab: "content", labelKey: "settings.local.regexMutes" },
-    { tab: "content", labelKey: "settings.local.repostMutes" },
-    { tab: "content", labelKey: "settings.local.keywordMutes" },
     { tab: "moderation", labelKey: "moderation.labelersTitle" },
     { tab: "moderation", labelKey: "moderation.modlistsTitle" },
     { tab: "moderation", labelKey: "moderation.muted" },
     { tab: "moderation", labelKey: "moderation.blocked" },
     { tab: "muted", labelKey: "settings.muted.description" },
     { tab: "muted", labelKey: "settings.local.keywordMutes" },
+    { tab: "muted", labelKey: "settings.local.regexMutes" },
+    { tab: "muted", labelKey: "settings.local.repostMutes" },
     { tab: "shortcuts", labelKey: "settings.shortcuts.heading" },
     { tab: "account", labelKey: "settings.account.email" },
     { tab: "account", labelKey: "settings.account.email2fa" },
@@ -982,6 +981,109 @@
             </div>
           {/if}
         </section>
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.local.regexMutes")}
+          </h2>
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.local.regexMutesDescription")}
+          </p>
+          <form onsubmit={submitLocalRegex} class="flex items-center gap-2">
+            <Input
+              bind:value={regexDraft}
+              placeholder={t("settings.local.regexPlaceholder")}
+              aria-label={t("settings.local.regexPlaceholder")}
+              class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!regexDraft.trim()}
+              class="h-9 shrink-0 rounded-lg px-3 text-sm"
+            >
+              {t("settings.muted.add")}
+            </Button>
+          </form>
+          {#if regexError}
+            <p class="text-xs leading-relaxed text-danger">
+              {t("settings.local.regexInvalid")}
+            </p>
+          {/if}
+          {#if localPrefs.localMutedRegexes.length === 0}
+            <p class="text-xs text-ink-faint">
+              {t("settings.local.regexEmpty")}
+            </p>
+          {:else}
+            <div class="flex flex-col gap-1">
+              {#each localPrefs.localMutedRegexes as pattern (pattern)}
+                <div
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                >
+                  <span class="min-w-0 flex-1 truncate font-mono text-xs text-ink">
+                    {pattern}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => removeLocalMutedRegex(pattern)}
+                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
+                  >
+                    {t("settings.muted.remove")}
+                  </Button>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </section>
+        <section class="flex flex-col gap-2">
+          <h2 class="text-xs font-medium text-ink-muted">
+            {t("settings.local.repostMutes")}
+          </h2>
+          <p class="text-xs leading-relaxed text-ink-faint">
+            {t("settings.local.repostMutesDescription")}
+          </p>
+          <form onsubmit={submitRepostActor} class="flex items-center gap-2">
+            <Input
+              bind:value={repostActorDraft}
+              placeholder={t("settings.local.repostPlaceholder")}
+              aria-label={t("settings.local.repostPlaceholder")}
+              class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!repostActorDraft.trim()}
+              class="h-9 shrink-0 rounded-lg px-3 text-sm"
+            >
+              {t("settings.muted.add")}
+            </Button>
+          </form>
+          {#if localPrefs.repostMutedActors.length === 0}
+            <p class="text-xs text-ink-faint">
+              {t("settings.local.repostEmpty")}
+            </p>
+          {:else}
+            <div class="flex flex-col gap-1">
+              {#each localPrefs.repostMutedActors as actor (actor)}
+                <div
+                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
+                >
+                  <span class="min-w-0 flex-1 truncate text-sm text-ink">
+                    @{actor}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => removeRepostMutedActor(actor)}
+                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
+                  >
+                    {t("settings.muted.remove")}
+                  </Button>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </section>
       {:else if settingsUi.tab === "display"}
         {#if settingsState.errors.display}
           <p class="text-xs leading-relaxed text-danger">
@@ -1306,109 +1408,6 @@
               {/each}
             </ToggleGroup.Root>
           </div>
-        </section>
-        <section class="flex flex-col gap-2">
-          <h2 class="text-xs font-medium text-ink-muted">
-            {t("settings.local.regexMutes")}
-          </h2>
-          <p class="text-xs leading-relaxed text-ink-faint">
-            {t("settings.local.regexMutesDescription")}
-          </p>
-          <form onsubmit={submitLocalRegex} class="flex items-center gap-2">
-            <Input
-              bind:value={regexDraft}
-              placeholder={t("settings.local.regexPlaceholder")}
-              aria-label={t("settings.local.regexPlaceholder")}
-              class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              disabled={!regexDraft.trim()}
-              class="h-9 shrink-0 rounded-lg px-3 text-sm"
-            >
-              {t("settings.muted.add")}
-            </Button>
-          </form>
-          {#if regexError}
-            <p class="text-xs leading-relaxed text-danger">
-              {t("settings.local.regexInvalid")}
-            </p>
-          {/if}
-          {#if localPrefs.localMutedRegexes.length === 0}
-            <p class="text-xs text-ink-faint">
-              {t("settings.local.regexEmpty")}
-            </p>
-          {:else}
-            <div class="flex flex-col gap-1">
-              {#each localPrefs.localMutedRegexes as pattern (pattern)}
-                <div
-                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
-                >
-                  <span class="min-w-0 flex-1 truncate font-mono text-xs text-ink">
-                    {pattern}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onclick={() => removeLocalMutedRegex(pattern)}
-                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
-                  >
-                    {t("settings.muted.remove")}
-                  </Button>
-                </div>
-              {/each}
-            </div>
-          {/if}
-        </section>
-        <section class="flex flex-col gap-2">
-          <h2 class="text-xs font-medium text-ink-muted">
-            {t("settings.local.repostMutes")}
-          </h2>
-          <p class="text-xs leading-relaxed text-ink-faint">
-            {t("settings.local.repostMutesDescription")}
-          </p>
-          <form onsubmit={submitRepostActor} class="flex items-center gap-2">
-            <Input
-              bind:value={repostActorDraft}
-              placeholder={t("settings.local.repostPlaceholder")}
-              aria-label={t("settings.local.repostPlaceholder")}
-              class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              disabled={!repostActorDraft.trim()}
-              class="h-9 shrink-0 rounded-lg px-3 text-sm"
-            >
-              {t("settings.muted.add")}
-            </Button>
-          </form>
-          {#if localPrefs.repostMutedActors.length === 0}
-            <p class="text-xs text-ink-faint">
-              {t("settings.local.repostEmpty")}
-            </p>
-          {:else}
-            <div class="flex flex-col gap-1">
-              {#each localPrefs.repostMutedActors as actor (actor)}
-                <div
-                  class="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"
-                >
-                  <span class="min-w-0 flex-1 truncate text-sm text-ink">
-                    @{actor}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onclick={() => removeRepostMutedActor(actor)}
-                    class="h-8 shrink-0 rounded-md border-line px-3 text-xs text-ink hover:bg-panel-2"
-                  >
-                    {t("settings.muted.remove")}
-                  </Button>
-                </div>
-              {/each}
-            </div>
-          {/if}
         </section>
       {:else if settingsUi.tab === "shortcuts"}
         <section class="flex flex-col gap-2">

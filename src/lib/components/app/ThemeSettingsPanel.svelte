@@ -171,7 +171,8 @@
       type="single"
       value={currentAccent}
       onValueChange={(value) => setAccentColor(editing, value as AccentId)}
-      class="grid grid-cols-7 gap-2"
+      spacing={4}
+      class="grid grid-cols-6 gap-2"
       aria-label={t("theme.accent")}
     >
       {#each ACCENT_IDS as id (id)}
@@ -183,7 +184,7 @@
           aria-label={label}
           title={label}
           class={cn(
-            "grid aspect-square place-items-center rounded-full border p-0",
+            "aspect-square h-auto w-full min-w-0 place-items-center rounded-full border p-0",
             selected && "ring-2 ring-brand ring-offset-2 ring-offset-popover",
           )}
           style={`background-color:${colors.primary};border-color:color-mix(in srgb, var(--u-ink) 18%, transparent);color:${colors.onPrimary};`}
