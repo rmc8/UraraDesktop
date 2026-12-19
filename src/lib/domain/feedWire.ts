@@ -79,6 +79,7 @@ export interface WirePost {
   replyParentDid?: string | null;
   replyParentHandle?: string | null;
   replyParentFollowing?: boolean;
+  repostedByDid?: string | null;
   repostedBy?: string | null;
   repostedByName?: string | null;
   likeUri?: string | null;
@@ -174,6 +175,7 @@ export function mapWirePost(post: WirePost): TimelinePost {
     replyParentDid: post.replyParentDid ?? null,
     replyParentHandle: post.replyParentHandle ?? null,
     replyParentFollowing: post.replyParentFollowing ?? false,
+    repostedByDid: post.repostedByDid ?? null,
     repostedBy: post.repostedBy ?? null,
     repostedByName: post.repostedByName ?? null,
     likeUri: post.likeUri,

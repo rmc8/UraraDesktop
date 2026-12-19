@@ -51,13 +51,18 @@ pub(super) fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
     let Object {
         data: feed_item, ..
     } = item;
-    let (is_repost, reposted_by, reposted_by_name) = match feed_item.reason {
+    let (is_repost, reposted_by_did, reposted_by, reposted_by_name) = match feed_item.reason {
         Some(Union::Refs(FeedViewPostReasonRefs::ReasonRepost(reason))) => {
             let Object { data: reason, .. } = *reason;
             let Object { data: by, .. } = reason.by;
-            (true, Some(by.handle.as_str().to_string()), by.display_name)
+            (
+                true,
+                Some(by.did.as_str().to_string()),
+                Some(by.handle.as_str().to_string()),
+                by.display_name,
+            )
         }
-        _ => (false, None, None),
+        _ => (false, None, None, None),
     };
     let is_reply = feed_item.reply.is_some();
     let (reply_parent_did, reply_parent_handle, reply_parent_following) = feed_item
@@ -83,6 +88,7 @@ pub(super) fn map_feed_post(item: FeedViewPost) -> Option<TimelinePost> {
     let mut post = map_post_view(feed_item.post)?;
     post.is_reply = post.is_reply || is_reply;
     post.is_repost = is_repost;
+    post.reposted_by_did = reposted_by_did;
     post.reposted_by = reposted_by;
     post.reposted_by_name = reposted_by_name;
     post.reply_parent_did = reply_parent_did;
@@ -219,6 +225,7 @@ pub(crate) fn map_post_view(post_view: PostView) -> Option<TimelinePost> {
         reply_disabled,
         is_reply,
         is_repost: false,
+        reposted_by_did: None,
         reposted_by: None,
         reposted_by_name: None,
         reply_parent_did: None,

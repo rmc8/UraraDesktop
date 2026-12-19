@@ -195,6 +195,7 @@
     post.repostedByName?.trim() ||
       (post.repostedBy ? `@${post.repostedBy}` : ""),
   );
+  const reposterTarget = $derived(post.repostedByDid || post.repostedBy || "");
 
   function openThread() {
     openThreadView(post.id);
@@ -267,9 +268,19 @@
       {#if repostedByLabel}
         <span class="flex min-w-0 items-center gap-1.5">
           <Repeat2 class="size-3.5 shrink-0" aria-hidden="true" />
-          <span class="truncate">
-            {t("post.repostedBy", { name: repostedByLabel })}
-          </span>
+          {#if reposterTarget}
+            <button
+              type="button"
+              onclick={() => openProfileView(reposterTarget)}
+              class="min-w-0 truncate text-left hover:text-ink hover:underline"
+            >
+              {t("post.repostedBy", { name: repostedByLabel })}
+            </button>
+          {:else}
+            <span class="min-w-0 truncate">
+              {t("post.repostedBy", { name: repostedByLabel })}
+            </span>
+          {/if}
         </span>
       {/if}
       {#if post.isReply && post.replyParentHandle}

@@ -425,8 +425,9 @@ async fn flush_posts(
                 let (handle, actor_name) = actor_names
                     .get(&actor)
                     .cloned()
-                    .unwrap_or_else(|| (actor.clone(), actor));
+                    .unwrap_or_else(|| (actor.clone(), actor.clone()));
                 reposted.is_repost = true;
+                reposted.reposted_by_did = Some(actor);
                 reposted.reposted_by = Some(handle);
                 reposted.reposted_by_name = Some(actor_name);
                 posts.push(reposted);

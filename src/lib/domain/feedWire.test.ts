@@ -71,6 +71,7 @@ describe("mapWirePost", () => {
     const repost = mapWirePost({
       ...base,
       isRepost: true,
+      repostedByDid: "did:plc:bob",
       repostedBy: "bob.test",
       repostedByName: "Bob",
     });
@@ -80,6 +81,7 @@ describe("mapWirePost", () => {
     expect(reply.replyParentHandle).toBe("bob.test");
     expect(repost.isRepost).toBe(true);
     expect(repost.isReply).toBeUndefined();
+    expect(repost.repostedByDid).toBe("did:plc:bob");
     expect(repost.repostedByName).toBe("Bob");
   });
 });
