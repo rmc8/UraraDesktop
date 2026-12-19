@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
-use tauri::include_image;
+
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
@@ -266,7 +266,7 @@ fn setup_tray(app: &mut App) -> tauri::Result<()> {
     // appearance. Other platforms keep the full-colour app icon.
     let tray = TrayIconBuilder::with_id("main-tray");
     #[cfg(target_os = "macos")]
-    let tray = tray.icon_templated(include_image!("icons/tray-template.png"));
+    let tray = tray.icon_templated(tauri::include_image!("icons/tray-template.png"));
     #[cfg(not(target_os = "macos"))]
     let tray = match app.default_window_icon().cloned() {
         Some(icon) => tray.icon(icon),

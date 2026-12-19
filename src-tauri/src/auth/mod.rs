@@ -39,7 +39,7 @@ const OAUTH_ENTRYWAY: &str = "https://bsky.social";
 /// redirect URI omits one, while the authorization server binds refresh
 /// tokens to the exact `client_id` they were issued to. Including an ephemeral
 /// port in `client_id` would therefore break token refresh after every
-/// restart with `invalid_grant`, surfacing as a DPoP `invalid_token` error.
+/// restart with `invalid_grant`, surfacing as a `DPoP` `invalid_token` error.
 const CLIENT_REDIRECT_URI: &str = "http://127.0.0.1/callback";
 
 fn scopes() -> Vec<Scope> {
@@ -54,7 +54,7 @@ fn scopes() -> Vec<Scope> {
 fn loopback_client_id() -> String {
     let scope = scopes()
         .iter()
-        .map(|scope| scope.as_ref())
+        .map(AsRef::as_ref)
         .collect::<Vec<_>>()
         .join(" ");
     let query = url::form_urlencoded::Serializer::new(String::new())
