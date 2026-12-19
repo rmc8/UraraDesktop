@@ -243,7 +243,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
               <div class="border-b border-line px-6 py-2">
                 <Button
                   size="sm"
-                  onclick={openComposer}
+                  onclick={() => openComposer()}
                   class="h-8 w-full gap-1.5 rounded-lg px-3 text-xs"
                 >
                   <Pen class="size-3.5" aria-hidden="true" />

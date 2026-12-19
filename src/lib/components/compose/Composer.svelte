@@ -28,7 +28,10 @@
   import { searchActors } from "$lib/api/search";
   import { fetchLinkCard, type LinkCardPreview } from "$lib/api/compose";
   import type { ActorResult } from "$lib/domain/actorModel";
-  import { publishPost } from "$lib/state/compose.svelte";
+  import {
+    publishPost,
+    type ComposePrefill,
+  } from "$lib/state/compose.svelte";
   import {
     LANGUAGE_OPTIONS,
     POLL_DURATIONS,
@@ -66,12 +69,14 @@
     fill = false,
     mode = "new",
     target = null,
+    prefill = null,
     onSubmitted,
   }: {
     framed?: boolean;
     fill?: boolean;
     mode?: ComposeMode;
     target?: TimelinePost | null;
+    prefill?: ComposePrefill | null;
     onSubmitted?: () => void;
   } = $props();
 
@@ -254,6 +259,32 @@
         draftsState.items.find((item) => item.id === draftsState.activeId) ??
         null;
       applyDraft(entry);
+    });
+  });
+
+  // Append text passed by actions like "post with this hashtag" once.
+  let appliedPrefillId = 0;
+  $effect(() => {
+    const incoming = prefill;
+    if (!incoming || incoming.id === appliedPrefillId) return;
+    appliedPrefillId = incoming.id;
+    if (mode !== "new") return;
+    untrack(() => {
+      const value = incoming.text.trim();
+      if (!value) return;
+      const current = draft;
+      const separator =
+        current.length === 0 || /\s$/.test(current) ? "" : " ";
+      const next = `${current}${separator}${value} `;
+      draft = next;
+      mentionStart = null;
+      mentionSuggestions = [];
+      void tick().then(() => {
+        if (!textInput) return;
+        textInput.focus();
+        const end = textInput.value.length;
+        textInput.setSelectionRange(end, end);
+      });
     });
   });
 

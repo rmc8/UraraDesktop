@@ -1,6 +1,15 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
+  import Check from "@lucide/svelte/icons/check";
+  import Copy from "@lucide/svelte/icons/copy";
+  import Hash from "@lucide/svelte/icons/hash";
+  import Pen from "@lucide/svelte/icons/pen";
   import { openUrl } from "$lib/api/opener";
+  import * as ContextMenu from "$lib/components/ui/context-menu";
+  import { copyToClipboard } from "$lib/domain/clipboard";
   import { isTauriRuntime } from "$lib/state/auth.svelte";
+  import { openComposer } from "$lib/state/compose.svelte";
+  import { t } from "$lib/state/i18n.svelte";
   import { openProfileView, openTopicView } from "$lib/state/navigation.svelte";
   import type { PostFacet } from "$lib/domain/post";
   import { splitRichText } from "$lib/domain/richText";
@@ -55,10 +64,24 @@
     openProfileView(did);
   }
 
-  function openTag(event: MouseEvent, tag: string) {
+  let activeMenuKey = $state<string | null>(null);
+  let copiedTag = $state<string | null>(null);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+  onDestroy(() => clearTimeout(copyTimer));
+
+  function openTag(event: MouseEvent, key: string, tag: string) {
     event.preventDefault();
     event.stopPropagation();
+    if (activeMenuKey === key) return;
     openTopicView(`#${tag}`);
+  }
+
+  async function copyTag(tag: string) {
+    if (!(await copyToClipboard(`#${tag}`))) return;
+    copiedTag = tag;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => (copiedTag = null), 1500);
   }
 </script>
 
@@ -85,14 +108,57 @@
         >{segment.text}</button
       >
     {:else if facet?.kind === "tag"}
-      <button
-        type="button"
-        onclick={(event) => openTag(event, facet.tag)}
-        class="inline cursor-pointer text-brand hover:underline"
-        >{segment.text}</button
+      {@const tagKey = segment.key}
+      {@const tag = facet.tag}
+      <ContextMenu.Root
+        open={activeMenuKey === tagKey}
+        onOpenChange={(open) => {
+          if (open) activeMenuKey = tagKey;
+          else if (activeMenuKey === tagKey) activeMenuKey = null;
+        }}
       >
+        <ContextMenu.Trigger>
+          {#snippet child({ props })}
+            <button
+              {...props}
+              type="button"
+              tabindex="0"
+              onclick={(event) => openTag(event, tagKey, tag)}
+              class="inline cursor-pointer text-brand hover:underline"
+            >
+              {segment.text}
+            </button>
+          {/snippet}
+        </ContextMenu.Trigger>
+        <ContextMenu.Content class="w-52">
+          <ContextMenu.Item
+            onSelect={() => openTopicView(`#${tag}`)}
+          >
+            <Hash data-icon="inline-start" />
+            {t("hashtag.open")}
+          </ContextMenu.Item>
+          <ContextMenu.Item
+            onSelect={() => openComposer(`#${tag}`)}
+          >
+            <Pen data-icon="inline-start" />
+            {t("hashtag.compose")}
+          </ContextMenu.Item>
+          <ContextMenu.Item onSelect={() => void copyTag(tag)}>
+            {#if copiedTag === tag}
+              <Check data-icon="inline-start" />
+              {t("post.copied")}
+            {:else}
+              <Copy data-icon="inline-start" />
+              {t("hashtag.copy")}
+            {/if}
+          </ContextMenu.Item>
+        </ContextMenu.Content>
+      </ContextMenu.Root>
     {:else}
       {segment.text}
     {/if}
   {/each}
+  <span class="sr-only" aria-live="polite">
+    {copiedTag ? t("post.copied") : ""}
+  </span>
 </p>
