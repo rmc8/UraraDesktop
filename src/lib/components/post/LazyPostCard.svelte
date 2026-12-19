@@ -20,7 +20,7 @@
 
   let mounted = $state(false);
   let placeholder = $state<HTMLDivElement | null>(null);
-  const estimateHeight = compact ? 152 : 188;
+  const estimateHeight = $derived(compact ? 152 : 188);
 
   $effect(() => {
     if (eager || typeof IntersectionObserver === "undefined") {

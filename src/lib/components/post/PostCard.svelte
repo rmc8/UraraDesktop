@@ -604,6 +604,10 @@
   </div>
   {/if}
 </article>
-<ReportDialog bind:open={reportOpen} subject={reportSubject} />
-<PostInspectorDialog bind:open={inspectorOpen} {post} />
+{#if reportOpen}
+  <ReportDialog bind:open={reportOpen} subject={reportSubject} />
+{/if}
+{#if inspectorOpen}
+  <PostInspectorDialog bind:open={inspectorOpen} {post} />
+{/if}
 {/if}

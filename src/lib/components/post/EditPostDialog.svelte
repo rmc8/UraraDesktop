@@ -41,6 +41,8 @@
   );
 
   $effect(() => {
+    if (!postEditUi.editing) return;
+    now = Date.now();
     const interval = setInterval(() => {
       now = Date.now();
     }, 1000);

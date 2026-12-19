@@ -183,7 +183,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
       >
       {#if singleVisited || layout.mode === "single"}
         <main
-          class={layout.mode === "single"
+          class={nav.view.kind === "home" && layout.mode === "single"
             ? "visible absolute inset-0 flex min-w-0"
             : "pointer-events-none invisible absolute inset-0 flex min-w-0"}
         >
@@ -291,7 +291,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
 
       {#if deckVisited || layout.mode === "deck"}
         <main
-          class={layout.mode === "deck"
+          class={nav.view.kind === "home" && layout.mode === "deck"
             ? "visible absolute inset-0 flex min-w-0"
             : "pointer-events-none invisible absolute inset-0 flex min-w-0"}
         >
