@@ -31,6 +31,7 @@ describe("composeModel", () => {
         threadRoot: { uri: "at://a", cid: "c1" },
         threadParent: { uri: "at://b", cid: "c2" },
         threadActive: true,
+        threadPosts: ["Second part", 123],
         poll: { options: ["Yes", "No"], duration: "1d" },
         selfLabels: ["sexual", "unknown", 5],
       }),
@@ -49,6 +50,7 @@ describe("composeModel", () => {
     expect(draft.threadRoot).toEqual({ uri: "at://a", cid: "c1" });
     expect(draft.threadParent).toEqual({ uri: "at://b", cid: "c2" });
     expect(draft.threadActive).toBe(true);
+    expect(draft.threadPosts).toEqual(["Second part"]);
     expect(draft.poll).toEqual({ options: ["Yes", "No"], duration: "1d" });
     expect(draft.selfLabels).toEqual(["sexual"]);
   });

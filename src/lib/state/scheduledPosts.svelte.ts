@@ -105,7 +105,13 @@ function draftImages(draft: StoredDraft): ComposeImage[] {
 
 async function publishScheduled(item: ScheduledPost): Promise<void> {
   const draft = item.draft;
-  await publishPost(draft.text, "new", null, {
+  const settings = {
+    langs: draft.langs,
+    replyRestriction: draft.replyRestriction,
+    allowQuotes: draft.allowQuotes,
+    selfLabels: draft.selfLabels,
+  };
+  const first = await publishPost(draft.text, "new", null, {
     images: draftImages(draft),
     poll: draft.poll
       ? {
@@ -115,11 +121,18 @@ async function publishScheduled(item: ScheduledPost): Promise<void> {
           duration: draft.poll.duration,
         }
       : undefined,
-    langs: draft.langs,
-    replyRestriction: draft.replyRestriction,
-    allowQuotes: draft.allowQuotes,
-    selfLabels: draft.selfLabels,
+    ...settings,
   });
+  let parent = first;
+  for (const text of draft.threadPosts ?? []) {
+    const trimmed = text.trim();
+    if (!trimmed) continue;
+    parent = await publishPost(trimmed, "new", null, {
+      replyRoot: first,
+      replyParent: parent,
+      ...settings,
+    });
+  }
 }
 
 /** Publish every due scheduled post for the active account. */

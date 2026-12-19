@@ -238,6 +238,8 @@ export interface StoredDraft {
   threadRoot?: PostRef | null;
   threadParent?: PostRef | null;
   threadActive?: boolean;
+  /** Additional text-only posts appended to the draft as a thread. */
+  threadPosts?: string[];
   poll?: ComposePoll | null;
   langs?: string[];
   replyRestriction?: ReplyRestriction;
@@ -302,12 +304,18 @@ export function parseStoredDraft(raw: string | null): StoredDraft {
             (SELF_LABEL_VALUES as readonly string[]).includes(item),
         )
       : undefined;
+    const threadPosts = Array.isArray(data.threadPosts)
+      ? data.threadPosts
+          .filter((item): item is string => typeof item === "string")
+          .slice(0, 24)
+      : undefined;
     return {
       text: typeof data.text === "string" ? data.text : "",
       images,
       threadRoot: storedRef(data.threadRoot),
       threadParent: storedRef(data.threadParent),
       threadActive: Boolean(data.threadActive),
+      threadPosts,
       poll,
       langs,
       replyRestriction,

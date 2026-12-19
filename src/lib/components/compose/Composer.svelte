@@ -10,6 +10,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import Plus from "@lucide/svelte/icons/plus";
   import SmilePlus from "@lucide/svelte/icons/smile-plus";
+  import Tags from "@lucide/svelte/icons/tags";
   import X from "@lucide/svelte/icons/x";
   import DraftsDialog from "./DraftsDialog.svelte";
   import ScheduleDialog from "./ScheduleDialog.svelte";
@@ -21,8 +22,8 @@
   import { Card, CardContent } from "$lib/components/ui/card";
   import { Textarea } from "$lib/components/ui/textarea";
   import { Input } from "$lib/components/ui/input";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import * as Select from "$lib/components/ui/select";
-  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import * as Tooltip from "$lib/components/ui/tooltip";
   import { auth, isTauriRuntime } from "$lib/state/auth.svelte";
   import { searchActors } from "$lib/api/search";
@@ -82,6 +83,7 @@
   } = $props();
 
   const maxLength = 300;
+  const maxThreadPosts = 25;
   const maxImages = 4;
   const maxImageBytes = 1_000_000;
   const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -124,6 +126,12 @@
   let threadRoot = $state<PostRef | null>(null);
   let threadParent = $state<PostRef | null>(null);
   let threadActive = $state(false);
+  interface ThreadDraftEntry {
+    id: number;
+    text: string;
+  }
+  let threadDrafts = $state<ThreadDraftEntry[]>([]);
+  let threadSeq = 0;
   let pollActive = $state(false);
   interface PollOption {
     id: number;
@@ -203,6 +211,17 @@
       (video !== null && !video.alt.trim()),
   );
   const showPostSettings = $derived(mode !== "reply" && !threadRoot);
+  const threadPartLengths = $derived(
+    threadDrafts.map((item) => [...item.text].length),
+  );
+  const threadPostsOverLimit = $derived(
+    threadPartLengths.some((count) => count > maxLength),
+  );
+  const filledThreadPosts = $derived(
+    threadDrafts
+      .map((item) => item.text.trim())
+      .filter((text) => text.length > 0),
+  );
   const canSplit = $derived(
     !submitting &&
       mode === "new" &&
@@ -223,6 +242,7 @@
   const canSubmit = $derived(
     !submitting &&
       length <= maxLength &&
+      !threadPostsOverLimit &&
       !pollInvalid &&
       !pollConflict &&
       !(localPrefs.requireAltText && altMissing) &&
@@ -334,6 +354,7 @@
       threadRoot,
       threadParent,
       threadActive,
+      threadPosts: threadDrafts.map((item) => item.text),
       poll: pollActive
         ? {
             options: pollOptions.map((option) => option.value),
@@ -350,6 +371,7 @@
   function hasDraftContent(data: StoredDraft): boolean {
     return (
       data.text.trim().length > 0 ||
+      (data.threadPosts?.some((text) => text.trim().length > 0) ?? false) ||
       (data.images?.length ?? 0) > 0 ||
       Boolean(
         data.threadRoot ||
@@ -369,6 +391,10 @@
     threadRoot = stored.threadRoot ?? null;
     threadParent = stored.threadParent ?? null;
     threadActive = Boolean(stored.threadActive);
+    threadDrafts = (stored.threadPosts ?? []).map((text) => {
+      threadSeq += 1;
+      return { id: threadSeq, text };
+    });
     pollActive = Boolean(stored.poll?.options?.length);
     pollOptions =
       stored.poll?.options && stored.poll.options.length >= 2
@@ -745,12 +771,50 @@
       : [...selfLabels, value];
   }
 
+  function addThreadDraft() {
+    if (mode !== "new" || 1 + threadDrafts.length >= maxThreadPosts) return;
+    threadSeq += 1;
+    const id = threadSeq;
+    threadDrafts = [...threadDrafts, { id, text: "" }];
+    void tick().then(() => {
+      document
+        .querySelector<HTMLTextAreaElement>(`[data-thread-draft="${id}"]`)
+        ?.focus();
+    });
+  }
+
+  function updateThreadDraft(id: number, text: string) {
+    threadDrafts = threadDrafts.map((item) =>
+      item.id === id ? { ...item, text } : item,
+    );
+  }
+
+  function removeThreadDraft(id: number) {
+    threadDrafts = threadDrafts.filter((item) => item.id !== id);
+  }
+
+  function resetAfterPublish() {
+    draft = "";
+    clearImages();
+    clearVideo();
+    linkCard = null;
+    linkUrl = "";
+    linkPanelOpen = false;
+    linkError = null;
+    pollActive = false;
+    pollOptions = [createPollOption(), createPollOption()];
+    pollDuration = "1d";
+    selfLabels = [];
+    imageError = null;
+  }
+
   function finishThread() {
     const did = draftAccount;
     if (did && draftId) removeDraft(did, draftId);
     threadRoot = null;
     threadParent = null;
     threadActive = false;
+    threadDrafts = [];
     replyRestriction =
       settingsState.postInteraction?.replyRestriction ?? "everyone";
     allowQuotes = true;
@@ -781,6 +845,14 @@
         threadRoot && threadParent
           ? { replyRoot: threadRoot, replyParent: threadParent }
           : {};
+      const postSettings = showPostSettings
+        ? {
+            langs: postLang ? [postLang] : undefined,
+            replyRestriction,
+            allowQuotes,
+            selfLabels: [...selfLabels],
+          }
+        : {};
       const poll = pollActive
         ? { options: trimmedPollOptions, duration: pollDuration }
         : undefined;
@@ -802,33 +874,53 @@
             associatedRefs: linkCard.associatedRefs ?? [],
           }
         : undefined;
+      const extras = mode === "new" ? [...filledThreadPosts] : [];
+      if (mode === "new" && extras.length > 0) {
+        const first = await publishPost(draft, "new", null, {
+          images: payloadImages,
+          video: videoPayload,
+          external: externalPayload,
+          ...thread,
+          poll,
+          ...postSettings,
+        });
+        const root = threadRoot ?? first;
+        threadRoot = root;
+        threadParent = first;
+        threadActive = true;
+        resetAfterPublish();
+        let parent = first;
+        let index = 0;
+        while (index < extras.length) {
+          const nextText = extras[index]!;
+          draft = nextText;
+          threadDrafts = extras.slice(index + 1).map((text) => {
+            threadSeq += 1;
+            return { id: threadSeq, text };
+          });
+          const next = await publishPost(nextText, "new", null, {
+            replyRoot: root,
+            replyParent: parent,
+            ...postSettings,
+          });
+          parent = next;
+          threadRoot = root;
+          threadParent = parent;
+          index += 1;
+        }
+        draft = "";
+        threadDrafts = [];
+        return;
+      }
       const created = await publishPost(draft, mode, target, {
         images: payloadImages,
         video: videoPayload,
         external: externalPayload,
         ...thread,
         poll,
-        ...(showPostSettings
-          ? {
-              langs: postLang ? [postLang] : undefined,
-              replyRestriction,
-              allowQuotes,
-              selfLabels,
-            }
-          : {}),
+        ...postSettings,
       });
-      draft = "";
-      clearImages();
-      clearVideo();
-      linkCard = null;
-      linkUrl = "";
-      linkPanelOpen = false;
-      linkError = null;
-      pollActive = false;
-      pollOptions = [createPollOption(), createPollOption()];
-      pollDuration = "1d";
-      selfLabels = [];
-      imageError = null;
+      resetAfterPublish();
       if (mode === "new") {
         threadRoot = threadRoot ?? created;
         threadParent = created;
@@ -882,6 +974,60 @@
     }
   }
 </script>
+
+{#snippet charRing(count: number)}
+  {@const remaining = maxLength - count}
+  {@const ratio = Math.max(0, Math.min(1, remaining / maxLength))}
+  {@const circumference = 2 * Math.PI * 14}
+  {@const label =
+    remaining >= 0
+      ? t("compose.charsRemaining", { count: remaining })
+      : t("compose.charsOver", { count: Math.abs(remaining) })}
+  <span
+    role="progressbar"
+    aria-valuemin={0}
+    aria-valuemax={maxLength}
+    aria-valuenow={Math.max(0, Math.min(maxLength, remaining))}
+    aria-label={label}
+    title={label}
+    class={cn(
+      "relative grid size-8 shrink-0 place-items-center",
+      remaining <= 20 ? "text-danger" : "text-brand",
+    )}
+  >
+    <svg
+      viewBox="0 0 36 36"
+      class="absolute inset-0 size-full -rotate-90"
+      aria-hidden="true"
+    >
+      <circle
+        cx="18"
+        cy="18"
+        r="14"
+        fill="none"
+        stroke="currentColor"
+        stroke-opacity="0.18"
+        stroke-width="3"
+      />
+      <circle
+        cx="18"
+        cy="18"
+        r="14"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linecap="round"
+        stroke-dasharray={circumference}
+        stroke-dashoffset={circumference * (1 - ratio)}
+      />
+    </svg>
+    <span
+      class="relative font-mono text-[10px] font-medium leading-none tabular-nums"
+    >
+      {remaining}
+    </span>
+  </span>
+{/snippet}
 
 {#snippet body()}
   <form onsubmit={submit} class="flex min-h-0 min-w-0 flex-1 gap-3">
@@ -996,6 +1142,65 @@
               </button>
             {/each}
           {/if}
+        </div>
+      {/if}
+      {#if mode === "new"}
+        {#if threadDrafts.length > 0}
+          <div class="mt-2 flex flex-col gap-2">
+            {#each threadDrafts as item, index (item.id)}
+              <div
+                class="rounded-lg border border-line bg-panel-2/30 p-2"
+              >
+                <div class="mb-1 flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-medium text-ink-faint">
+                    {t("compose.threadPostLabel", { index: index + 2 })}
+                  </span>
+                  <div class="flex items-center gap-1.5">
+                    {@render charRing([...item.text].length)}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onclick={() => removeThreadDraft(item.id)}
+                      disabled={submitting}
+                      aria-label={t("compose.removeThreadPost")}
+                      title={t("compose.removeThreadPost")}
+                      class="size-7 rounded-md text-ink-faint hover:bg-panel-2 hover:text-ink"
+                    >
+                      <X />
+                    </Button>
+                  </div>
+                </div>
+                <Textarea
+                  value={item.text}
+                  oninput={(event) =>
+                    updateThreadDraft(item.id, event.currentTarget.value)}
+                  data-thread-draft={item.id}
+                  rows={2}
+                  disabled={submitting}
+                  placeholder={t("compose.threadPlaceholder")}
+                  aria-label={t("compose.threadPostLabel", {
+                    index: index + 2,
+                  })}
+                  class="min-h-16 resize-none border-0 bg-transparent px-0 py-0 text-sm leading-relaxed text-ink placeholder:text-ink-faint focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-60"
+                ></Textarea>
+              </div>
+            {/each}
+          </div>
+        {/if}
+        <div class="mt-2 flex items-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={submitting || 1 + threadDrafts.length >= maxThreadPosts}
+            onclick={addThreadDraft}
+            aria-label={t("compose.addThreadPost")}
+            class="h-7 gap-1 rounded-md px-2 text-xs text-ink-muted hover:bg-panel-2 hover:text-ink"
+          >
+            <Plus class="size-3.5" />
+            {t("compose.addThreadPost")}
+          </Button>
         </div>
       {/if}
       {#if pollActive}
@@ -1394,34 +1599,48 @@
               </Select.Content>
             </Select.Root>
           </label>
-        </div>
-        <div class="mt-2 flex flex-col gap-1.5">
-          <span class="text-xs text-ink-muted">
-            {t("compose.selfLabels")}
-          </span>
-          <ToggleGroup.Root
-            type="multiple"
-            value={selfLabels}
-            onValueChange={(next) => {
-              for (const option of SELF_LABEL_OPTIONS) {
-                const had = selfLabels.includes(option.id);
-                const has = next.includes(option.id);
-                if (had !== has) toggleSelfLabel(option.id);
-              }
-            }}
-            variant="outline"
-            size="sm"
-            spacing={4}
-            class="flex-wrap"
-            disabled={submitting}
-            aria-label={t("compose.selfLabels")}
-          >
-            {#each SELF_LABEL_OPTIONS as option (option.id)}
-              <ToggleGroup.Item value={option.id} class="h-6">
-                {t(option.labelKey)}
-              </ToggleGroup.Item>
-            {/each}
-          </ToggleGroup.Root>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={submitting}
+                  aria-label={t("compose.selfLabels")}
+                  class={cn(
+                    "h-8 gap-1.5 rounded-md px-2.5 text-xs font-normal",
+                    selfLabels.length > 0
+                      ? "border-brand/40 bg-brand-soft text-brand"
+                      : "border-line text-ink-muted hover:bg-panel-2 hover:text-ink",
+                  )}
+                >
+                  <Tags class="size-3.5" />
+                  {t("compose.selfLabels")}
+                  {#if selfLabels.length > 0}
+                    <span class="font-mono text-[11px] tabular-nums">
+                      {selfLabels.length}
+                    </span>
+                  {/if}
+                </Button>
+              {/snippet}
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content align="start" class="w-52">
+              {#each SELF_LABEL_OPTIONS as option (option.id)}
+                <DropdownMenu.CheckboxItem
+                  checked={selfLabels.includes(option.id)}
+                  disabled={submitting}
+                  onCheckedChange={(checked) => {
+                    const has = selfLabels.includes(option.id);
+                    if (has !== checked) toggleSelfLabel(option.id);
+                  }}
+                >
+                  {t(option.labelKey)}
+                </DropdownMenu.CheckboxItem>
+              {/each}
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
         </div>
       {/if}
       <div class="mt-3 flex flex-wrap items-center gap-1.5">
@@ -1655,14 +1874,7 @@
               {t("compose.splitThread")}
             </Button>
           {/if}
-          <span
-            class={cn(
-              "shrink-0 whitespace-nowrap font-mono text-xs tabular-nums",
-              length > maxLength ? "text-danger" : "text-ink-faint",
-            )}
-          >
-            {length} / {maxLength}
-          </span>
+          {@render charRing(length)}
           <Button
             type="submit"
             size="sm"
