@@ -506,9 +506,9 @@
 
 <Dialog.Root bind:open={viewerOpen}>
   <Dialog.Content
-    class="w-auto max-w-[min(92vw,960px)] gap-3 p-4 sm:max-w-[min(92vw,960px)]"
+    class="flex h-[85vh] max-h-[85vh] w-[85vw] max-w-[85vw] flex-col gap-3 p-4 sm:max-w-[85vw]"
   >
-    <Dialog.Header class="gap-1 pr-8">
+    <Dialog.Header class="shrink-0 gap-1 pr-8">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-col gap-1">
           <Dialog.Title class="text-sm font-medium text-ink">
@@ -566,7 +566,7 @@
     <div
       role="group"
       aria-label={t("embed.imageViewer")}
-      class="flex items-center justify-center gap-2"
+      class="flex min-h-0 flex-1 items-center justify-center gap-2"
       onpointerdown={handlePointerDown}
       onpointerup={handlePointerUp}
       onwheel={handleWheel}
@@ -584,11 +584,13 @@
         </Button>
       {/if}
       {#if activeImage}
-        <div class="max-h-[72vh] min-w-0 max-w-full overflow-auto rounded-lg bg-canvas">
+        <div
+          class="flex min-h-0 min-w-0 flex-1 items-center justify-center self-stretch overflow-auto rounded-lg bg-canvas"
+        >
           <img
             src={activeImage.url}
             alt={activeImage.alt}
-            class="mx-auto block max-h-[72vh] max-w-full origin-center object-contain transition-transform"
+            class="mx-auto block max-h-full max-w-full origin-center object-contain transition-transform"
             style="transform: scale({viewerZoom});"
           />
         </div>
@@ -607,7 +609,7 @@
     </div>
     {#if activeImage?.alt}
       <p
-        class="mx-auto max-w-[640px] text-xs leading-relaxed text-ink-muted"
+        class="mx-auto max-w-[640px] shrink-0 text-xs leading-relaxed text-ink-muted"
       >
         {activeImage.alt}
       </p>

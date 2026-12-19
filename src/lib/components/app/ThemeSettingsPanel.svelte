@@ -5,9 +5,17 @@
   import Sun from "@lucide/svelte/icons/sun";
   import type { LucideIcon } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
+  import * as Select from "$lib/components/ui/select";
   import { Slider } from "$lib/components/ui/slider";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
-  import { t } from "$lib/state/i18n.svelte";
+  import {
+    i18n,
+    localeNames,
+    setLocale,
+    SUPPORTED_LOCALES,
+    t,
+    type Locale,
+  } from "$lib/state/i18n.svelte";
   import {
     ACCENT_IDS,
     MAX_FONT_SCALE,
@@ -27,6 +35,12 @@
 
   let editing = $state<AccentTarget>(theme.mode);
   const accentTargets: AccentTarget[] = ["light", "dark"];
+  const languageItems = $derived(
+    SUPPORTED_LOCALES.map((locale) => ({
+      value: locale,
+      label: localeNames[locale],
+    })),
+  );
 
   const themeModes: {
     id: ThemePreference;
@@ -210,5 +224,34 @@
         {/if}
       </div>
     </div>
+  </section>
+
+  <section class="flex min-w-0 flex-col gap-2 md:col-span-2">
+    <span class="text-xs font-medium text-ink-muted">
+      {t("sidebar.language")}
+    </span>
+    <Select.Root
+      type="single"
+      value={i18n.locale}
+      items={languageItems}
+      onValueChange={(value) => setLocale(value as Locale)}
+    >
+      <Select.Trigger
+        size="sm"
+        aria-label={t("sidebar.language")}
+        class="w-fit min-w-44 border-line"
+      >
+        <Select.Value />
+      </Select.Trigger>
+      <Select.Content>
+        <Select.Group>
+          {#each SUPPORTED_LOCALES as locale (locale)}
+            <Select.Item value={locale} label={localeNames[locale]}>
+              {localeNames[locale]}
+            </Select.Item>
+          {/each}
+        </Select.Group>
+      </Select.Content>
+    </Select.Root>
   </section>
 </div>

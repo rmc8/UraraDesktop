@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { Spinner } from "$lib/components/ui/spinner";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import SearchIcon from "@lucide/svelte/icons/search";
   import ModerationSettingsPanel from "./ModerationSettingsPanel.svelte";
   import ThemeSettingsPanel from "./ThemeSettingsPanel.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import * as Select from "$lib/components/ui/select";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { Switch } from "$lib/components/ui/switch";
@@ -218,6 +220,7 @@
 
   const settingsSearchEntries: { tab: SettingsTab; labelKey: string }[] = [
     ...tabs.map((tab) => ({ tab: tab.id, labelKey: tab.labelKey })),
+    { tab: "appearance", labelKey: "sidebar.language" },
     { tab: "notifications", labelKey: "settings.desktop.enable" },
     { tab: "notifications", labelKey: "settings.notifications.types" },
     { tab: "notifications", labelKey: "settings.notificationType.like" },
@@ -1112,6 +1115,7 @@
           </div>
         {/if}
         {#if settingsState.interests}
+          {@const currentInterests = settingsState.interests.tags ?? []}
           <section class="flex flex-col gap-2">
             <div>
               <h2 class="text-xs font-medium text-ink-muted">
@@ -1121,28 +1125,38 @@
                 {t("settings.interests.description")}
               </p>
             </div>
-            <ToggleGroup.Root
-              type="multiple"
-              value={settingsState.interests?.tags ?? []}
-              onValueChange={(next) => {
-                const current = settingsState.interests?.tags ?? [];
-                for (const interest of INTEREST_TAGS) {
-                  const had = current.includes(interest);
-                  const has = next.includes(interest);
-                  if (had !== has) toggleInterest(interest);
-                }
-              }}
-              variant="outline"
-              size="sm"
-              class="flex-wrap"
-              aria-label={t("settings.interests.title")}
-            >
-              {#each INTEREST_TAGS as interest (interest)}
-                <ToggleGroup.Item value={interest} class="rounded-full">
-                  {t(`settings.interest.${interest}`)}
-                </ToggleGroup.Item>
-              {/each}
-            </ToggleGroup.Root>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger>
+                {#snippet child({ props })}
+                  <Button
+                    {...props}
+                    variant="outline"
+                    size="sm"
+                    aria-label={t("settings.interests.title")}
+                    class="h-8 w-full justify-between gap-2 rounded-lg border-line px-3 text-xs font-normal text-ink hover:bg-panel-2"
+                  >
+                    <span class="min-w-0 truncate">
+                      {currentInterests.length === 0
+                        ? t("settings.interests.title")
+                        : currentInterests
+                            .map((tag) => t(`settings.interest.${tag}`))
+                            .join(", ")}
+                    </span>
+                    <ChevronDown class="shrink-0 text-ink-muted" />
+                  </Button>
+                {/snippet}
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content align="start" class="w-56">
+                {#each INTEREST_TAGS as interest (interest)}
+                  <DropdownMenu.CheckboxItem
+                    checked={currentInterests.includes(interest)}
+                    onCheckedChange={() => toggleInterest(interest)}
+                  >
+                    {t(`settings.interest.${interest}`)}
+                  </DropdownMenu.CheckboxItem>
+                {/each}
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
           </section>
         {/if}
         <section class="flex flex-col gap-2">
