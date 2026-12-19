@@ -42,3 +42,8 @@ done
 
 # Keep only the desktop icons listed in tauri.conf.json plus the mobile sets.
 rm -f src-tauri/icons/64x64.png src-tauri/icons/Square*.png src-tauri/icons/StoreLogo.png
+
+# Monochrome menu-bar template icon for macOS (drawn from the Urara logo SVG).
+TRAY_SOURCE="${2:-../Urara/docs/images/urara_logo_traced_monochrome.svg}"
+swiftc scripts/render-tray-icon.swift -O -o "$TMP/render-tray-icon"
+"$TMP/render-tray-icon" "$TRAY_SOURCE" src-tauri/icons/tray-template.png

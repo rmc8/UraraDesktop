@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
+use tauri::include_image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
@@ -260,12 +261,18 @@ fn setup_tray(app: &mut App) -> tauri::Result<()> {
             &PredefinedMenuItem::quit(app, None)?,
         ],
     )?;
-    let Some(icon) = app.default_window_icon().cloned() else {
-        return Ok(());
+    // macOS menu bar icons are template images: only their alpha channel is
+    // used so the system tints them to match the menu bar and its light/dark
+    // appearance. Other platforms keep the full-colour app icon.
+    let tray = TrayIconBuilder::with_id("main-tray");
+    #[cfg(target_os = "macos")]
+    let tray = tray.icon_templated(include_image!("icons/tray-template.png"));
+    #[cfg(not(target_os = "macos"))]
+    let tray = match app.default_window_icon().cloned() {
+        Some(icon) => tray.icon(icon),
+        None => return Ok(()),
     };
-    TrayIconBuilder::with_id("main-tray")
-        .icon(icon)
-        .tooltip("Urara")
+    tray.tooltip("Urara")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
