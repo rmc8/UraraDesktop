@@ -57,6 +57,10 @@ struct Publication {
     name: Option<String>,
 }
 
+fn sort_documents_newest_first(documents: &mut [RawDocument]) {
+    documents.sort_by(|left, right| right.published_at.cmp(&left.published_at));
+}
+
 fn text(value: Option<&Value>) -> Option<String> {
     value
         .and_then(Value::as_str)
@@ -201,7 +205,8 @@ pub async fn fetch_profile_articles(actor: &str) -> Result<Vec<StandardSiteArtic
         cursor: None,
         limit: Some(limit),
         repo,
-        reverse: Some(true),
+        // listRecords already returns newest records first by default.
+        reverse: None,
     };
     let client = AtpServiceClient::new(ReqwestClient::new(&identity.pds));
     let output = client
@@ -223,7 +228,7 @@ pub async fn fetch_profile_articles(actor: &str) -> Result<Vec<StandardSiteArtic
             parse_document(&record.uri, &value)
         })
         .collect::<Vec<_>>();
-    documents.sort_by(|left, right| right.published_at.cmp(&left.published_at));
+    sort_documents_newest_first(&mut documents);
     documents.truncate(MAX_ARTICLES);
 
     let mut publications: HashMap<String, Option<Publication>> = HashMap::new();
@@ -290,6 +295,31 @@ mod tests {
                 &serde_json::json!({"title": "Missing site"})
             )
             .is_none()
+        );
+    }
+
+    #[test]
+    fn sorts_documents_newest_first_with_undated_last() {
+        let document = |title: &str, published_at: Option<&str>| RawDocument {
+            uri: format!("at://did:plc:alice/site.standard.document/{title}"),
+            site: "https://example.com".into(),
+            title: title.into(),
+            path: String::new(),
+            description: None,
+            published_at: published_at.map(str::to_string),
+        };
+        let mut documents = vec![
+            document("old", Some("2025-01-01T00:00:00.000Z")),
+            document("undated", None),
+            document("new", Some("2026-02-03T00:00:00.000Z")),
+        ];
+        sort_documents_newest_first(&mut documents);
+        assert_eq!(
+            documents
+                .iter()
+                .map(|document| document.title.as_str())
+                .collect::<Vec<_>>(),
+            vec!["new", "old", "undated"]
         );
     }
 
