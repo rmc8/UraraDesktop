@@ -30,7 +30,7 @@ use atrium_api::chat::bsky::convo::defs::MessageView;
 use atrium_api::chat::bsky::convo::{
     accept_convo, add_reaction, delete_message_for_self, get_convo_for_members, get_convo_members,
     get_log, get_messages, get_unread_counts as get_convo_unread_counts, leave_convo, list_convos,
-    mute_convo, remove_reaction, send_message, unmute_convo, update_read,
+    lock_convo, mute_convo, remove_reaction, send_message, unlock_convo, unmute_convo, update_read,
 };
 use atrium_api::chat::bsky::group::{
     add_members as group_add_members, approve_join_request, create_group, create_join_link,
@@ -1360,6 +1360,38 @@ impl ViewerAgent {
         let result = match self {
             Self::OAuth(agent) => chat_call!(agent, leave_convo, input),
             Self::Password { agent, .. } => chat_call!(agent, leave_convo, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(XrpcError::from_atrium)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn lock_convo(
+        &self,
+        input: lock_convo::Input,
+    ) -> Result<lock_convo::OutputData, XrpcError> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, lock_convo, input),
+            Self::Password { agent, .. } => chat_call!(agent, lock_convo, input),
+        };
+        result
+            .map(|output| output.data)
+            .map_err(XrpcError::from_atrium)
+    }
+
+    /// # Errors
+    ///
+    /// Returns the XRPC error message as a string.
+    pub async fn unlock_convo(
+        &self,
+        input: unlock_convo::Input,
+    ) -> Result<unlock_convo::OutputData, XrpcError> {
+        let result = match self {
+            Self::OAuth(agent) => chat_call!(agent, unlock_convo, input),
+            Self::Password { agent, .. } => chat_call!(agent, unlock_convo, input),
         };
         result
             .map(|output| output.data)

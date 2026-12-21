@@ -388,7 +388,7 @@
                 >
                   <Select.Trigger
                     id="deck-auto-refresh"
-                    class="min-w-32"
+                    class="w-44"
                     aria-label={t("deck.autoRefresh")}
                   >
                     <Select.Value />
@@ -455,7 +455,7 @@
               >
                 <Select.Trigger
                   id="deck-auto-scroll"
-                  class="min-w-32"
+                  class="w-44"
                   aria-label={t("deck.autoScroll")}
                 >
                   <Select.Value />
@@ -492,7 +492,7 @@
                 >
                   <Select.Trigger
                     id="deck-hide-repost"
-                    class="min-w-36"
+                    class="w-48"
                     aria-label={t("deck.hideReposts")}
                   >
                     <Select.Value />
@@ -521,7 +521,7 @@
                 >
                   <Select.Trigger
                     id="deck-hide-reply"
-                    class="min-w-36"
+                    class="w-48"
                     aria-label={t("deck.hideReplies")}
                   >
                     <Select.Value />

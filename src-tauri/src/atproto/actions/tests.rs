@@ -308,23 +308,34 @@ fn embeds_polls_and_rejects_poll_with_images() {
 
 #[test]
 fn validates_base64_image_payloads() {
+    let png_header = "iVBORw0KGgo="; // 8-byte PNG signature
     let mut input = PostImageInput {
-        data: "aGVsbG8=".into(),
+        data: png_header.into(),
         alt: "Greeting".into(),
         mime_type: "image/png".into(),
         width: Some(1),
         height: Some(1),
     };
-    assert_eq!(decode_image(&input).unwrap(), b"hello");
+    assert_eq!(
+        decode_image(&input).unwrap(),
+        &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+    );
 
-    input.data = "data:image/png;base64,aGVsbG8=".into();
-    assert_eq!(decode_image(&input).unwrap(), b"hello");
+    input.data = format!("data:image/png;base64,{png_header}");
+    assert_eq!(
+        decode_image(&input).unwrap(),
+        &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+    );
 
     input.mime_type = "image/svg+xml".into();
     assert!(decode_image(&input).is_err());
 
     input.mime_type = "image/png".into();
     input.data = "not base64!".into();
+    assert!(decode_image(&input).is_err());
+
+    // Text bytes disguised as a PNG must be rejected.
+    input.data = "aGVsbG8=".into();
     assert!(decode_image(&input).is_err());
 }
 

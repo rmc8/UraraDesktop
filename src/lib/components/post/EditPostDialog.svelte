@@ -189,7 +189,11 @@
                   (primaryLang = value === "auto" ? "" : value)}
                 disabled={postEditUi.saving}
               >
-                <Select.Trigger size="sm" aria-label={t("compose.language")}>
+                <Select.Trigger
+                  size="sm"
+                  class="w-36"
+                  aria-label={t("compose.language")}
+                >
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Content>

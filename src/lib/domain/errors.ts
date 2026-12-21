@@ -16,12 +16,16 @@ function readStructuredError(value: unknown): AppError | null {
 }
 
 const ERROR_CODE_KEYS: Record<string, string> = {
+  composeEmpty: "compose.empty",
   chatNotFollowedBySender: "chat.error.notFollowedBySender",
   chatMessagesDisabled: "chat.error.messagesDisabled",
   chatBlockedActor: "chat.error.blockedActor",
   chatBlockedSubject: "chat.error.blockedSubject",
   chatRecipientNotFound: "chat.error.recipientNotFound",
   chatAccountSuspended: "chat.error.accountSuspended",
+  chatOwnerCannotLeave: "chat.error.ownerCannotLeave",
+  chatInsufficientRole: "chat.error.insufficientRole",
+  chatConvoLocked: "chat.error.convoLocked",
 };
 
 /** Translation key for a code-specific error message, if one is defined. */

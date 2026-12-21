@@ -62,7 +62,9 @@
   } from "$lib/state/drafts.svelte";
   import { addScheduledPost } from "$lib/state/scheduledPosts.svelte";
   import { toAppError, type AppError } from "$lib/domain/errors";
+  import { isValidImageFile, isValidMp4File } from "$lib/domain/mediaValidation";
   import { t } from "$lib/state/i18n.svelte";
+  import { errorText } from "$lib/state/errorText";
   import type { TimelinePost } from "$lib/domain/post";
   import { cn } from "$lib/domain/utils";
 
@@ -523,6 +525,10 @@
         imageError = t("compose.imageTooLarge");
         continue;
       }
+      if (!(await isValidImageFile(file))) {
+        imageError = t("compose.unsupportedImage");
+        continue;
+      }
       const url = URL.createObjectURL(file);
       const [dims, dataUrl] = await Promise.all([
         measureImage(url),
@@ -585,6 +591,10 @@
     }
     if (file.size > maxVideoBytes) {
       imageError = t("compose.videoTooLarge");
+      return;
+    }
+    if (!(await isValidMp4File(file))) {
+      imageError = t("compose.unsupportedVideo");
       return;
     }
     clearVideo();
@@ -1264,6 +1274,7 @@
               >
                 <Select.Trigger
                   size="sm"
+                  class="w-36"
                   aria-label={t("compose.pollDuration")}
                 >
                   <Select.Value />
@@ -1512,7 +1523,7 @@
       {/if}
       {#if error}
         <p class="mt-1 text-xs leading-relaxed text-danger">
-          {t("compose.error", { detail: error.detail ?? "" })}
+          {errorText("compose.error", error)}
         </p>
       {/if}
       {#if showPostSettings}
@@ -1531,6 +1542,7 @@
             >
               <Select.Trigger
                 size="sm"
+                class="w-56"
                 aria-label={t("compose.replyRestriction")}
               >
                 <Select.Value />
@@ -1555,7 +1567,11 @@
               onValueChange={(value) => (allowQuotes = value === "true")}
               disabled={submitting}
             >
-              <Select.Trigger size="sm" aria-label={t("compose.allowQuotes")}>
+              <Select.Trigger
+                size="sm"
+                class="w-32"
+                aria-label={t("compose.allowQuotes")}
+              >
                 <Select.Value />
               </Select.Trigger>
               <Select.Content>
@@ -1582,7 +1598,11 @@
                 (postLang = value === "auto" ? "" : value)}
               disabled={submitting}
             >
-              <Select.Trigger size="sm" aria-label={t("compose.language")}>
+              <Select.Trigger
+                size="sm"
+                class="w-36"
+                aria-label={t("compose.language")}
+              >
                 <Select.Value />
               </Select.Trigger>
               <Select.Content>

@@ -77,13 +77,40 @@ async function runListMutation(
   }
 }
 
-export function createSavedList(
+export async function createSavedList(
   name: string,
   description: string,
 ): Promise<boolean> {
-  return runListMutation(async () => {
-    await createList(name.trim(), description.trim());
-  });
+  if (!isTauriRuntime() || auth.status !== "ready" || savedLists.saving) {
+    return false;
+  }
+  const selection = auth.selection;
+  const trimmedName = name.trim();
+  const trimmedDescription = description.trim();
+  savedLists.saving = true;
+  savedLists.error = null;
+  try {
+    const uri = await createList(trimmedName, trimmedDescription);
+    if (auth.selection !== selection) return false;
+    const summary: SavedListSummary = {
+      uri,
+      name: trimmedName,
+      description: trimmedDescription || null,
+      ...(auth.account?.handle ? { creatorHandle: auth.account.handle } : {}),
+    };
+    savedLists.items = [
+      summary,
+      ...savedLists.items.filter((item) => item.uri !== uri),
+    ];
+    return true;
+  } catch (error) {
+    if (auth.selection === selection) {
+      savedLists.error = toAppError(error, "lists");
+    }
+    return false;
+  } finally {
+    savedLists.saving = false;
+  }
 }
 
 export function updateSavedList(

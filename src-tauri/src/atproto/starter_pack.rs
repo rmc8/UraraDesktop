@@ -460,6 +460,38 @@ pub async fn create_starter_pack(
     }
 }
 
+/// Delete a starter pack record owned by the active account.
+///
+/// # Errors
+///
+/// Returns [`AppError::Timeline`] when the URI is invalid, does not belong to
+/// the active account, or the delete fails.
+pub async fn delete_starter_pack(agent: &ViewerAgent, uri: &str) -> Result<(), AppError> {
+    let did = agent.did().await.ok_or(AppError::NotAuthenticated)?;
+    let (repo, collection, rkey) =
+        crate::atproto::actions::parse_at_uri(uri).map_err(AppError::Timeline)?;
+    if repo.as_ref() != did.as_str() {
+        return Err(AppError::Timeline(
+            "record does not belong to the active account".into(),
+        ));
+    }
+    if collection.as_str() != "app.bsky.graph.starterpack" {
+        return Err(AppError::Timeline("unexpected record collection".into()));
+    }
+    let input = delete_record::InputData {
+        collection,
+        repo: did.into(),
+        rkey,
+        swap_commit: None,
+        swap_record: None,
+    };
+    agent
+        .delete_record(input.into())
+        .await
+        .map_err(AppError::Timeline)?;
+    Ok(())
+}
+
 /// Follow every actor in a starter pack who is not already followed.
 ///
 /// # Errors

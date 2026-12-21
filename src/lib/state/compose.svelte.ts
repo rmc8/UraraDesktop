@@ -228,8 +228,15 @@ export async function publishPost(
   }
   const trimmed = text.trim();
   const images = options.images ?? [];
-  if (mode !== "quote" && !trimmed && images.length === 0) {
-    throw composeError("post text is empty");
+  if (
+    mode !== "quote" &&
+    !trimmed &&
+    images.length === 0 &&
+    !options.video &&
+    !options.external &&
+    !options.poll
+  ) {
+    throw { code: "composeEmpty" } satisfies AppError;
   }
 
   const selection = auth.selection;

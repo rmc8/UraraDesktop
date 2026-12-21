@@ -49,3 +49,7 @@ export function followStarterPack(
 ): Promise<FollowStarterPackResult> {
   return invoke<FollowStarterPackResult>("follow_starter_pack", { uri });
 }
+
+export function deleteStarterPack(uri: string): Promise<void> {
+  return invoke("delete_starter_pack", { uri });
+}

@@ -32,6 +32,7 @@
     fetchJoinRequests,
     leaveGroupChat,
     markGroupJoinRequestsRead,
+    setGroupChatLocked,
     rejectGroupJoinRequest,
     removeGroupMember,
     renameGroupChat,
@@ -59,6 +60,11 @@
 
   const isGroup = $derived(convo ? isGroupConvo(convo) : false);
   const myDid = $derived(auth.account?.did);
+  const isOwner = $derived(
+    members.some((member) => member.did === myDid && member.role === "owner") ||
+      convo?.joinRequestCount !== undefined,
+  );
+  const locked = $derived(convo?.lockStatus === "locked");
   const joinLink = $derived(convo?.joinLink ?? null);
   const joinLinkUrl = $derived(
     joinLink ? `https://bsky.app/chat/${joinLink.code}` : "",
@@ -233,6 +239,17 @@
       return;
     }
     members = members.filter((member) => member.did !== memberDid);
+  }
+
+  async function toggleLock(): Promise<void> {
+    if (!convo || pending) return;
+    pending = true;
+    error = "";
+    const ok = await setGroupChatLocked(convo.id, !locked);
+    pending = false;
+    if (!ok) {
+      error = errorText("messages.groupError", chatState.actionError);
+    }
   }
 
   async function leave(): Promise<void> {
@@ -535,6 +552,35 @@
           </section>
         {/if}
 
+        {#if isOwner}
+          <section class="flex flex-col gap-2">
+            <h2 class="text-xs font-medium text-ink-muted">
+              {t("messages.groupLockTitle")}
+            </h2>
+            <p class="text-xs leading-relaxed text-ink-faint">
+              {t("messages.groupLockHint")}
+            </p>
+            <div class="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onclick={() => void toggleLock()}
+                class="h-8 rounded-lg border-line px-3 text-xs"
+              >
+                {locked
+                  ? t("messages.unlockGroup")
+                  : t("messages.lockGroup")}
+              </Button>
+              {#if locked}
+                <span class="text-xs text-ink-faint">
+                  {t("messages.groupLocked")}
+                </span>
+              {/if}
+            </div>
+          </section>
+        {/if}
+
         {#if error}
           <p class="text-xs leading-relaxed text-danger">{error}</p>
         {/if}
@@ -545,7 +591,10 @@
       <Button
         variant="ghost"
         size="sm"
-        disabled={pending}
+        disabled={pending || (isOwner && !locked)}
+        title={isOwner && !locked
+          ? t("messages.leaveGroupLockFirst")
+          : undefined}
         onclick={() => void leave()}
         class="h-8 rounded-lg px-3 text-sm font-medium text-danger hover:text-danger"
       >

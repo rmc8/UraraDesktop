@@ -33,6 +33,7 @@
   import { localPrefs, setLocalPref } from "$lib/state/localPrefs.svelte";
   import {
     navigate,
+    openAtmosphereView,
     openFeedView,
     openMessagesView,
     openPrimaryView,
@@ -154,6 +155,14 @@
         icon: Compass,
         keywords: "explorer atproto lexicon record jetstream live events",
         run: () => navigate({ kind: "explorer" }),
+      },
+      {
+        id: "nav-atmosphere",
+        label: t("atmosphere.title"),
+        group: navigationGroup,
+        icon: Compass,
+        keywords: "atmosphere apps ecosystem explore",
+        run: openAtmosphereView,
       },
       {
         id: "nav-videos",

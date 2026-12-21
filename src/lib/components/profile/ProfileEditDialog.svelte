@@ -11,6 +11,7 @@
   import { refreshSession } from "$lib/state/auth.svelte";
   import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { toAppError } from "$lib/domain/errors";
+  import { isValidImageFile } from "$lib/domain/mediaValidation";
   import { cn } from "$lib/domain/utils";
   import { t } from "$lib/state/i18n.svelte";
   import type { ProfileSummary } from "$lib/domain/profileModel";
@@ -134,6 +135,10 @@
     }
     if (file.size > maxImageBytes) {
       error = t("compose.imageTooLarge");
+      return;
+    }
+    if (!(await isValidImageFile(file))) {
+      error = t("compose.unsupportedImage");
       return;
     }
     try {

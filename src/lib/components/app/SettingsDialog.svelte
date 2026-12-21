@@ -738,6 +738,7 @@
                       >
                         <Select.Trigger
                           size="sm"
+                          class="w-56"
                           aria-label={t("settings.notifications.from")}
                         >
                           <Select.Value />
@@ -1246,6 +1247,7 @@
                 >
                   <Select.Trigger
                     size="sm"
+                    class="w-32"
                     aria-label={t(`settings.label.${label}`)}
                   >
                     <Select.Value />
@@ -1356,6 +1358,7 @@
             >
               <Select.Trigger
                 size="sm"
+                class="w-36"
                 aria-label={t("settings.local.translationLanguage")}
               >
                 <Select.Value />
@@ -1387,6 +1390,7 @@
             >
               <Select.Trigger
                 size="sm"
+                class="w-52"
                 aria-label={t("settings.local.imageLayout")}
               >
                 <Select.Value />
@@ -1422,6 +1426,7 @@
             >
               <Select.Trigger
                 size="sm"
+                class="w-36"
                 aria-label={t("settings.local.defaultPostLanguage")}
               >
                 <Select.Value />
@@ -1590,9 +1595,12 @@
             <h2 class="text-xs font-medium text-ink-muted">
               {t("settings.account.email")}
             </h2>
-            {#if settingsState.authKind === "oauth"}
+            {#if settingsState.authKind === "oauth" ||
+            settingsState.authKind === "password"}
               <p class="text-xs leading-relaxed text-ink-faint">
-                {t("settings.account.oauthEmailNote")}
+                {settingsState.authKind === "oauth"
+                  ? t("settings.account.oauthEmailNote")
+                  : t("settings.account.passwordEmailNote")}
               </p>
               {#if settingsState.accountEmail.email}
                 <div
@@ -1731,6 +1739,34 @@
             <p class="text-xs leading-relaxed text-ink-faint">
               {t("settings.account.oauthAppPasswordsNote")}
             </p>
+          {:else if settingsState.authKind === "password"}
+            <p class="text-xs leading-relaxed text-ink-faint">
+              {t("settings.account.passwordAppPasswordsNote")}
+            </p>
+            {#if settingsState.appPasswords}
+              {#if settingsState.appPasswords.length === 0}
+                <p class="text-xs text-ink-faint">
+                  {t("settings.account.emptyPasswords")}
+                </p>
+              {:else}
+                <div class="flex flex-col gap-1.5">
+                  {#each settingsState.appPasswords as password (password.name)}
+                    <div
+                      class="flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-2.5"
+                    >
+                      <div class="min-w-0 flex-1">
+                        <div class="truncate text-sm text-ink">
+                          {password.name}
+                        </div>
+                        <div class="text-xs text-ink-faint">
+                          {formatRelativeTime(password.createdAt)}
+                        </div>
+                      </div>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            {/if}
           {:else}
             {#if createdPassword}
             <div

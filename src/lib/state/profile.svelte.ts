@@ -668,6 +668,15 @@ export function removeActorFromProfile(did: string): void {
   }
 }
 
+/** Remove a deleted starter pack from loaded profile views. */
+export function removeStarterPackFromProfile(uri: string): void {
+  for (const state of [profileState, ...Object.values(columnStates)]) {
+    if (state.starterPacks.some((pack) => pack.uri === uri)) {
+      state.starterPacks = state.starterPacks.filter((pack) => pack.uri !== uri);
+    }
+  }
+}
+
 /** Remove a deleted post from loaded profile views. */
 export function removePostFromProfile(uri: string): void {
   removeFromProfileState(profileState, uri);

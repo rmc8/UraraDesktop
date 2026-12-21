@@ -164,8 +164,23 @@ export async function createModerationList(
   description: string,
 ): Promise<string> {
   ensureReady();
-  const uri = await createList(name.trim(), description.trim(), "modlist");
-  moderationUi.modlists = await listModerationLists();
+  const trimmedName = name.trim();
+  const trimmedDescription = description.trim();
+  const uri = await createList(trimmedName, trimmedDescription, "modlist");
+  const summary: ModerationListSummary = {
+    uri,
+    name: trimmedName,
+    description: trimmedDescription || null,
+    listItemCount: 0,
+    muted: false,
+    blocked: false,
+    blockUri: null,
+    ...(auth.account?.handle ? { creatorHandle: auth.account.handle } : {}),
+  };
+  moderationUi.modlists = [
+    ...moderationUi.modlists.filter((list) => list.uri !== uri),
+    summary,
+  ];
   return uri;
 }
 

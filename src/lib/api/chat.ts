@@ -131,6 +131,13 @@ export function leaveConvo(convo: string): Promise<void> {
   return invoke("leave_convo", { convo });
 }
 
+export function setGroupLocked(
+  convo: string,
+  locked: boolean,
+): Promise<ConvoSummary> {
+  return invoke<ConvoSummary>("set_group_locked", { convo, locked });
+}
+
 export function setConvoMuted(
   convo: string,
   muted: boolean,

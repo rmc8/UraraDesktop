@@ -156,6 +156,15 @@ async fn delete_own_record(
         .map_err(AppError::PostAction)
 }
 
+fn matches_image_signature(bytes: &[u8], mime: &str) -> bool {
+    match mime {
+        "image/jpeg" => bytes.starts_with(&[0xff, 0xd8, 0xff]),
+        "image/png" => bytes.starts_with(&[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        "image/webp" => bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP",
+        _ => false,
+    }
+}
+
 fn decode_image_data(data: &str, mime_type: &str) -> Result<Vec<u8>, String> {
     let mime = mime_type.trim().to_ascii_lowercase();
     if !ALLOWED_IMAGE_MIME_TYPES.contains(&mime.as_str()) {
@@ -173,6 +182,9 @@ fn decode_image_data(data: &str, mime_type: &str) -> Result<Vec<u8>, String> {
     }
     if bytes.len() > MAX_IMAGE_BYTES {
         return Err("image is too large".into());
+    }
+    if !matches_image_signature(&bytes, &mime) {
+        return Err("invalid image data".into());
     }
     Ok(bytes)
 }

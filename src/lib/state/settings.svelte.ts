@@ -194,6 +194,11 @@ export async function loadSettings(): Promise<void> {
   settingsState.loading = false;
 }
 
+export async function restoreHiddenPost(uri: string): Promise<void> {
+  if (!isTauriRuntime() || auth.status !== "ready") return;
+  settingsState.hiddenPosts = await api.unhidePost(uri);
+}
+
 /** Background load for local post filters (muted words, labels, hidden posts). */
 export async function loadFilterSettings(): Promise<void> {
   if (!isTauriRuntime() || auth.status !== "ready") return;

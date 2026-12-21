@@ -240,7 +240,7 @@
       <Select.Trigger
         size="sm"
         aria-label={t("sidebar.language")}
-        class="w-fit min-w-44 border-line"
+        class="w-48 border-line"
       >
         <Select.Value />
       </Select.Trigger>

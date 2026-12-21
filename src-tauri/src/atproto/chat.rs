@@ -1,15 +1,15 @@
 use std::collections::HashSet;
 use std::str::FromStr;
 
-use atrium_api::chat::bsky::actor::defs::ProfileViewBasic;
+use atrium_api::chat::bsky::actor::defs::{ProfileViewBasic, ProfileViewBasicKindRefs};
 use atrium_api::chat::bsky::convo::defs::{
     ConvoView, ConvoViewKindRefs, ConvoViewLastMessageRefs, MessageInputData, MessageView,
     MessageViewReplyToRefs, ReplyRefData,
 };
 use atrium_api::chat::bsky::convo::{
     accept_convo, add_reaction, delete_message_for_self, get_convo_for_members, get_convo_members,
-    get_log, get_messages, get_unread_counts, leave_convo, list_convos, mute_convo,
-    remove_reaction, send_message, unmute_convo, update_read,
+    get_log, get_messages, get_unread_counts, leave_convo, list_convos, lock_convo, mute_convo,
+    remove_reaction, send_message, unlock_convo, unmute_convo, update_read,
 };
 use atrium_api::chat::bsky::group::defs::{JoinLinkView, JoinRequestView};
 use atrium_api::chat::bsky::group::{
@@ -41,6 +41,9 @@ fn chat_error(error: XrpcError) -> AppError {
         Some("BlockedSubject") => AppError::ChatBlockedSubject(message),
         Some("RecipientNotFound") => AppError::ChatRecipientNotFound(message),
         Some("AccountSuspended") => AppError::ChatAccountSuspended(message),
+        Some("OwnerCannotLeave") => AppError::ChatOwnerCannotLeave(message),
+        Some("InsufficientRole") => AppError::ChatInsufficientRole(message),
+        Some("ConvoLocked") => AppError::ChatConvoLocked(message),
         _ => AppError::Chat(message),
     }
 }
@@ -55,6 +58,8 @@ pub struct ChatMember {
     pub display_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
 }
 
 /// One conversation row in the chat list.
@@ -81,6 +86,8 @@ pub struct ConvoSummary {
     pub join_link: Option<ChatJoinLink>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub join_request_count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lock_status: Option<String>,
 }
 
 /// One page of conversations.
@@ -200,11 +207,18 @@ pub struct ChatUnreadCounts {
 
 fn map_member(profile: ProfileViewBasic) -> ChatMember {
     let Object { data: profile, .. } = profile;
+    let role = match profile.kind {
+        Some(Union::Refs(ProfileViewBasicKindRefs::GroupConvoMember(member))) => {
+            Some(member.data.role.clone())
+        }
+        _ => None,
+    };
     ChatMember {
         did: profile.did.as_str().to_string(),
         handle: profile.handle.as_str().to_string(),
         display_name: profile.display_name,
         avatar: profile.avatar.filter(|url| is_http_url(url)),
+        role,
     }
 }
 
@@ -304,18 +318,20 @@ fn map_convo(convo: ConvoView) -> ConvoSummary {
         _ => (None, None, None),
     };
     let members: Vec<ChatMember> = convo.members.into_iter().map(map_member).collect();
-    let (kind, name, member_count, join_link, join_request_count) = match convo.kind {
+    let (kind, name, member_count, join_link, join_request_count, lock_status) = match convo.kind {
         Some(Union::Refs(ConvoViewKindRefs::GroupConvo(group))) => (
             Some("group".to_string()),
             Some(group.name.clone()),
             Some(group.member_count),
             group.join_link.clone().map(map_join_link),
             group.join_request_count,
+            Some(group.lock_status.clone()),
         ),
         _ => (
             Some("direct".to_string()),
             None,
             Some(i64::try_from(members.len()).unwrap_or(i64::MAX)),
+            None,
             None,
             None,
         ),
@@ -333,6 +349,7 @@ fn map_convo(convo: ConvoView) -> ConvoSummary {
         muted: convo.muted,
         join_link,
         join_request_count,
+        lock_status,
     }
 }
 
@@ -848,6 +865,35 @@ pub async fn leave_chat_convo(agent: &ViewerAgent, convo_id: &str) -> Result<(),
     };
     agent.leave_convo(input.into()).await.map_err(chat_error)?;
     Ok(())
+}
+
+/// Lock or unlock a group conversation.
+///
+/// # Errors
+///
+/// Returns [`AppError::Chat`] when the conversation id is invalid or the request fails.
+pub async fn set_group_locked(
+    agent: &ViewerAgent,
+    convo_id: &str,
+    locked: bool,
+) -> Result<ConvoSummary, AppError> {
+    let convo_id = validate_convo_id(convo_id).map_err(AppError::Chat)?;
+    let convo = if locked {
+        let input = lock_convo::InputData { convo_id };
+        agent
+            .lock_convo(input.into())
+            .await
+            .map_err(chat_error)?
+            .convo
+    } else {
+        let input = unlock_convo::InputData { convo_id };
+        agent
+            .unlock_convo(input.into())
+            .await
+            .map_err(chat_error)?
+            .convo
+    };
+    Ok(map_convo(convo))
 }
 
 fn validate_join_rule(join_rule: &str) -> Result<String, String> {
