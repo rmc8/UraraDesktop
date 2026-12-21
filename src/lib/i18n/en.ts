@@ -143,6 +143,7 @@ export const en = {
   "post.unrepost": "Undo repost",
   "post.share": "Share",
   "post.bookmark": "Bookmark",
+  "post.like": "Like",
   "post.read": "Read",
   "embed.playVideo": "Play video",
   "embed.videoError": "Couldn't play this video",

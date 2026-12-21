@@ -143,6 +143,7 @@ export const de = {
   "post.unrepost": "Teilen aufheben",
   "post.share": "Teilen",
   "post.bookmark": "Lesezeichen",
+  "post.like": "Gefällt mir",
   "post.read": "Lesen",
   "embed.playVideo": "Video abspielen",
   "embed.videoError": "Video konnte nicht abgespielt werden",

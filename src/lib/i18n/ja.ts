@@ -143,6 +143,7 @@ export const ja = {
   "post.unrepost": "リポストを取り消す",
   "post.share": "共有",
   "post.bookmark": "ブックマーク",
+  "post.like": "いいね",
   "post.read": "読む",
   "embed.playVideo": "動画を再生",
   "embed.videoError": "動画を再生できませんでした",

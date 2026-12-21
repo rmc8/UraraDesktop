@@ -143,6 +143,7 @@ export const fr = {
   "post.unrepost": "Annuler le repartage",
   "post.share": "Partager",
   "post.bookmark": "Signet",
+  "post.like": "J'aime",
   "post.read": "Lire",
   "embed.playVideo": "Lire la vidéo",
   "embed.videoError": "Impossible de lire cette vidéo",

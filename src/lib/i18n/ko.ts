@@ -143,6 +143,7 @@ export const ko = {
   "post.unrepost": "리포스트 취소",
   "post.share": "공유",
   "post.bookmark": "북마크",
+  "post.like": "좋아요",
   "post.read": "읽기",
   "embed.playVideo": "동영상 재생",
   "embed.videoError": "동영상을 재생하지 못했습니다",
