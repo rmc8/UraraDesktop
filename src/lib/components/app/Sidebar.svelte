@@ -277,7 +277,7 @@
           {#if !collapsed}
             <button
               type="button"
-              aria-label={t("deck.dragColumn")}
+              aria-label={`${t("deck.dragColumn")}: ${deckColumnTitle(column)}`}
               title={t("deck.dragColumn")}
               onpointerdown={(event) =>
                 startSidebarColumnDrag(event, column.id)}

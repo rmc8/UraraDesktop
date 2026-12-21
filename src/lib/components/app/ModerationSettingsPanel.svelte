@@ -5,6 +5,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { toAppError } from "$lib/domain/errors";
+  import { restoreHiddenPost, settingsState } from "$lib/state/settings.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import {
     addModerationListMember,
@@ -77,6 +78,10 @@
     } finally {
       pendingKey = null;
     }
+  }
+
+  async function restoreHidden(uri: string) {
+    await runListAction(`unhide:${uri}`, () => restoreHiddenPost(uri));
   }
 
   async function loadListMembers(uri: string, more = false) {
@@ -636,5 +641,39 @@
         </div>
       {/if}
     </section>
+
+    {#if settingsState.hiddenPosts && settingsState.hiddenPosts.length > 0}
+      <section class="flex flex-col gap-2">
+        <h2 class="text-xs font-medium text-ink-muted">
+          {t("moderation.hiddenPostsTitle")}
+          <span class="ml-1 font-mono tabular-nums text-ink-faint">
+            {settingsState.hiddenPosts.length}
+          </span>
+        </h2>
+        <p class="text-xs leading-relaxed text-ink-faint">
+          {t("moderation.hiddenPostsDescription")}
+        </p>
+        <div class="flex flex-col gap-1">
+          {#each settingsState.hiddenPosts as uri (uri)}
+            <div
+              class="flex items-center gap-2 rounded-lg border border-line px-3 py-2"
+            >
+              <span class="min-w-0 flex-1 truncate font-mono text-xs text-ink-muted">
+                {uri}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pendingKey !== null}
+                onclick={() => void restoreHidden(uri)}
+                class="h-7 shrink-0 rounded-md border-line px-2 text-xs text-ink hover:bg-panel-2"
+              >
+                {t("moderation.unhidePost")}
+              </Button>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
   {/if}
 </div>

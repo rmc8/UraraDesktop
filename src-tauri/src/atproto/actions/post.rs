@@ -515,6 +515,9 @@ fn decode_video_data(data: &str, mime_type: &str) -> Result<Vec<u8>, String> {
     if bytes.len() > MAX_VIDEO_BYTES {
         return Err("video is too large".into());
     }
+    if bytes.len() < 12 || &bytes[4..8] != b"ftyp" {
+        return Err("invalid video data".into());
+    }
     Ok(bytes)
 }
 

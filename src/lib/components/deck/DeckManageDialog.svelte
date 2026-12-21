@@ -293,7 +293,7 @@ import {
           >
             <button
               type="button"
-              aria-label={t("deck.dragColumn")}
+              aria-label={`${t("deck.dragColumn")}: ${deckColumnTitle(column)}`}
               title={t("deck.dragColumn")}
               class="grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded-md text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink active:cursor-grabbing"
               onpointerdown={(event) =>

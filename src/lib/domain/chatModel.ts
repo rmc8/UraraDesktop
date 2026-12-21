@@ -3,6 +3,7 @@ export interface ChatMember {
   handle: string;
   displayName?: string | null;
   avatar?: string | null;
+  role?: string | null;
 }
 
 export interface ConvoSummary {
@@ -18,6 +19,7 @@ export interface ConvoSummary {
   muted: boolean;
   joinLink?: ChatJoinLink | null;
   joinRequestCount?: number | null;
+  lockStatus?: string | null;
 }
 
 export interface ChatJoinLink {

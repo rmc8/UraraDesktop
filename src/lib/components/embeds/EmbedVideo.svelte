@@ -8,7 +8,7 @@
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import type Hls from "hls.js";
   import type { VideoEmbed } from "$lib/domain/post";
-  import { Slider } from "$lib/components/ui/slider";
+  import Slider from "$lib/components/app/AccessibleSlider.svelte";
   import { t } from "$lib/state/i18n.svelte";
   import { localPrefs } from "$lib/state/localPrefs.svelte";
   import { cn } from "$lib/domain/utils";
@@ -203,7 +203,7 @@
         step={0.05}
         value={muted ? 0 : volume}
         onValueChange={(value) => setVolume(value)}
-        aria-label={t("embed.volume")}
+        label={t("embed.volume")}
         title={t("embed.volume")}
         class="w-16"
       />

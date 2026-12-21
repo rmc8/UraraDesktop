@@ -1,5 +1,6 @@
 import {
   createStarterPack as requestCreateStarterPack,
+  deleteStarterPack as requestDeleteStarterPack,
   followStarterPack,
   getStarterPack,
   searchStarterPacks as requestSearchStarterPacks,
@@ -21,6 +22,8 @@ export const starterPackState = $state<{
   following: boolean;
   followResult: FollowStarterPackResult | null;
   followError: AppError | null;
+  deleting: boolean;
+  deleteError: AppError | null;
 }>({
   uri: null,
   status: "idle",
@@ -29,6 +32,8 @@ export const starterPackState = $state<{
   following: false,
   followResult: null,
   followError: null,
+  deleting: false,
+  deleteError: null,
 });
 
 /** Load a starter pack page by AT-URI. */
@@ -50,6 +55,8 @@ export async function loadStarterPack(
   starterPackState.error = null;
   starterPackState.followResult = null;
   starterPackState.followError = null;
+  starterPackState.deleting = false;
+  starterPackState.deleteError = null;
   try {
     const detail = await getStarterPack(uri);
     if (
@@ -106,6 +113,32 @@ export async function followAllStarterPack(uri: string): Promise<void> {
     }
   } finally {
     if (starterPackState.uri === uri) starterPackState.following = false;
+  }
+}
+
+/** Delete a starter pack owned by the active account. */
+export async function deleteStarterPack(uri: string): Promise<boolean> {
+  if (
+    !isTauriRuntime() ||
+    auth.status !== "ready" ||
+    starterPackState.deleting
+  ) {
+    return false;
+  }
+  const selection = auth.selection;
+  starterPackState.deleting = true;
+  starterPackState.deleteError = null;
+  try {
+    await requestDeleteStarterPack(uri);
+    if (auth.status !== "ready" || auth.selection !== selection) return false;
+    return true;
+  } catch (error) {
+    if (auth.status === "ready" && auth.selection === selection) {
+      starterPackState.deleteError = toAppError(error, "timeline");
+    }
+    return false;
+  } finally {
+    starterPackState.deleting = false;
   }
 }
 
@@ -234,4 +267,6 @@ export function clearStarterPack(): void {
   starterPackState.following = false;
   starterPackState.followResult = null;
   starterPackState.followError = null;
+  starterPackState.deleting = false;
+  starterPackState.deleteError = null;
 }

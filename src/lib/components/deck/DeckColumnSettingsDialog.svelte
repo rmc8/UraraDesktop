@@ -7,7 +7,7 @@
   import { Checkbox } from "$lib/components/ui/checkbox";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
-  import { Slider } from "$lib/components/ui/slider";
+  import Slider from "$lib/components/app/AccessibleSlider.svelte";
   import { Switch } from "$lib/components/ui/switch";
   import {
     DECK_AUTO_REFRESH_OPTIONS,
@@ -293,7 +293,7 @@
               min={DECK_COLUMN_WIDTH_MIN}
               max={DECK_COLUMN_WIDTH_MAX}
               step={DECK_COLUMN_WIDTH_STEP}
-              aria-label={t("deck.width")}
+              label={t("deck.width")}
               onValueChange={(value) => setWidth(value)}
             />
             <div class="flex items-center gap-2">
@@ -388,7 +388,7 @@
                 >
                   <Select.Trigger
                     id="deck-auto-refresh"
-                    class="min-w-32"
+                    class="w-44"
                     aria-label={t("deck.autoRefresh")}
                   >
                     <Select.Value />
@@ -455,7 +455,7 @@
               >
                 <Select.Trigger
                   id="deck-auto-scroll"
-                  class="min-w-32"
+                  class="w-44"
                   aria-label={t("deck.autoScroll")}
                 >
                   <Select.Value />
@@ -492,7 +492,7 @@
                 >
                   <Select.Trigger
                     id="deck-hide-repost"
-                    class="min-w-36"
+                    class="w-48"
                     aria-label={t("deck.hideReposts")}
                   >
                     <Select.Value />
@@ -521,7 +521,7 @@
                 >
                   <Select.Trigger
                     id="deck-hide-reply"
-                    class="min-w-36"
+                    class="w-48"
                     aria-label={t("deck.hideReplies")}
                   >
                     <Select.Value />

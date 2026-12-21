@@ -54,7 +54,7 @@
   {#if !preview && deck.columns.length > 1}
     <button
       type="button"
-      aria-label={t("deck.dragColumn")}
+      aria-label={`${t("deck.dragColumn")}: ${title}`}
       title={t("deck.dragColumn")}
       class="grid size-7 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-ink-faint transition-colors hover:bg-panel-2 hover:text-ink active:cursor-grabbing"
       onpointerdown={(event) => startColumnDrag(event, column.id)}

@@ -26,6 +26,7 @@ import {
   removeMessageReaction as requestRemoveReaction,
   sendMessage,
   setConvoMuted as requestSetConvoMuted,
+  setGroupLocked as requestSetGroupLocked,
   startConvo,
   withdrawJoinRequest as requestWithdrawJoinRequest,
 } from "$lib/api/chat";
@@ -570,6 +571,15 @@ export async function leaveChatConvo(convoId: string): Promise<boolean> {
 
 export function leaveGroupChat(convoId: string): Promise<boolean> {
   return leaveChatConvo(convoId);
+}
+
+export function setGroupChatLocked(
+  convoId: string,
+  locked: boolean,
+): Promise<boolean> {
+  return updateActiveGroup(convoId, () =>
+    requestSetGroupLocked(convoId, locked),
+  );
 }
 
 /** Mute or unmute notifications for a conversation. */

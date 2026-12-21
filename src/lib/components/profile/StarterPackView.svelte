@@ -3,7 +3,10 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import { Spinner } from "$lib/components/ui/spinner";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import UserPlus from "@lucide/svelte/icons/user-plus";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import { settingsDialogClass } from "$lib/domain/dialogSize";
   import { Avatar, AvatarFallback, AvatarImage } from "$lib/components/ui/avatar";
   import { Button } from "$lib/components/ui/button";
   import TimelineState from "../post/TimelineState.svelte";
@@ -16,15 +19,35 @@
     openProfileView,
   } from "$lib/state/navigation.svelte";
   import {
+    clearStarterPack,
+    deleteStarterPack,
     followAllStarterPack,
     loadStarterPack,
     starterPackState,
   } from "$lib/state/starterPack.svelte";
+  import { removeStarterPackFromProfile } from "$lib/state/profile.svelte";
   import type { ActorResult } from "$lib/domain/actorModel";
 
   let { uri }: { uri: string } = $props();
 
   const detail = $derived(starterPackState.detail);
+  const isOwn = $derived(
+    Boolean(
+      detail && auth.account?.did && detail.creatorDid === auth.account.did,
+    ),
+  );
+  let deleteOpen = $state(false);
+
+  async function confirmDelete(): Promise<void> {
+    if (!detail || starterPackState.deleting) return;
+    const uri = detail.uri;
+    const ok = await deleteStarterPack(uri);
+    if (!ok) return;
+    deleteOpen = false;
+    removeStarterPackFromProfile(uri);
+    clearStarterPack();
+    goBack();
+  }
 
   $effect(() => {
     const current = uri;
@@ -68,6 +91,19 @@
         <h1 class="min-w-0 flex-1 truncate text-sm font-semibold">
           {detail?.name || t("starterPack.title")}
         </h1>
+        {#if isOwn}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("starterPack.delete")}
+            title={t("starterPack.delete")}
+            disabled={starterPackState.deleting}
+            onclick={() => (deleteOpen = true)}
+            class="size-8 rounded-lg text-ink-faint hover:bg-panel-2 hover:text-danger"
+          >
+            <Trash2 />
+          </Button>
+        {/if}
         <Button
           variant="ghost"
           size="icon-sm"
@@ -263,3 +299,48 @@
     </div>
   </section>
 </main>
+
+{#if deleteOpen}
+  <Dialog.Root bind:open={deleteOpen}>
+    <Dialog.Content class={settingsDialogClass("small")}>
+      <Dialog.Header>
+        <Dialog.Title>{t("starterPack.deleteTitle")}</Dialog.Title>
+      </Dialog.Header>
+      <div class="flex flex-col gap-4">
+        <p class="text-sm leading-relaxed text-ink-muted">
+          {t("starterPack.deleteDescription", {
+            name: detail?.name ?? "",
+          })}
+        </p>
+        {#if starterPackState.deleteError}
+          <p class="text-xs leading-relaxed text-danger">
+            {errorText("starterPack.deleteError", starterPackState.deleteError)}
+          </p>
+        {/if}
+        <div class="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={starterPackState.deleting}
+            onclick={() => (deleteOpen = false)}
+            class="h-8 rounded-lg px-3 text-xs"
+          >
+            {t("common.cancel")}
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={starterPackState.deleting}
+            onclick={() => void confirmDelete()}
+            class="h-8 rounded-lg px-3 text-xs"
+          >
+            {#if starterPackState.deleting}
+              <Spinner class="animate-spin" />
+            {/if}
+            {t("starterPack.deleteConfirm")}
+          </Button>
+        </div>
+      </div>
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}

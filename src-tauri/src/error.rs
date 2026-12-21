@@ -65,6 +65,12 @@ pub enum AppError {
     ChatRecipientNotFound(String),
     #[error("Chat account is suspended: {0}")]
     ChatAccountSuspended(String),
+    #[error("Chat group owner must lock the group before leaving: {0}")]
+    ChatOwnerCannotLeave(String),
+    #[error("Chat action requires the group owner: {0}")]
+    ChatInsufficientRole(String),
+    #[error("Chat conversation is locked: {0}")]
+    ChatConvoLocked(String),
     #[error("Translation failed: {0}")]
     Translate(String),
     #[error("Desktop notification failed: {0}")]
@@ -103,6 +109,9 @@ impl AppError {
             Self::ChatBlockedSubject(_) => "chatBlockedSubject",
             Self::ChatRecipientNotFound(_) => "chatRecipientNotFound",
             Self::ChatAccountSuspended(_) => "chatAccountSuspended",
+            Self::ChatOwnerCannotLeave(_) => "chatOwnerCannotLeave",
+            Self::ChatInsufficientRole(_) => "chatInsufficientRole",
+            Self::ChatConvoLocked(_) => "chatConvoLocked",
             Self::Translate(_) => "translate",
             Self::Notification(_) => "notification",
         }
@@ -135,6 +144,9 @@ impl AppError {
             | Self::ChatBlockedSubject(detail)
             | Self::ChatRecipientNotFound(detail)
             | Self::ChatAccountSuspended(detail)
+            | Self::ChatOwnerCannotLeave(detail)
+            | Self::ChatInsufficientRole(detail)
+            | Self::ChatConvoLocked(detail)
             | Self::Translate(detail)
             | Self::Notification(detail) => Some(detail),
             Self::IncompleteCallback

@@ -1286,8 +1286,11 @@ pub async fn subscribe_labeler(
     if trimmed.is_empty() {
         return Err(AppError::Settings("invalid labeler".into()));
     }
-    let did = if trimmed.starts_with("did:") {
-        validate_labeler_did(trimmed)?
+    let did = if trimmed
+        .get(..4)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("did:"))
+    {
+        validate_labeler_did(&format!("did:{}", &trimmed[4..]))?
     } else {
         agent
             .resolve_handle(trimmed.trim_start_matches('@'))

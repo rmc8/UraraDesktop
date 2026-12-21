@@ -206,9 +206,31 @@ describe("compose", () => {
     }
   });
 
+  it("publishes media-only posts without text", async () => {
+    invokeMock.mockResolvedValueOnce({ ...created, pollUrl: "https://poll.tokimeki.tech/p/1" });
+    const now = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.parse("2026-01-01T00:00:00.000Z"));
+    try {
+      await publishPost("", "new", null, {
+        images: [],
+        poll: { options: ["Yes", "No"], duration: "1d" },
+      });
+      expect(invokeMock).toHaveBeenCalledWith("create_post", expect.objectContaining({
+        text: "",
+        poll: {
+          options: ["Yes", "No"],
+          endsAt: "2026-01-02T00:00:00.000Z",
+        },
+      }));
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("rejects empty posts and surfaces API errors", async () => {
     await expect(publishPost("  ", "new", null)).rejects.toMatchObject({
-      code: "compose",
+      code: "composeEmpty",
     });
     expect(invokeMock).not.toHaveBeenCalled();
 

@@ -653,6 +653,17 @@ async fn leave_convo(convo: String, state: State<'_, AppState>) -> Result<(), Ap
 }
 
 #[tauri::command]
+async fn set_group_locked(
+    convo: String,
+    locked: bool,
+    state: State<'_, AppState>,
+) -> Result<chat::ConvoSummary, AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    chat::set_group_locked(&agent, &convo, locked).await
+}
+
+#[tauri::command]
 async fn set_convo_muted(
     convo: String,
     muted: bool,
@@ -881,6 +892,13 @@ async fn create_starter_pack(
         members.as_deref().unwrap_or(&[]),
     )
     .await
+}
+
+#[tauri::command]
+async fn delete_starter_pack(uri: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    let service = state.auth.get().ok_or(AppError::NotAuthenticated)?;
+    let agent = service.viewer_agent().await?;
+    starter_pack::delete_starter_pack(&agent, &uri).await
 }
 
 #[tauri::command]
@@ -1676,6 +1694,7 @@ pub fn run() {
             remove_group_member,
             edit_group_name,
             leave_convo,
+            set_group_locked,
             set_convo_muted,
             create_group_join_link,
             edit_group_join_link,
@@ -1699,6 +1718,7 @@ pub fn run() {
             get_starter_pack,
             follow_starter_pack,
             create_starter_pack,
+            delete_starter_pack,
             like_post,
             unlike_post,
             repost_post,

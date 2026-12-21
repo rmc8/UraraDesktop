@@ -6,7 +6,7 @@
   import type { LucideIcon } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Select from "$lib/components/ui/select";
-  import { Slider } from "$lib/components/ui/slider";
+  import Slider from "$lib/components/app/AccessibleSlider.svelte";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import {
     i18n,
@@ -94,6 +94,7 @@
           {@const ModeIcon = mode.icon}
           <ToggleGroup.Item
             value={mode.id}
+            aria-label={`${t("theme.mode")}: ${t(mode.labelKey)}`}
             class="flex h-8 flex-1 items-center gap-1.5"
           >
             <ModeIcon />
@@ -131,7 +132,7 @@
         step={0.05}
         value={theme.fontScale}
         onValueChange={(value) => setFontScale(value)}
-        aria-label={t("theme.fontSize")}
+        label={t("theme.fontSize")}
       />
       <div
         class="flex justify-between font-mono text-xs tabular-nums text-ink-faint"
@@ -160,7 +161,10 @@
         aria-label={t("theme.accent")}
       >
         {#each accentTargets as target (target)}
-          <ToggleGroup.Item value={target}>
+          <ToggleGroup.Item
+            value={target}
+            aria-label={`${t("theme.accent")}: ${target === "light" ? t("theme.light") : t("theme.dark")}`}
+          >
             {target === "light" ? t("theme.light") : t("theme.dark")}
           </ToggleGroup.Item>
         {/each}
@@ -240,7 +244,7 @@
       <Select.Trigger
         size="sm"
         aria-label={t("sidebar.language")}
-        class="w-fit min-w-44 border-line"
+        class="w-48 border-line"
       >
         <Select.Value />
       </Select.Trigger>

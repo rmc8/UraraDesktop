@@ -231,6 +231,13 @@
     const did = post.author.did;
     if (did) openProfileView(did);
   }
+
+  const postSnippet = $derived(
+    [...post.text.replace(/\s+/g, " ").trim()].slice(0, 24).join(""),
+  );
+  const postContext = $derived(
+    `${post.author.handle} · ${formatRelativeTime(post.createdAt)}${postSnippet ? ` · ${postSnippet}` : ""}`,
+  );
 </script>
 
 {#if !hidden}
@@ -300,7 +307,7 @@
       type="button"
       disabled={!post.author.did}
       onclick={openProfile}
-      aria-label={post.author.name}
+      aria-label={`${t("post.openProfile")}: ${post.author.name} (@${post.author.handle}) · ${formatRelativeTime(post.createdAt)}${postSnippet ? ` · ${postSnippet}` : ""}`}
       class="block size-10 shrink-0 overflow-hidden rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55 disabled:cursor-default"
     >
       <PostAvatar author={post.author} class="size-full text-sm" />
@@ -312,6 +319,7 @@
           type="button"
           disabled={!post.author.did}
           onclick={openProfile}
+          aria-label={`${post.author.name} (@${post.author.handle}) · ${formatRelativeTime(post.createdAt)}${postSnippet ? ` · ${postSnippet}` : ""}`}
           class="flex min-w-0 items-center gap-1.5 text-left hover:underline disabled:cursor-default disabled:no-underline"
         >
           <span class="truncate text-sm font-medium">{post.author.name}</span>
@@ -327,7 +335,7 @@
                 variant="ghost"
                 size="icon-sm"
                 class="ml-auto -mr-1 size-7 rounded-md text-ink-faint opacity-0 transition-[color,background-color,opacity] hover:bg-panel hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
-                aria-label={t("post.more")}
+                aria-label={`${t("post.more")}: ${postContext}`}
               >
                 <Ellipsis />
               </Button>
@@ -461,6 +469,7 @@
           type="button"
           disabled={!post.author.did}
           onclick={openProfile}
+          aria-label={postContext}
           class="min-w-0 truncate text-left hover:underline disabled:cursor-default disabled:no-underline"
         >
           @{post.author.handle}
@@ -468,6 +477,7 @@
         <button
           type="button"
           onclick={openThread}
+          aria-label={`${formatRelativeTime(post.createdAt)}${postSnippet ? ` · ${postSnippet}` : ""}`}
           class="shrink-0 tabular-nums hover:underline"
         >
           · {formatRelativeTime(post.createdAt)}
@@ -476,6 +486,7 @@
           <button
             type="button"
             onclick={() => void openPostHistory(post)}
+            aria-label={`${t("post.editHistory")}: ${postContext}`}
             class="shrink-0 hover:underline"
             title={t("post.editHistory")}
           >
@@ -545,7 +556,7 @@
         <Button
           variant="ghost"
           size="sm"
-          aria-label={t("thread.open")}
+          aria-label={`${t("thread.open")}: ${postContext}`}
           onclick={openThread}
           class="h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums text-ink-faint hover:bg-panel-2 hover:text-ink"
         >
@@ -560,7 +571,7 @@
                 variant="ghost"
                 size="sm"
                 disabled={action.pendingRepost}
-                aria-label={reposted ? t("post.unrepost") : t("post.repost")}
+                aria-label={`${reposted ? t("post.unrepost") : t("post.repost")}: ${postContext}`}
                 title={reposted ? t("post.unrepost") : t("post.repost")}
                 class={cn(
                   "h-8 gap-1.5 rounded-lg px-2 text-xs font-normal tabular-nums transition-colors",
@@ -595,6 +606,7 @@
           variant="ghost"
           size="sm"
           disabled={action.pendingLike}
+          aria-label={`${t("post.like")}: ${postContext}`}
           aria-pressed={liked}
           onclick={() => void toggleLike(post)}
           class={cn(
@@ -620,7 +632,7 @@
               ? "text-brand hover:text-brand"
               : "text-ink-faint hover:bg-panel-2 hover:text-ink",
           )}
-          aria-label={copied ? t("post.copied") : t("post.share")}
+          aria-label={`${copied ? t("post.copied") : t("post.share")}: ${postContext}`}
           title={copied ? t("post.copied") : t("post.share")}
         >
           {#if copied}
@@ -641,7 +653,7 @@
               ? "text-brand hover:text-brand"
               : "text-ink-faint hover:bg-panel-2 hover:text-ink",
           )}
-          aria-label={t("post.bookmark")}
+          aria-label={`${t("post.bookmark")}: ${postContext}`}
         >
           <Bookmark fill={bookmarked ? "currentColor" : "none"} />
         </Button>

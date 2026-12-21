@@ -1080,8 +1080,20 @@ pub async fn set_thread_muted(
     .map_err(AppError::Moderation)
 }
 
-const REPORT_REASON_TYPES: [&str; 6] =
-    ["spam", "violation", "sexual", "rude", "misleading", "other"];
+const REPORT_REASON_TYPES: [(&str, &str); 6] = [
+    ("spam", "com.atproto.moderation.defs#reasonSpam"),
+    ("violation", "com.atproto.moderation.defs#reasonViolation"),
+    ("sexual", "com.atproto.moderation.defs#reasonSexual"),
+    ("rude", "com.atproto.moderation.defs#reasonRude"),
+    ("misleading", "com.atproto.moderation.defs#reasonMisleading"),
+    ("other", "com.atproto.moderation.defs#reasonOther"),
+];
+
+fn report_reason_type(value: &str) -> Option<&'static str> {
+    REPORT_REASON_TYPES
+        .iter()
+        .find_map(|(short, full)| (*short == value).then_some(*full))
+}
 
 /// File a moderation report against a post or an account.
 ///
@@ -1092,10 +1104,8 @@ pub async fn create_content_report(
     agent: &ViewerAgent,
     input: &ReportInput,
 ) -> Result<i64, AppError> {
-    let reason_type = input.reason_type.trim();
-    if !REPORT_REASON_TYPES.contains(&reason_type) {
-        return Err(AppError::Moderation("invalid report reason".into()));
-    }
+    let reason_type = report_reason_type(input.reason_type.trim())
+        .ok_or_else(|| AppError::Moderation("invalid report reason".into()))?;
     let subject = match input.subject_type.trim() {
         "post" => {
             let uri = input
@@ -1561,5 +1571,34 @@ mod tests {
         assert_eq!(view.replies.len(), 1);
         assert_eq!(view.replies[0].post.text, "reply");
         assert_eq!(view.replies[0].replies[0].post.text, "nested");
+    }
+
+    #[test]
+    fn maps_report_reason_types_to_namespaced_lexicon_values() {
+        assert_eq!(
+            report_reason_type("spam"),
+            Some("com.atproto.moderation.defs#reasonSpam")
+        );
+        assert_eq!(
+            report_reason_type("violation"),
+            Some("com.atproto.moderation.defs#reasonViolation")
+        );
+        assert_eq!(
+            report_reason_type("sexual"),
+            Some("com.atproto.moderation.defs#reasonSexual")
+        );
+        assert_eq!(
+            report_reason_type("rude"),
+            Some("com.atproto.moderation.defs#reasonRude")
+        );
+        assert_eq!(
+            report_reason_type("misleading"),
+            Some("com.atproto.moderation.defs#reasonMisleading")
+        );
+        assert_eq!(
+            report_reason_type("other"),
+            Some("com.atproto.moderation.defs#reasonOther")
+        );
+        assert_eq!(report_reason_type("unknown"), None);
     }
 }

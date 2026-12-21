@@ -63,6 +63,7 @@
     >
       <Select.Trigger
         size="sm"
+        class="w-44"
         aria-label={t("localFeeds.select")}
         title={t("localFeeds.select")}
       >
