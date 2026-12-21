@@ -144,6 +144,7 @@ export const fr = {
   "post.share": "Partager",
   "post.bookmark": "Signet",
   "post.like": "J'aime",
+  "post.openProfile": "Ouvrir le profil",
   "post.read": "Lire",
   "embed.playVideo": "Lire la vidéo",
   "embed.videoError": "Impossible de lire cette vidéo",

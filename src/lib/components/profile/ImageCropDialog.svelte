@@ -2,7 +2,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
-  import { Slider } from "$lib/components/ui/slider";
+  import Slider from "$lib/components/app/AccessibleSlider.svelte";
   import { t } from "$lib/state/i18n.svelte";
 
   export interface CroppedImage {
@@ -117,7 +117,7 @@
             step={0.05}
             value={zoom}
             onValueChange={(value) => (zoom = value)}
-            aria-label={t("profile.cropZoom")}
+            label={t("profile.cropZoom")}
           />
         </label>
         {#if error}

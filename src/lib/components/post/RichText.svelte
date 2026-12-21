@@ -97,6 +97,7 @@
       <a
         href={facet.uri}
         onclick={(event) => void openLink(event, facet.uri)}
+        aria-label={segment.text}
         class="break-words text-brand hover:underline"
         >{segment.text}</a
       >
@@ -104,6 +105,7 @@
       <button
         type="button"
         onclick={(event) => openMention(event, facet.did)}
+        aria-label={segment.text}
         class="inline cursor-pointer text-brand hover:underline"
         >{segment.text}</button
       >
@@ -124,6 +126,7 @@
               type="button"
               tabindex="0"
               onclick={(event) => openTag(event, tagKey, tag)}
+              aria-label={segment.text}
               class="inline cursor-pointer text-brand hover:underline"
             >
               {segment.text}

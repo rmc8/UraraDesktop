@@ -144,6 +144,7 @@ export const en = {
   "post.share": "Share",
   "post.bookmark": "Bookmark",
   "post.like": "Like",
+  "post.openProfile": "Open profile",
   "post.read": "Read",
   "embed.playVideo": "Play video",
   "embed.videoError": "Couldn't play this video",

@@ -245,6 +245,7 @@ import { applyPendingTimeline, loadTimeline, timelineFor } from "$lib/state/time
                 <Button
                   size="sm"
                   onclick={() => openComposer()}
+                  aria-label={t("compose.title")}
                   class="h-8 w-full gap-1.5 rounded-lg px-3 text-xs"
                 >
                   <Pen class="size-3.5" aria-hidden="true" />

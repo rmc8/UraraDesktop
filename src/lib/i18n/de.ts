@@ -144,6 +144,7 @@ export const de = {
   "post.share": "Teilen",
   "post.bookmark": "Lesezeichen",
   "post.like": "Gefällt mir",
+  "post.openProfile": "Profil öffnen",
   "post.read": "Lesen",
   "embed.playVideo": "Video abspielen",
   "embed.videoError": "Video konnte nicht abgespielt werden",

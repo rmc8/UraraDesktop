@@ -232,8 +232,11 @@
     if (did) openProfileView(did);
   }
 
+  const postSnippet = $derived(
+    [...post.text.replace(/\s+/g, " ").trim()].slice(0, 24).join(""),
+  );
   const postContext = $derived(
-    `${post.author.handle} · ${formatRelativeTime(post.createdAt)}`,
+    `${post.author.handle} · ${formatRelativeTime(post.createdAt)}${postSnippet ? ` · ${postSnippet}` : ""}`,
   );
 </script>
 
@@ -304,7 +307,7 @@
       type="button"
       disabled={!post.author.did}
       onclick={openProfile}
-      aria-label={`${post.author.name} (@${post.author.handle}) · ${formatRelativeTime(post.createdAt)}`}
+      aria-label={`${t("post.openProfile")}: ${post.author.name} (@${post.author.handle}) · ${formatRelativeTime(post.createdAt)}${postSnippet ? ` · ${postSnippet}` : ""}`}
       class="block size-10 shrink-0 overflow-hidden rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand/55 disabled:cursor-default"
     >
       <PostAvatar author={post.author} class="size-full text-sm" />
@@ -316,7 +319,7 @@
           type="button"
           disabled={!post.author.did}
           onclick={openProfile}
-          aria-label={`${post.author.name} (@${post.author.handle}) · ${formatRelativeTime(post.createdAt)}`}
+          aria-label={`${post.author.name} (@${post.author.handle}) · ${formatRelativeTime(post.createdAt)}${postSnippet ? ` · ${postSnippet}` : ""}`}
           class="flex min-w-0 items-center gap-1.5 text-left hover:underline disabled:cursor-default disabled:no-underline"
         >
           <span class="truncate text-sm font-medium">{post.author.name}</span>
@@ -466,7 +469,7 @@
           type="button"
           disabled={!post.author.did}
           onclick={openProfile}
-          aria-label={`@${post.author.handle} · ${formatRelativeTime(post.createdAt)}`}
+          aria-label={postContext}
           class="min-w-0 truncate text-left hover:underline disabled:cursor-default disabled:no-underline"
         >
           @{post.author.handle}
@@ -474,7 +477,7 @@
         <button
           type="button"
           onclick={openThread}
-          aria-label={`${t("thread.open")}: ${postContext}`}
+          aria-label={`${formatRelativeTime(post.createdAt)}${postSnippet ? ` · ${postSnippet}` : ""}`}
           class="shrink-0 tabular-nums hover:underline"
         >
           · {formatRelativeTime(post.createdAt)}

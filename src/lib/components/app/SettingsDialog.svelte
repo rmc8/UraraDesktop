@@ -721,7 +721,7 @@
                           list: !(pref.list || pref.push),
                           push: !(pref.list || pref.push),
                         }),
-                      t("settings.notifications.receive"),
+                      `${t(`settings.notificationType.${name}`)} · ${t("settings.notifications.receive")}`,
                     )}
                   </label>
                   {#if include !== null}
@@ -739,7 +739,7 @@
                         <Select.Trigger
                           size="sm"
                           class="w-56"
-                          aria-label={t("settings.notifications.from")}
+                          aria-label={`${t(`settings.notificationType.${name}`)} · ${t("settings.notifications.from")}`}
                         >
                           <Select.Value />
                         </Select.Trigger>
@@ -800,7 +800,11 @@
                 aria-label={t(row.labelKey)}
               >
                 {#each allowOptions as option (option.id)}
-                  <ToggleGroup.Item value={option.id} class="flex-1">
+                  <ToggleGroup.Item
+                    value={option.id}
+                    aria-label={`${t(row.labelKey)}: ${t(option.labelKey)}`}
+                    class="flex-1"
+                  >
                     {t(option.labelKey)}
                   </ToggleGroup.Item>
                 {/each}
@@ -831,7 +835,7 @@
                       void updateChatNotificationPref(row.key, {
                         push: !pref.push,
                       }),
-                    t("settings.chat.push"),
+                    `${t(row.labelKey)} · ${t("settings.chat.push")}`,
                   )}
                 </div>
               </div>
@@ -851,7 +855,11 @@
                 aria-label={t(row.labelKey)}
               >
                 {#each chatNotificationIncludes as option (option.id)}
-                  <ToggleGroup.Item value={option.id} class="flex-1">
+                  <ToggleGroup.Item
+                    value={option.id}
+                    aria-label={`${t(row.labelKey)}: ${t(option.labelKey)}`}
+                    class="flex-1"
+                  >
                     {t(option.labelKey)}
                   </ToggleGroup.Item>
                 {/each}
@@ -908,7 +916,7 @@
           <Input
             bind:value={mutedDraft}
             placeholder={t("settings.muted.placeholder")}
-            aria-label={t("settings.muted.placeholder")}
+            aria-label={`${t("settings.tabs.muted")} · ${t("settings.muted.placeholder")}`}
             class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
           />
           <Button
@@ -957,7 +965,7 @@
             <Input
               bind:value={localKeywordDraft}
               placeholder={t("settings.local.keywordPlaceholder")}
-              aria-label={t("settings.local.keywordPlaceholder")}
+              aria-label={`${t("settings.local.keywordMutes")} · ${t("settings.local.keywordPlaceholder")}`}
               class="h-9 rounded-lg border-line bg-panel-2 text-sm text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:ring-brand/15"
             />
             <Button
@@ -1532,6 +1540,7 @@
                     variant="outline"
                     size="sm"
                     onclick={() => beginRecording(item.id)}
+                    aria-label={`${t("settings.shortcuts.change")}: ${t(item.labelKey)} (${keysForBinding(bindingFor(item.id)).join("+")})`}
                     class="h-7 rounded-md border-line px-2 text-xs"
                   >
                     {t("settings.shortcuts.change")}
@@ -1541,6 +1550,7 @@
                       variant="ghost"
                       size="sm"
                       onclick={() => resetKeybinding(item.id)}
+                      aria-label={`${t("settings.shortcuts.reset")}: ${t(item.labelKey)} (${keysForBinding(bindingFor(item.id)).join("+")})`}
                       class="h-7 rounded-md px-2 text-xs text-ink-muted hover:text-ink"
                     >
                       {t("settings.shortcuts.reset")}

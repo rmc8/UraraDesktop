@@ -72,6 +72,7 @@
       <button
         type="button"
         onclick={openCollection}
+        aria-label={`${collection.name} @${collection.creatorHandle}`}
         class="group flex w-full items-center gap-3 text-left"
       >
         <span
@@ -117,6 +118,7 @@
       <button
         type="button"
         onclick={openQuoted}
+        aria-label={`${record.author.name} (@${record.author.handle})${record.createdAt ? ` · ${formatRelativeTime(record.createdAt)}` : ""}`}
         class="group flex w-full items-center gap-2 text-left"
       >
         <PostAvatar author={record.author} class="size-5 text-xs" />

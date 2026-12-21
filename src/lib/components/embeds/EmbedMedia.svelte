@@ -224,6 +224,7 @@
         <a
           href={external.uri}
           onclick={(event) => void openExternal(event, external.uri)}
+          aria-label={`${t("post.openInBrowser")}: ${external.title || embedSite}`}
           class="block bg-panel-2"
         >
           <img
@@ -246,6 +247,7 @@
         <a
           href={external.uri}
           onclick={(event) => void openExternal(event, external.uri)}
+          aria-label={`${t("post.read")}: ${external.title || embedSite}`}
           class="flex items-center gap-1 font-medium text-brand hover:underline"
         >
           {t("post.read")}
@@ -313,6 +315,7 @@
       <a
         href={external.uri}
         onclick={(event) => void openExternal(event, external.uri)}
+        aria-label={`${t("post.openInBrowser")}: ${external.title || embedSite}`}
         class="block"
       >
         <img
@@ -332,6 +335,7 @@
       <a
         href={external.uri}
         onclick={(event) => void openExternal(event, external.uri)}
+        aria-label={external.title || embedSite}
         class="block"
       >
         <div class="flex items-start gap-3">
@@ -423,6 +427,7 @@
         <a
           href={external.uri}
           onclick={(event) => void openExternal(event, external.uri)}
+          aria-label={`${t("post.read")}: ${external.title || embedSite}`}
           class="flex items-center gap-1 font-medium text-brand hover:underline"
         >
           {t("post.read")}

@@ -144,6 +144,7 @@ export const pt = {
   "post.share": "Compartilhar",
   "post.bookmark": "Salvar",
   "post.like": "Curtir",
+  "post.openProfile": "Abrir perfil",
   "post.read": "Ler",
   "embed.playVideo": "Reproduzir vídeo",
   "embed.videoError": "Não foi possível reproduzir o vídeo",

@@ -144,6 +144,7 @@ export const ja = {
   "post.share": "共有",
   "post.bookmark": "ブックマーク",
   "post.like": "いいね",
+  "post.openProfile": "プロフィールを開く",
   "post.read": "読む",
   "embed.playVideo": "動画を再生",
   "embed.videoError": "動画を再生できませんでした",
