@@ -216,4 +216,4 @@ with `pnpm tauri build --debug --no-bundle` on every pull request.
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+Copyright (C) 2026 k.rmc-8.com. GPL-3.0-or-later. See [LICENSE](LICENSE).

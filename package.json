@@ -16,6 +16,7 @@
     "version:check": "node scripts/check-version.mjs",
     "tauri": "tauri"
   },
+  "author": "k.rmc-8.com",
   "license": "GPL-3.0-or-later",
   "dependencies": {
     "@tauri-apps/api": "^2",
